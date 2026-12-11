@@ -1,115 +1,225 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="light">
+<!doctype html>
+<html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Sign in · Smart Up</title>
+<meta name="description" content="Sign in to Smart Up: students, parents, staff and administrators." />
+<meta name="theme-color" content="#0c0913" />
+<meta name="robots" content="noindex" />
+<meta name="referrer" content="no-referrer" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'" />
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700;800&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="assets/css/styles.css" />
-<style>
-  body { min-height:100vh; display:grid; grid-template-columns: 1.05fr 0.95fr; }
-  .auth-art { background: var(--grad-stage); color:#fff; padding: var(--space-10); display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden; }
-  .auth-art .hero__aurora { opacity:.5; }
-  .auth-art .brand { color:#fff; position:relative; z-index:2; }
-  .auth-art__mid { position:relative; z-index:2; }
-  .auth-art__mid h2 { font-size: var(--type-7); letter-spacing:-.03em; max-width:12ch; }
-  .auth-art__mid p { color: rgba(255,255,255,.75); font-size: var(--type-4); margin-top: var(--space-5); max-width:34ch; }
-  .auth-art__list { position:relative; z-index:2; display:grid; gap: var(--space-3); }
-  .auth-art__list div { display:flex; align-items:center; gap: var(--space-3); color: rgba(255,255,255,.85); font-size: var(--type-2); }
-  .auth-art__list svg { color: var(--color-highlight); }
-  .auth-panel { display:grid; place-items:center; padding: var(--space-8); }
-  .auth-box { width:100%; max-width: 420px; }
-  .auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; background: var(--color-surface-2); padding:6px; border-radius: var(--radius-full); border:1px solid var(--color-border); margin-bottom: var(--space-7); }
-  .auth-tabs button { border:0; background:transparent; padding:11px; border-radius: var(--radius-full); font-weight:600; color: var(--color-muted); transition: all var(--motion-fast); }
-  .auth-tabs button.is-active { background: var(--color-surface); color: var(--color-brand); box-shadow: var(--elev-1); }
-  .auth-box h1 { font-size: var(--type-6); } .auth-box > p { color: var(--color-muted); margin: var(--space-3) 0 var(--space-7); }
-  .otp { display:grid; grid-template-columns: repeat(6,1fr); gap: var(--space-3); margin-bottom: var(--space-5); }
-  .otp input { aspect-ratio:1; text-align:center; font-size: var(--type-5); font-weight:700; border:1.5px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-fg); }
-  .otp input:focus { outline:none; border-color: var(--color-brand); box-shadow:0 0 0 4px var(--tint-brand); }
-  .step { display:none; } .step.is-active { display:block; animation: fade .35s var(--ease);} @keyframes fade{from{opacity:0;transform:translateY(8px);}}
-  .muted-link { color: var(--color-brand); font-weight:600; background:none; border:0; cursor:pointer; }
-  .back-home { position:absolute; top: var(--space-6); right: var(--space-6); z-index:3; }
-  @media (max-width: 880px){ body{ grid-template-columns:1fr;} .auth-art{ display:none;} }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,400;1,9..144,500;1,9..144,600&family=Roboto+Mono:wght@400;500;600&family=Rubik:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/css/site.css" />
+<script>
+  (function(){var d=document.documentElement;d.classList.add("js");try{if(localStorage.getItem("su-theme")==="dark")d.setAttribute("data-theme","dark")}catch(e){}})();
+</script>
 </head>
 <body>
-  <div class="auth-art">
-    <div class="hero__aurora" aria-hidden="true"><span></span><span></span><span></span></div>
-    <a class="brand" href="index.html"><span class="brand__mark">S</span> Smart Up</a>
-    <div class="auth-art__mid">
-      <h2>Your learning space.</h2>
-      <p>Welcome back. Sign in to continue learning with Smart Up.</p>
+<!-- shared SVG symbols -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="lg-brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a45c4"/><stop offset="1" stop-color="#3d1a72"/></linearGradient>
+  </defs>
+  <symbol id="logo" viewBox="0 0 40 40">
+    <rect width="40" height="40" rx="12" fill="url(#lg-brand)"/>
+    <path d="M27 13.2c-1.6-1.9-4-2.9-6.6-2.9-3.9 0-6.6 2.1-6.6 5.1 0 6.4 13.2 3.6 13.2 10 0 3.1-2.9 5.3-6.9 5.3-2.9 0-5.4-1.1-7.1-3.2" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="29.6" cy="9.6" r="3.1" fill="#ede60f"/>
+  </symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2v6M12 16v6M2 12h6M16 12h6M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14ZM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5 10-5ZM6 12v5c3 2 9 2 12 0v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-family" viewBox="0 0 24 24"><circle cx="8" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.8-3.6 3-5.5 5.5-5.5s4.7 1.9 5.5 5.5M14 15.5c.9-.6 1.9-.9 3-.9 2.2 0 3.9 1.6 4.5 4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-staff" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 20h8M12 16v4M7 9l3 2-3 2M12 13h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6l-8-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m10 8.5 5 3.5-5 3.5Z" fill="currentColor"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-teacher" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c.6-3.8 3-6 6-6 1.6 0 3 .6 4 1.7M14 4h7v8h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-path" viewBox="0 0 24 24"><circle cx="5" cy="19" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 19h6.5a3.5 3.5 0 0 0 0-7h-3a3.5 3.5 0 0 1 0-7H17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+</svg>
+<main class="auth" id="main">
+  <section class="auth__art" aria-hidden="false">
+    <a class="brand" href="index.html"><svg class="brand__logo" aria-hidden="true"><use href="#logo"/></svg><span>Smart Up</span></a>
+    <div>
+      <span class="eyebrow" style="color:var(--sun)"><i></i> Your learning space</span>
+      <h1 style="margin-top:18px">Welcome back.</h1>
+      <p>Sign in to continue learning with Smart Up.</p>
     </div>
-    <div class="auth-art__list">
-      <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg> Live classes, recordings &amp; homework</div>
-      <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg> Tests with performance analysis</div>
-      <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg> We’ll text you a one-time code — no password</div>
+    <div class="auth__sec">
+      <div><svg width="18" height="18"><use href="#i-shield"/></svg> One-time codes for students and parents, so there's no password to remember</div>
+      <div><svg width="18" height="18"><use href="#i-lock"/></svg> Two-step verification for staff and admin</div>
+      <div><svg width="18" height="18"><use href="#i-check"/></svg> Each role sees only what it needs</div>
     </div>
-  </div>
+    <img class="auth__img" src="assets/img/learning-study.webp" width="900" height="1206" alt="" />
+  </section>
 
-  <div class="auth-panel">
-    <a class="btn btn--ghost btn--sm back-home" href="index.html">← Back to site</a>
-    <div class="auth-box">
-      <div class="auth-tabs">
-        <button class="is-active" data-tab="student">Student sign in</button>
-        <button data-tab="parent">Parent sign in</button>
+  <section class="auth__panel">
+    <div class="auth__topbar">
+      <a class="link-u" href="index.html">← Back to website</a>
+      <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme" aria-pressed="false">
+        <svg class="ico-moon" width="20" height="20"><use href="#i-moon"/></svg><svg class="ico-sun" width="20" height="20"><use href="#i-sun"/></svg>
+      </button>
+    </div>
+
+    <div class="auth__box">
+      <div class="roles" role="tablist" aria-label="Who is signing in?">
+        <button class="role is-on" type="button" role="tab" aria-selected="true" aria-controls="p-student" id="t-student" data-role="student"><svg width="24" height="24"><use href="#i-user"/></svg>Student</button>
+        <button class="role" type="button" role="tab" aria-selected="false" aria-controls="p-parent" id="t-parent" data-role="parent" tabindex="-1"><svg width="24" height="24"><use href="#i-family"/></svg>Parent</button>
+        <button class="role" type="button" role="tab" aria-selected="false" aria-controls="p-staff" id="t-staff" data-role="staff" tabindex="-1"><svg width="24" height="24"><use href="#i-staff"/></svg>Staff</button>
+        <button class="role" type="button" role="tab" aria-selected="false" aria-controls="p-admin" id="t-admin" data-role="admin" tabindex="-1"><svg width="24" height="24"><use href="#i-shield"/></svg>Admin</button>
       </div>
 
-      <div class="step is-active" id="step-phone">
-        <h1>Welcome back</h1>
-        <p>Open your lessons, practice and homework in the student app. We’ll text you a one-time code — no password to remember.</p>
-        <div class="field">
-          <label>Mobile number <span class="req">*</span></label>
-          <input type="tel" id="phone" placeholder="+91 98XXX XXXXX" />
-          <div class="hint">For numbers outside India, include the country code.</div>
+      <!-- STUDENT -->
+      <div class="pane is-on" id="p-student" role="tabpanel" aria-labelledby="t-student">
+        <h2>Student sign in</h2>
+        <p class="lead">Students: open your lessons, practice and homework in the student app.</p>
+        <form class="otp-flow" data-role="student" novalidate>
+          <div class="step-a">
+            <div class="field">
+              <label for="s-mobile">Mobile number <span class="req">*</span></label>
+              <input id="s-mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="+91 98765 43210" />
+              <p class="hint">For numbers outside India, include the country code.</p>
+              <p class="err">Enter a valid mobile number.</p>
+            </div>
+            <button class="btn btn--lg" type="submit" style="width:100%">Send one-time code <span class="arr"><svg width="16" height="16"><use href="#i-arrow"/></svg></span></button>
+          </div>
+          <div class="step-b" hidden>
+            <p class="lead" style="margin:0 0 14px">Enter the 6-digit code sent to <b class="sent-to"></b>. <button type="button" class="link-u change">Change</button></p>
+            <div class="otp" aria-label="One-time code"></div>
+            <p class="err otp-err" style="display:none;color:var(--danger);font-size:13px;font-weight:600;margin:-8px 0 12px">Enter all 6 digits.</p>
+            <button class="btn btn--lg" type="submit" style="width:100%">Verify &amp; sign in</button>
+            <div class="auth__alt" style="margin-top:14px"><span class="resend-wrap">Resend code in <b class="timer">30</b>s</span><button type="button" class="resend" hidden>Resend code</button></div>
+          </div>
+        </form>
+      </div>
+
+      <!-- PARENT (large, simple) -->
+      <div class="pane big" id="p-parent" role="tabpanel" aria-labelledby="t-parent" hidden>
+        <h2>Parent sign in</h2>
+        <p class="lead">We’ll text you a one-time code. No password to remember.</p>
+        <div class="easy"><svg width="20" height="20"><use href="#i-phone"/></svg><span>Need help signing in? Call Smart Up on <a href="tel:+918891910919"><b>+91 88919 10919</b></a> and we’ll guide you.</span></div>
+        <div class="seg seg--full" role="radiogroup" aria-label="How do you want to sign in?" id="parentMode">
+          <span class="seg__pill" aria-hidden="true"></span>
+          <button type="button" role="radio" aria-checked="true" class="is-on" data-mode="otp">Code by SMS</button>
+          <button type="button" role="radio" aria-checked="false" data-mode="pw">Username &amp; password</button>
         </div>
-        <button class="btn btn--lg" style="width:100%" id="sendOtp">Send one-time code</button>
+        <form class="otp-flow" data-role="parent" novalidate data-mode="otp">
+          <div class="step-a">
+            <div class="field">
+              <label for="p-mobile">Mobile number <span class="req">*</span></label>
+              <input id="p-mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="+91 98765 43210" />
+              <p class="hint">For numbers outside India, include the country code.</p>
+              <p class="err">Enter a valid mobile number.</p>
+            </div>
+            <button class="btn btn--lg" type="submit" style="width:100%">Text me a code</button>
+          </div>
+          <div class="step-b" hidden>
+            <p class="lead" style="margin:0 0 14px">Type the 6-digit code we sent to <b class="sent-to"></b>. <button type="button" class="link-u change">Change</button></p>
+            <div class="otp" aria-label="One-time code"></div>
+            <p class="err otp-err" style="display:none;color:var(--danger);font-size:14px;font-weight:600;margin:-8px 0 12px">Please type all 6 numbers.</p>
+            <button class="btn btn--lg" type="submit" style="width:100%">Sign in</button>
+            <div class="auth__alt" style="margin-top:14px"><span class="resend-wrap">You can ask for a new code in <b class="timer">30</b>s</span><button type="button" class="resend" hidden>Send a new code</button></div>
+          </div>
+        </form>
+        <form class="pw-flow" data-role="parent" novalidate hidden>
+          <div class="field">
+            <label for="p-user">Username <span class="req">*</span></label>
+            <input id="p-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" />
+            <p class="hint">Smart Up gives you this username when your child joins.</p>
+            <p class="err">Enter your username.</p>
+          </div>
+          <div class="field">
+            <label for="p-pass">Password <span class="req">*</span></label>
+            <div class="pw"><input id="p-pass" name="password" type="password" autocomplete="current-password" maxlength="128" /><button type="button" class="pw-toggle" aria-label="Show password">Show</button></div>
+            <p class="err">Enter your password.</p>
+            <p class="caps" hidden>Caps Lock is on.</p>
+          </div>
+          <button class="btn btn--lg" type="submit" style="width:100%">Sign in</button>
+          <div class="auth__alt" style="margin-top:14px"><button type="button" class="forgot">Forgot password?</button></div>
+        </form>
       </div>
 
-      <div class="step" id="step-otp">
-        <h1>Enter your code</h1>
-        <p>We sent a 6-digit code to <b id="phoneEcho">your number</b>. <button class="muted-link" id="changeNum">Change</button></p>
-        <div class="otp" id="otp">
-          <input maxlength="1" inputmode="numeric" /><input maxlength="1" inputmode="numeric" /><input maxlength="1" inputmode="numeric" />
-          <input maxlength="1" inputmode="numeric" /><input maxlength="1" inputmode="numeric" /><input maxlength="1" inputmode="numeric" />
-        </div>
-        <button class="btn btn--lg" style="width:100%" id="verify">Verify &amp; continue</button>
-        <p style="text-align:center;margin-top:var(--space-5);color:var(--color-muted);font-size:var(--type-1)">Didn’t get it? <button class="muted-link" id="resend">Resend code</button></p>
+      <!-- STAFF -->
+      <div class="pane" id="p-staff" role="tabpanel" aria-labelledby="t-staff" hidden>
+        <h2>Staff sign in</h2>
+        <p class="lead">For Smart Up teachers and office staff. Two-step verification is required.</p>
+        <form class="pw-flow" data-role="staff" data-2fa="sms" novalidate>
+          <div class="step-a">
+            <div class="field">
+              <label for="st-id">Staff ID or email <span class="req">*</span></label>
+              <input id="st-id" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="e.g. SU-T-0142" />
+              <p class="err">Enter your staff ID or email.</p>
+            </div>
+            <div class="field">
+              <label for="st-pass">Password <span class="req">*</span></label>
+              <div class="pw"><input id="st-pass" name="password" type="password" autocomplete="current-password" maxlength="128" /><button type="button" class="pw-toggle" aria-label="Show password">Show</button></div>
+              <p class="err">Enter your password (at least 8 characters).</p>
+              <p class="caps" hidden>Caps Lock is on.</p>
+            </div>
+            <button class="btn btn--lg" type="submit" style="width:100%">Continue <span class="arr"><svg width="16" height="16"><use href="#i-arrow"/></svg></span></button>
+            <div class="auth__alt" style="margin-top:14px"><button type="button" class="forgot">Forgot password?</button></div>
+          </div>
+          <div class="step-b" hidden>
+            <p class="lead" style="margin:0 0 14px">Step 2 of 2: enter the 6-digit code sent to your registered phone.</p>
+            <div class="otp" aria-label="Verification code"></div>
+            <p class="err otp-err" style="display:none;color:var(--danger);font-size:13px;font-weight:600;margin:-8px 0 12px">Enter all 6 digits.</p>
+            <label class="consent"><input type="checkbox" name="trust" /> <span>Trust this device for 30 days</span></label>
+            <button class="btn btn--lg" type="submit" style="width:100%">Verify &amp; sign in</button>
+          </div>
+        </form>
       </div>
 
-      <p style="margin-top:var(--space-8);font-size:var(--type-0);color:var(--color-muted);text-align:center">
-        Design concept — demo only. No code is actually sent.<br/>
-        On the live app this would open your <a href="portal.html" style="color:var(--color-brand);font-weight:600">learning dashboard →</a>
-      </p>
+      <!-- ADMIN -->
+      <div class="pane" id="p-admin" role="tabpanel" aria-labelledby="t-admin" hidden>
+        <h2>Admin console</h2>
+        <p class="lead">Restricted access. An authenticator app code is required on every sign-in.</p>
+        <form class="pw-flow" data-role="admin" data-2fa="totp" novalidate>
+          <div class="step-a">
+            <div class="field">
+              <label for="ad-email">Work email <span class="req">*</span></label>
+              <input id="ad-email" name="username" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" />
+              <p class="err">Enter a valid work email.</p>
+            </div>
+            <div class="field">
+              <label for="ad-pass">Password <span class="req">*</span></label>
+              <div class="pw"><input id="ad-pass" name="password" type="password" autocomplete="current-password" maxlength="128" /><button type="button" class="pw-toggle" aria-label="Show password">Show</button></div>
+              <p class="err">Enter your password (at least 12 characters).</p>
+              <p class="caps" hidden>Caps Lock is on.</p>
+            </div>
+            <button class="btn btn--lg" type="submit" style="width:100%">Continue <span class="arr"><svg width="16" height="16"><use href="#i-arrow"/></svg></span></button>
+          </div>
+          <div class="step-b" hidden>
+            <p class="lead" style="margin:0 0 14px">Step 2 of 2: open your authenticator app and enter the 6-digit code for Smart Up.</p>
+            <div class="otp" aria-label="Authenticator code"></div>
+            <p class="err otp-err" style="display:none;color:var(--danger);font-size:13px;font-weight:600;margin:-8px 0 12px">Enter all 6 digits.</p>
+            <button class="btn btn--lg" type="submit" style="width:100%">Verify &amp; open console</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="secnote"><svg width="18" height="18" style="flex-shrink:0;color:var(--brand)"><use href="#i-shield"/></svg><span><b>Design preview.</b> No real accounts exist yet and nothing you type leaves this page. Any well-formed details open the portal demo. In the live version, every sign-in is checked on Smart Up’s server, and no usernames or passwords are stored in the website’s code.</span></div>
     </div>
-  </div>
-
-<script>
-(function(){
-  var root=document.documentElement; try{var t=localStorage.getItem("su-theme"); if(t)root.setAttribute("data-theme",t);}catch(e){}
-  var phone=document.getElementById("phone");
-  document.getElementById("sendOtp").addEventListener("click",function(){
-    document.getElementById("phoneEcho").textContent = phone.value || "your number";
-    document.getElementById("step-phone").classList.remove("is-active");
-    document.getElementById("step-otp").classList.add("is-active");
-    var f=document.querySelector("#otp input"); if(f)f.focus();
-  });
-  document.getElementById("changeNum").addEventListener("click",function(){
-    document.getElementById("step-otp").classList.remove("is-active");
-    document.getElementById("step-phone").classList.add("is-active");
-  });
-  var otp=document.querySelectorAll("#otp input");
-  otp.forEach(function(inp,i){
-    inp.addEventListener("input",function(){ if(inp.value && otp[i+1]) otp[i+1].focus(); });
-    inp.addEventListener("keydown",function(e){ if(e.key==="Backspace" && !inp.value && otp[i-1]) otp[i-1].focus(); });
-  });
-  document.getElementById("verify").addEventListener("click",function(){ window.location.href="portal.html"; });
-  document.querySelectorAll(".auth-tabs button").forEach(function(b){ b.addEventListener("click",function(){
-    document.querySelectorAll(".auth-tabs button").forEach(function(x){x.classList.remove("is-active");}); b.classList.add("is-active");
-  });});
-})();
-</script>
+  </section>
+</main>
+<script src="assets/vendor/gsap.min.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/js/login.js"></script>
 </body>
 </html>

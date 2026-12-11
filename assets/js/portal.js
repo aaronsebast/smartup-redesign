@@ -54,7 +54,7 @@
         ["Fees status", "1 due", "ic3", "down", "₹6,000 by 15 Jan"],
         ["Teacher notes", "2", "ic4", "up", "new this week"],
       ] },
-    teacher: { name: "Mrs. Anjali", av: "AA", greet: "You have 3 classes and 18 submissions to review today.",
+    staff: { name: "Mrs. Anjali", av: "AA", greet: "You have 3 classes and 18 submissions to review today.",
       kpis: [
         ["Classes today", "3", "ic1", "up", "next at 10:30"],
         ["Submissions", "18", "ic2", "down", "to grade"],
@@ -92,7 +92,8 @@
     $$("#roleSwitch button").forEach(b => b.classList.toggle("is-active", b.dataset.role === role));
   }
   $$("#roleSwitch button").forEach(b => b.addEventListener("click", () => { setRole(b.dataset.role); show("dashboard"); history.replaceState(null,"","#dashboard"); }));
-  setRole("student");
+  const qRole = new URLSearchParams(location.search).get("role");
+  setRole(["student", "parent", "staff", "admin"].includes(qRole) ? qRole : "student");
 
   /* Live countdown */
   let total = 42 * 60 + 30;
