@@ -48,7 +48,8 @@
 
   /* ---------- smooth scroll (Lenis) ---------- */
   let lenis = null;
-  if (!reduce && typeof window.Lenis !== "undefined") {
+  // smooth wheel scrolling only for mouse/trackpad; phones and tablets keep native touch scrolling
+  if (!reduce && finePointer && typeof window.Lenis !== "undefined") {
     lenis = new Lenis({ duration: 1.15, easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
     SU.lenis = lenis;
     if (hasGSAP && window.ScrollTrigger) {
@@ -127,6 +128,7 @@
     lastFocus = document.activeElement;
     drawer.classList.add("is-open"); drawer.setAttribute("aria-hidden", "false");
     $$(".menu-btn").forEach(b => b.setAttribute("aria-expanded", "true"));
+    doc.classList.add("no-scroll");
     if (lenis) lenis.stop();
     setTimeout(() => { const f = $("a, button", $(".drawer__panel")); f && f.focus(); }, 60);
   }
@@ -134,6 +136,7 @@
     if (!drawer || !drawer.classList.contains("is-open")) return;
     drawer.classList.remove("is-open"); drawer.setAttribute("aria-hidden", "true");
     $$(".menu-btn").forEach(b => b.setAttribute("aria-expanded", "false"));
+    doc.classList.remove("no-scroll");
     if (lenis) lenis.start();
     lastFocus && lastFocus.focus && lastFocus.focus();
   }

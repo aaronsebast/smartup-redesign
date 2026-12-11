@@ -125,7 +125,7 @@
 <!-- mobile drawer -->
 <div class="drawer" id="drawer" aria-hidden="true">
   <div class="drawer__bg" data-close-drawer></div>
-  <div class="drawer__panel" role="dialog" aria-modal="true" aria-label="Menu">
+  <div class="drawer__panel" data-lenis-prevent role="dialog" aria-modal="true" aria-label="Menu">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
       <a class="brand" href="index.html"><img class="brand__logo" src="assets/img/smartup-logo.png" alt="" width="40" height="35" decoding="async"><span>Smart Up</span></a>
       <button class="icon-btn" type="button" data-close-drawer aria-label="Close menu"><svg width="22" height="22"><use href="#i-x"/></svg></button>
@@ -413,8 +413,8 @@
             </div>
             <div class="row2">
               <div class="field" id="f-phone">
-                <label for="phone">Phone <span class="opt">(optional)</span></label>
-                <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="+91" />
+                <label for="phone">Phone / WhatsApp <span class="req">*</span></label>
+                <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="+91" required />
                 <p class="err">Enter a valid phone number (10 digits, or with country code).</p>
               </div>
               <div class="field" id="f-email">
@@ -423,7 +423,7 @@
                 <p class="err">Enter a valid email address.</p>
               </div>
             </div>
-            <p class="hint" id="contactHint" style="font-size:13px;color:var(--muted);margin:-6px 0 14px">Please give a phone number or an email so we can reply.</p>
+            <p class="hint" id="contactHint" style="font-size:13px;color:var(--muted);margin:-6px 0 14px">We’ll call you on this number — usually within one working day.</p>
             <div class="field">
               <label for="interest">Interested in</label>
               <select id="interest" name="interest">
@@ -459,7 +459,8 @@
           <div class="form__ok" role="status">
             <svg width="64" height="64"><use href="#i-check"/></svg>
             <h3>Thank you!</h3>
-            <p style="color:var(--muted);margin-top:8px">This is a design demo, so nothing was sent. On the live site your enquiry would reach the Smart Up team.</p>
+            <p style="color:var(--muted);margin-top:8px" id="formOkText">Your enquiry has reached the Smart Up team. We’ll call you soon.</p>
+            <p style="color:var(--muted);margin-top:8px;font-size:13px">Demo: open the portal as <b>admin1</b> or <b>marketing1</b> on this device to see it under Enquiries.</p>
             <button class="btn btn--ghost" type="button" id="formAgain" style="margin-top:20px">Send another</button>
           </div>
         </form>

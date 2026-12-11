@@ -10,7 +10,7 @@
 import { buildSeed, DEMO_ACCOUNTS, academicYear } from "./seed.js";
 import { uid, today, addDays, dow, eachDay, sha256, isURL, monthKey, fmtTime, fmtDate, toMin, nowHM, hashStr, avatar } from "./util.js";
 
-const KEY = "su-portal-db-v4", UKEY = "su-portal-users-v4", SKEY = "su-portal-session", PKEY = "su-portal-presence", LKEY = "su-portal-lock";
+const KEY = "su-portal-db-v5", UKEY = "su-portal-users-v5", IKEY = "su-leads-inbox", SKEY = "su-portal-session", PKEY = "su-portal-presence", LKEY = "su-portal-lock";
 export let db = null;
 let users = [];
 export let me = null;
@@ -21,9 +21,17 @@ const bus = "BroadcastChannel" in self ? new BroadcastChannel("smartup-portal") 
 export async function init() {
   db = read(KEY);
   users = read(UKEY) || [];
-  if (!db || db.v !== 4 || !users.length) await reseed();
-  bus && (bus.onmessage = e => { if (e.data?.type === "change") { db = read(KEY) || db; users = read(UKEY) || users; emit(e.data, true); } });
-  addEventListener("storage", e => { if (e.key === KEY && e.newValue) { db = JSON.parse(e.newValue); emit({ type: "change", remote: true }, true); } });
+  if (!db || db.v !== 5 || !users.length) await reseed();
+  bus && (bus.onmessage = e => {
+    if (e.data?.type === "change") { db = read(KEY) || db; users = read(UKEY) || users; emit(e.data, true); }
+    if (e.data?.type === "lead") ingestLeads();
+  });
+  addEventListener("storage", e => {
+    if (e.key === KEY && e.newValue) { db = JSON.parse(e.newValue); emit({ type: "change", remote: true }, true); }
+    if (e.key === IKEY && e.newValue) ingestLeads();
+  });
+  ingestLeads();
+  sweep();
   return db;
 }
 export async function reseed() {
@@ -66,6 +74,9 @@ function notify(d, to, text, link = "home", level = "info") {
   d.notifications.unshift({ id: uid("nt"), to, text, at: Date.now(), read: false, link, level });
   if (d.notifications.length > 2000) d.notifications.length = 2000;
 }
+/** Messages meant for "the office" reach every admin account. */
+function notifyAdmins(d, text, link = "home", level = "info") { d.admins.forEach(a => notify(d, { role: "admin", ref: a.id }, text, link, level)); }
+function notifyDept(d, dept, text, link = "home", level = "info") { d.staff.filter(s => s.dept === dept && s.status === "active").forEach(s => notify(d, { role: "staff", ref: s.id }, text, link, level)); }
 function notifyBatch(d, batchId, roles, text, link, level) {
   d.students.filter(s => s.batchId === batchId && s.status === "active").forEach(s => {
     if (roles.includes("student")) notify(d, { role: "student", ref: s.id }, text, link, level);
@@ -189,8 +200,31 @@ export function myBatchIds() {
   if (!me) return [];
   if (me.role === "parent") return [...new Set(myStudents().map(s => s.batchId))];
   if (me.role === "student") return [student(me.ref)?.batchId].filter(Boolean);
-  if (me.role === "staff") return [...new Set(db.timetable.filter(t => t.staffId === me.ref).map(t => t.batchId))];
+  if (me.role === "staff") return staffBatchIds(staff(me.ref));
   return db.batches.map(b => b.id);
+}
+/** A teacher sees only the classes the admin assigned, and only where the class has one of their subjects
+    (a Physics teacher never sees a Commerce class). Office departments see no student records. */
+export function staffBatchIds(s) {
+  if (!s || (s.dept || "teaching") !== "teaching" || s.status === "disabled") return [];
+  if (s.access) return s.access.batchIds.filter(id => { const b = batch(id); return b && Object.keys(b.subjects).some(x => s.access.subjects.includes(x)); });
+  return [...new Set(db.timetable.filter(t => t.staffId === s.id).map(t => t.batchId))];
+}
+export const DEPTS = { teaching: "Teaching", marketing: "Marketing", finance: "Finance", it: "IT support" };
+export function deptOf(r = me) { return r?.role === "staff" ? staff(r.ref)?.dept || "teaching" : r?.role || null; }
+/** admin, or a staff member of one of the given departments */
+function needDept(...depts) {
+  if (!me) throw new Error("Please sign in again.");
+  if (me.role === "admin") return;
+  if (me.role === "staff" && depts.includes(deptOf())) return;
+  throw new Error("You don't have permission to do that.");
+}
+function ensureAccess(d, staffId, batchId, subject) {
+  const s = d.staff.find(x => x.id === staffId);
+  if (!s || s.dept !== "teaching") throw new Error("Only teaching staff can be assigned to classes.");
+  s.access ||= { batchIds: [], subjects: [...s.subjects] };
+  if (!s.access.batchIds.includes(batchId)) s.access.batchIds.push(batchId);
+  if (!s.access.subjects.includes(subject)) s.access.subjects.push(subject);
 }
 function canSeeStudent(id) { return myStudents().some(s => s.id === id); }
 function staffTeaches(batchId) { return me.role === "admin" || (me.role === "staff" && myBatchIds().includes(batchId)); }
@@ -265,6 +299,7 @@ export function updateRecurring(ttId, patch) {
   tx("timetable", d => {
     const x = d.timetable.find(y => y.id === ttId);
     Object.assign(x, patch);
+    if (me.role === "admin") ensureAccess(d, x.staffId, x.batchId, x.subject);
     if (x.mode === "offline") x.link = "";
     const msg = `Weekly timetable updated: ${x.subject} on ${["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][x.dow]} is now ${fmtTime(x.start)}–${fmtTime(x.end)}${x.mode === "online" ? " (online)" : ""}.`;
     notifyBatch(d, x.batchId, ["student", "parent"], msg, "schedule");
@@ -465,7 +500,7 @@ export function recordPayment(invoiceId, { mode, ref, date }) {
     x.payment = { mode, ref: ref.trim(), date, amount: x.total, by: me.ref, role: me.role, at: Date.now() };
     x.status = "pending";
     d.approvals.push({ id: uid("ap"), type: "payment", ref: invoiceId, by: { role: me.role, ref: me.ref }, at: Date.now(), status: "pending" });
-    notify(d, { role: "admin", ref: "a1" }, `Payment for ${x.no} (${s.name}, ₹${x.total.toLocaleString("en-IN")}) needs your approval.`, "approvals", "urgent");
+    notifyAdmins(d, `Payment for ${x.no} (${s.name}, ₹${x.total.toLocaleString("en-IN")}) needs your approval.`, "approvals", "urgent");
     audit(d, "Recorded payment", `${x.no} · ${s.name} · ${mode} · ${ref} — waiting for admin approval`);
   });
 }
@@ -493,7 +528,7 @@ export async function createAdmission(f) {
     d.parents.push({ id: pid, name: f.parentName.trim(), phone: f.parentPhone.trim(), email: f.parentEmail || "", studentIds: [sid], status: pending ? "pending" : "active" });
     if (pending) {
       d.approvals.push({ id: uid("ap"), type: "account", ref: sid, by: { role: me.role, ref: me.ref }, at: Date.now(), status: "pending" });
-      notify(d, { role: "admin", ref: "a1" }, `New admission (${f.name}) needs approval to go live.`, "approvals", "urgent");
+      notifyAdmins(d, `New admission (${f.name}) needs approval to go live.`, "approvals", "urgent");
     }
     audit(d, "Created admission", `${f.name} (${batch(f.batchId).name})${pending ? " — sent for admin approval" : " — live"}`);
   });
@@ -668,7 +703,7 @@ export function createComplaint(c) {
   if (!canSeeStudent(c.studentId)) throw new Error("Not allowed.");
   tx("complaint", d => {
     d.complaints.unshift({ id: uid("c"), parentId: me.ref, ...c, status: "open", at: Date.now() });
-    notify(d, { role: "admin", ref: "a1" }, `New ${c.priority === "high" ? "high-priority " : ""}complaint from ${me.name}: ${c.category}`, "complaints", c.priority === "high" ? "urgent" : "info");
+    notifyAdmins(d, `New ${c.priority === "high" ? "high-priority " : ""}complaint from ${me.name}: ${c.category}`, "complaints", c.priority === "high" ? "urgent" : "info");
     audit(d, "Raised complaint", `${c.category} · ${c.priority}`);
   });
 }
@@ -702,7 +737,7 @@ export function reportIncident(i) {
     const dup = d.incidents.find(x => x.status === "open" && x.message === i.message);
     if (dup) { dup.count = (dup.count || 1) + 1; dup.at = Date.now(); return; }
     d.incidents.unshift({ id: uid("in"), at: Date.now(), status: "open", level: "warning", source: "Sentinel", ...i });
-    if (i.level === "critical") notify(d, { role: "admin", ref: "a1" }, `System alert: ${i.message}`, "health", "urgent");
+    if (i.level === "critical") notifyAdmins(d, `System alert: ${i.message}`, "health", "urgent");
   });
 }
 export function resolveIncident(id, fix) { need("admin"); tx("incident", d => { const x = d.incidents.find(y => y.id === id); x.status = "resolved"; if (fix) x.fix = fix; audit(d, "Resolved system alert", x.message); }); }
@@ -762,18 +797,28 @@ export function endYear() {
 export function exportData() { need("admin"); return JSON.stringify(db, null, 1); }
 
 /* ---------------- admin: staff, classes, timetable ---------------- */
+function checkAccessFit(batchIds, subjects) {
+  const bad = batchIds.map(b => batch(b)).filter(b => b && !Object.keys(b.subjects).some(x => subjects.includes(x)));
+  if (bad.length) throw new Error(`${bad.map(b => b.short).join(", ")} ${bad.length > 1 ? "don't" : "doesn't"} have ${subjects.join(" / ")} — remove ${bad.length > 1 ? "those classes" : "that class"} or add a subject taught there.`);
+}
 export async function createStaff(f) {
   need("admin");
-  if (!f.name || !f.subjects) throw new Error("Enter the name and subjects.");
+  const dept = f.dept || "teaching";
+  if (!f.name?.trim()) throw new Error("Enter the staff member's name.");
+  if (dept === "teaching" && !f.accessSubjects?.length) throw new Error("Choose at least one subject this teacher can teach.");
+  if (dept === "teaching" && !f.accessBatches?.length) throw new Error("Choose at least one class this teacher can access.");
+  if (dept === "teaching") checkAccessFit(f.accessBatches, f.accessSubjects);
   const id = "t" + (Math.max(0, ...db.staff.map(s => +s.id.slice(1) || 0)) + 1);
-  let u = "staff" + id.slice(1);
+  let u = (dept === "teaching" ? "staff" : dept) + id.slice(1);
   while (users.some(x => x.u === u)) u += "x";
   const p = tempPass(), salt = uid("s");
   users.push({ u, salt, h: await sha256(salt + p), role: "staff", ref: id, status: "active", created: Date.now(), mustChange: true });
   write(UKEY, users);
   tx("staff", d => {
-    d.staff.push({ id, name: f.name.trim(), designation: f.designation || "Faculty", subjects: f.subjects.split(",").map(s => s.trim()).filter(Boolean), phone: f.phone || "", email: f.email || "", joined: f.joined || today(), base: +f.base || 0, allowance: +f.allowance || 0, qual: f.qual || "", photo: avatar(f.name), status: "active" });
-    audit(d, "Added staff member", `${f.name} (${f.designation || "Faculty"})`);
+    const rec = { id, dept, name: f.name.trim(), designation: f.designation || (dept === "teaching" ? "Faculty" : DEPTS[dept] + " executive"), subjects: dept === "teaching" ? f.accessSubjects : [], phone: f.phone || "", email: f.email || "", joined: f.joined || today(), base: +f.base || 0, allowance: +f.allowance || 0, qual: f.qual || "", photo: avatar(f.name), status: "active" };
+    if (dept === "teaching") rec.access = { batchIds: f.accessBatches, subjects: f.accessSubjects };
+    d.staff.push(rec);
+    audit(d, "Added staff member", `${f.name} (${DEPTS[dept]} · ${rec.designation})${dept === "teaching" ? ` · access: ${f.accessBatches.map(b => batch(b)?.short).join(", ")} · ${f.accessSubjects.join(", ")}` : ""}`);
   });
   return { u, p };
 }
@@ -803,6 +848,7 @@ export function addTimetable(t) {
   if (c.length) throw new Error(`Clash with ${c.map(x => `${x.subject} (${batch(x.batchId).short}, ${staff(x.staffId).name}) ${x.start}–${x.end}`).join("; ")}.`);
   tx("timetable", d => {
     const b = d.batches.find(x => x.id === t.batchId);
+    ensureAccess(d, t.staffId, t.batchId, t.subject);
     d.timetable.push({ id: uid("tt"), batchId: t.batchId, dow: +t.dow, subject: t.subject, staffId: t.staffId, start: t.start, end: t.end, mode: t.mode, link: t.mode === "online" ? t.link : "", room: t.mode === "offline" ? t.room || b.room : "" });
     notifyBatch(d, t.batchId, ["student", "parent"], `New weekly class: ${t.subject} on ${["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][+t.dow]}, ${fmtTime(t.start)}–${fmtTime(t.end)}.`, "schedule");
     audit(d, "Added timetable slot", `${b.short} · ${t.subject} · ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][+t.dow]} ${t.start}–${t.end}`);
@@ -820,4 +866,291 @@ export function deleteTimetable(id) {
 export function nudge(to, text) {
   need("admin");
   tx("nudge", d => { notify(d, to, text, "home", "urgent"); audit(d, "Sent reminder", `${nameOf(to)}: ${text}`); });
+}
+
+/* ---------------- staff departments & access (admin) ---------------- */
+export function setStaffAccess(id, { dept, batchIds = [], subjects = [], designation }) {
+  need("admin");
+  if (dept === "teaching" && (!batchIds.length || !subjects.length)) throw new Error("Choose at least one class and one subject.");
+  if (dept === "teaching") checkAccessFit(batchIds, subjects);
+  tx("staff", d => {
+    const s = d.staff.find(x => x.id === id);
+    const before = `${DEPTS[s.dept || "teaching"]}${s.access ? ` · ${s.access.batchIds.length} classes` : ""}`;
+    s.dept = dept;
+    if (designation) s.designation = designation;
+    if (dept === "teaching") { s.access = { batchIds: [...batchIds], subjects: [...subjects] }; s.subjects = [...subjects]; }
+    else { delete s.access; s.subjects = []; }
+    notify(d, { role: "staff", ref: id }, dept === "teaching" ? `Your access was updated: ${batchIds.map(b => d.batches.find(x => x.id === b)?.short).join(", ")} · ${subjects.join(", ")}.` : `You are now in the ${DEPTS[dept]} department. Sign out and in again to see your new tools.`, "home", "info");
+    audit(d, "Changed staff access", `${s.name}: ${before} → ${DEPTS[dept]}${dept === "teaching" ? ` · ${batchIds.map(b => d.batches.find(x => x.id === b)?.short).join(", ")} · ${subjects.join(", ")}` : ""}`);
+  });
+}
+
+/* ---------------- enquiries / leads (admin + marketing) ---------------- */
+export const LEAD_STATUS = { pending: "Pending", review: "Under review", completed: "Completed" };
+export const LEAD_SLA = 3 * 864e5; // pending for 3 days with no action → urgent for admins
+export const leadOverdue = l => l.status === "pending" && Date.now() - (l.lastAt || l.at) > LEAD_SLA;
+/** Website enquiries arrive in a small inbox (production: a server endpoint) and are filed here. */
+export function ingestLeads() {
+  const box = read(IKEY);
+  if (!Array.isArray(box) || !box.length) return;
+  localStorage.removeItem(IKEY);
+  const clean = v => String(v ?? "").slice(0, 1000);
+  tx("lead", d => {
+    d.leads ||= [];
+    box.forEach(l => {
+      if (!l || !l.id || d.leads.some(x => x.id === l.id)) return;
+      const at = Math.min(+l.at || Date.now(), Date.now());
+      d.leads.unshift({ id: clean(l.id), at, lastAt: at, source: clean(l.source || "Website enquiry form"), name: clean(l.name).slice(0, 80), phone: clean(l.phone).slice(0, 16), email: clean(l.email).slice(0, 120), interest: clean(l.interest).slice(0, 80), question: clean(l.question), studentName: clean(l.studentName).slice(0, 80), school: clean(l.school).slice(0, 120), status: "pending", shared: false, claimedBy: null, calls: 0, history: [{ at, by: { role: "system", ref: null }, action: "Enquiry received", remark: "" }] });
+      notifyAdmins(d, `New enquiry: ${clean(l.name).slice(0, 60)} · ${clean(l.interest).slice(0, 60)} · ${clean(l.phone).slice(0, 16)}`, "enquiries", "info");
+      audit(d, "New website enquiry", `${clean(l.name).slice(0, 60)} · ${clean(l.interest).slice(0, 60)}`);
+    });
+  });
+}
+export function leadsForMe() {
+  if (!me) return [];
+  if (me.role === "admin") return db.leads;
+  if (deptOf() === "marketing") return db.leads.filter(l => l.shared);
+  return [];
+}
+export function addLead(f) {
+  needDept("marketing");
+  if (!f.name?.trim() || !/^\+?\d[\d\s-]{8,15}$/.test(f.phone || "")) throw new Error("Enter a name and a valid phone number.");
+  return tx("lead", d => {
+    const l = { id: uid("ld"), at: Date.now(), lastAt: Date.now(), source: f.source || "Walk-in", name: f.name.trim(), phone: f.phone.trim(), email: f.email || "", interest: f.interest || "Help me choose", question: f.question || "", studentName: f.studentName || "", school: "", status: "pending", shared: me.role === "staff", claimedBy: me.role === "staff" ? me.ref : null, calls: 0, history: [{ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Added enquiry", remark: f.source || "" }] };
+    d.leads.unshift(l);
+    audit(d, "Added enquiry", `${l.name} · ${l.interest} · ${l.source}`);
+    return l;
+  });
+}
+export function shareLeads(ids) {
+  need("admin");
+  const n = tx("lead", d => {
+    let c = 0;
+    ids.forEach(id => { const l = d.leads.find(x => x.id === id); if (l && !l.shared) { l.shared = true; l.sharedAt = Date.now(); l.sharedBy = me.ref; l.lastAt = Date.now(); l.history.push({ at: Date.now(), by: { role: "admin", ref: me.ref }, action: "Sent to marketing team" }); c++; } });
+    if (c) { notifyDept(d, "marketing", `${c} new enquir${c === 1 ? "y" : "ies"} to call — shared by ${me.name}.`, "leads", "info"); audit(d, "Sent enquiries to marketing", `${c} enquiries`); }
+    return c;
+  });
+  return n;
+}
+export function claimLead(id) {
+  needDept("marketing");
+  tx("lead", d => {
+    const l = d.leads.find(x => x.id === id);
+    if (!l) throw new Error("This enquiry no longer exists.");
+    if (l.claimedBy && l.claimedBy !== me.ref && me.role !== "admin") throw new Error(`${staff(l.claimedBy)?.name || "Someone"} is already handling this enquiry.`);
+    if (me.role === "staff") { l.claimedBy = me.ref; l.claimedAt = Date.now(); }
+    l.lastAt = Date.now();
+    l.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Picked up to call" });
+    audit(d, "Picked up enquiry", l.name);
+  });
+}
+export function releaseLead(id) {
+  needDept("marketing");
+  tx("lead", d => { const l = d.leads.find(x => x.id === id); if (l.claimedBy !== me.ref && me.role !== "admin") throw new Error("Not yours to release."); l.claimedBy = null; l.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Returned to the team pool" }); audit(d, "Returned enquiry to pool", l.name); });
+}
+/** Record a call / outcome. "Pending" always needs a written reason. */
+export function updateLead(id, { status, remark = "", called = false }) {
+  needDept("marketing");
+  if (!LEAD_STATUS[status]) throw new Error("Choose a status.");
+  remark = String(remark).trim().slice(0, 500);
+  if (status === "pending" && !remark) throw new Error("Remarks are required when you keep an enquiry pending — write why (e.g. no answer, call back later).");
+  tx("lead", d => {
+    const l = d.leads.find(x => x.id === id);
+    if (!l) throw new Error("This enquiry no longer exists.");
+    if (me.role === "staff") {
+      if (!l.shared) throw new Error("This enquiry has not been shared with marketing yet.");
+      if (l.claimedBy && l.claimedBy !== me.ref) throw new Error(`${staff(l.claimedBy)?.name} is handling this enquiry.`);
+      if (!l.claimedBy) { l.claimedBy = me.ref; l.claimedAt = Date.now(); }
+    }
+    if (called) { l.calls = (l.calls || 0) + 1; l.lastCallAt = Date.now(); }
+    const prev = l.status;
+    l.status = status; l.lastAt = Date.now(); l.urgentNotified = false;
+    if (status === "completed") { l.completedAt = Date.now(); l.completedBy = { role: me.role, ref: me.ref }; }
+    l.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: called ? "Called" : "Updated", status, remark });
+    audit(d, called ? "Called enquiry" : "Updated enquiry", `${l.name} · ${LEAD_STATUS[prev]} → ${LEAD_STATUS[status]}${remark ? " · " + remark : ""}`);
+  });
+}
+export function deleteLead(id) {
+  need("admin");
+  tx("lead", d => { const l = d.leads.find(x => x.id === id); d.leads = d.leads.filter(x => x.id !== id); audit(d, "Deleted enquiry", l?.name || id); });
+}
+
+/* ---------------- IT support tickets ---------------- */
+export const TICKET_STATUS = { open: "Open", progress: "In progress", done: "Completed" };
+export const TICKET_SLA = 3 * 864e5;
+export const ticketOverdue = t => t.status !== "done" && Date.now() - (t.forwardedAt || t.at) > TICKET_SLA;
+export function ticketsForMe() {
+  if (!me) return [];
+  if (me.role === "admin" || deptOf() === "it") return db.tickets;
+  return db.tickets.filter(t => t.reporter.role === me.role && t.reporter.ref === me.ref);
+}
+/** Admin sends a technical problem to the IT team (optionally straight from a staff request). */
+export function forwardToIT({ title, detail = "", priority = "normal", threadId = null, reporter = null }) {
+  need("admin");
+  if (!String(title || "").trim()) throw new Error("Describe the problem in the title.");
+  return tx("ticket", d => {
+    const th = threadId ? d.threads.find(x => x.id === threadId) : null;
+    if (th?.ticketId && d.tickets.some(t => t.id === th.ticketId && t.status !== "done")) throw new Error("This request is already with IT support.");
+    const t = { id: uid("tk"), title: title.trim().slice(0, 140), detail: String(detail).slice(0, 1500), priority, reporter: reporter || th?.a || { role: "admin", ref: me.ref }, threadId, at: th?.msgs[0]?.at || Date.now(), forwardedBy: me.ref, forwardedAt: Date.now(), status: "open", claimedBy: null, history: [{ at: Date.now(), by: { role: "admin", ref: me.ref }, action: "Forwarded to IT support" }] };
+    d.tickets.unshift(t);
+    if (th) { th.ticketId = t.id; th.msgs.push({ from: { role: "admin", ref: me.ref }, text: "Forwarded to the IT support team. You'll be notified when it's fixed.", at: Date.now() }); notify(d, th.a, `Your request "${th.subject}" was sent to IT support.`, "messages"); }
+    notifyDept(d, "it", `${priority === "urgent" ? "URGENT — " : ""}New IT ticket: ${t.title}`, "tickets", priority === "urgent" ? "urgent" : "info");
+    audit(d, "Forwarded to IT support", `${t.title}${priority === "urgent" ? " (urgent)" : ""}`);
+    return t;
+  });
+}
+export function claimTicket(id) {
+  needDept("it");
+  tx("ticket", d => {
+    const t = d.tickets.find(x => x.id === id);
+    if (t.status === "done") throw new Error("Already completed.");
+    if (t.claimedBy && t.claimedBy !== me.ref && me.role !== "admin") throw new Error(`${staff(t.claimedBy)?.name} is already working on this.`);
+    if (me.role === "staff") t.claimedBy = me.ref;
+    t.status = "progress"; t.claimedAt = Date.now();
+    t.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Picked up" });
+    audit(d, "Picked up IT ticket", t.title);
+  });
+}
+export function noteTicket(id, remark) {
+  needDept("it");
+  if (!String(remark || "").trim()) throw new Error("Write an update.");
+  tx("ticket", d => { const t = d.tickets.find(x => x.id === id); t.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Update", remark: remark.trim().slice(0, 500) }); audit(d, "Updated IT ticket", `${t.title} · ${remark.trim().slice(0, 80)}`); });
+}
+/** IT tickets are either being worked on or completed — there is no "pending". */
+export function completeTicket(id, resolution) {
+  needDept("it");
+  resolution = String(resolution || "").trim();
+  if (!resolution) throw new Error("Write what was done to fix it.");
+  tx("ticket", d => {
+    const t = d.tickets.find(x => x.id === id);
+    if (t.status === "done") throw new Error("Already completed.");
+    if (me.role === "staff" && t.claimedBy && t.claimedBy !== me.ref) throw new Error(`${staff(t.claimedBy)?.name} is working on this ticket.`);
+    if (me.role === "staff") t.claimedBy ||= me.ref;
+    t.status = "done"; t.doneAt = Date.now(); t.resolution = resolution.slice(0, 800); t.escalated = false;
+    t.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Completed", remark: t.resolution });
+    const th = t.threadId ? d.threads.find(x => x.id === t.threadId) : null;
+    if (th) { th.msgs.push({ from: { role: me.role, ref: me.ref }, text: `Fixed by IT support: ${t.resolution}`, at: Date.now() }); th.status = "resolved"; }
+    if (t.reporter.role !== "admin") notify(d, t.reporter, `Fixed: ${t.title}`, t.reporter.role === "staff" ? "messages" : "home");
+    notifyAdmins(d, `IT ticket completed: ${t.title}`, "tickets", "info");
+    audit(d, "Completed IT ticket", `${t.title} · ${t.resolution.slice(0, 90)}`);
+  });
+}
+
+/* ---------------- finance: expenses, profit & loss, payroll ---------------- */
+export const EXPENSE_CATS = ["Rent", "Electricity", "Internet & phone", "Marketing", "Study materials & printing", "Maintenance", "Equipment", "Events", "Other"];
+export const INCOME_CATS = ["Fees — batches not yet on the portal", "Crash course & vacation batch", "Entrance coaching", "Admission & registration fees", "Other income"];
+export function addExpense(f) {
+  needDept("finance");
+  const kind = f.kind === "income" ? "income" : "expense";
+  if (!(kind === "income" ? INCOME_CATS : EXPENSE_CATS).includes(f.category)) throw new Error("Choose a category.");
+  const amount = Math.round(+f.amount);
+  if (!(amount > 0)) throw new Error("Enter an amount.");
+  if (!f.date || f.date > today()) throw new Error("Choose a date (not in the future).");
+  tx("expense", d => { d.expenses.unshift({ id: uid("ex"), kind, date: f.date, category: f.category, amount, note: String(f.note || "").slice(0, 200), by: me.ref, at: Date.now() }); audit(d, kind === "income" ? "Recorded income" : "Recorded expense", `${f.category} · ₹${amount.toLocaleString("en-IN")} · ${f.note || ""}`); });
+}
+export function deleteExpense(id) {
+  needDept("finance");
+  tx("expense", d => { const e = d.expenses.find(x => x.id === id); d.expenses = d.expenses.filter(x => x.id !== id); audit(d, "Deleted expense", `${e.category} · ₹${e.amount.toLocaleString("en-IN")}`); });
+}
+/** Month-by-month income (approved fee payments), salaries and running costs. */
+export function profitLoss() {
+  if (!me || !(me.role === "admin" || deptOf() === "finance")) return [];
+  const months = [];
+  for (let m = db.settings.year.start; m <= today() && m <= db.settings.year.end; m = addMonthsISO(m, 1)) months.push(monthKey(m));
+  return months.map(k => {
+    const fees = db.invoices.filter(i => i.status === "paid" && i.payment && monthKey(i.payment.date) === k).reduce((a, i) => a + i.total, 0);
+    const other = db.expenses.filter(e => e.kind === "income" && monthKey(e.date) === k).reduce((a, e) => a + e.amount, 0);
+    const income = fees + other;
+    const salaries = db.payslips.filter(p => p.month === k && p.status === "paid").reduce((a, p) => a + p.basic + p.allowance + p.bonus, 0);
+    const exp = db.expenses.filter(e => e.kind !== "income" && monthKey(e.date) === k);
+    const costs = exp.reduce((a, e) => a + e.amount, 0);
+    const byCat = {}; exp.forEach(e => (byCat[e.category] = (byCat[e.category] || 0) + e.amount));
+    return { month: k, income, fees, other, salaries, costs, byCat, expense: salaries + costs, net: income - salaries - costs };
+  });
+}
+function addMonthsISO(s, n) { const d = new Date(+s.slice(0, 4), +s.slice(5, 7) - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; }
+export const PAYSLIP_STATUS = { draft: "Draft", submitted: "Waiting for admin", rejected: "Sent back", paid: "Paid" };
+function netOf(p) { return Math.max(0, Math.round(+p.basic + +p.allowance + +p.bonus - +p.pf - +p.pt - +p.lop)); }
+export function payslipsFor(month) { return db.payslips.filter(p => p.month === month); }
+/** Finance prepares a draft payslip for every active staff member who doesn't have one yet. */
+export function preparePayroll(month) {
+  needDept("finance");
+  return tx("payroll", d => {
+    let n = 0;
+    d.staff.filter(s => s.status !== "disabled" && s.joined <= `${month}-31`).forEach(s => {
+      if (d.payslips.some(p => p.staffId === s.id && p.month === month)) return;
+      const pf = Math.round(s.base * 0.12), pt = 200;
+      d.payslips.push({ id: `ps_${s.id}_${month}`, staffId: s.id, month, basic: s.base, allowance: s.allowance, bonus: 0, pf, pt, lop: 0, net: s.base + s.allowance - pf - pt, status: "draft", preparedBy: me.ref, preparedAt: Date.now() });
+      n++;
+    });
+    audit(d, "Prepared payslips", `${month} · ${n} staff`);
+    return n;
+  });
+}
+export function updatePayslip(id, patch) {
+  needDept("finance");
+  tx("payroll", d => {
+    const p = d.payslips.find(x => x.id === id);
+    if (!["draft", "rejected"].includes(p.status)) throw new Error("This payslip is already with the admin or paid.");
+    ["basic", "allowance", "bonus", "pf", "pt", "lop"].forEach(k => { if (patch[k] !== undefined) p[k] = Math.max(0, Math.round(+patch[k] || 0)); });
+    if (patch.note !== undefined) p.note = String(patch.note).slice(0, 200);
+    p.net = netOf(p); p.status = "draft";
+    audit(d, "Edited payslip", `${staff(p.staffId)?.name} · ${p.month} · net ₹${p.net.toLocaleString("en-IN")}`);
+  });
+}
+/** One click: send every draft payslip of the month to the admins for approval. */
+export function submitPayroll(month) {
+  needDept("finance");
+  return tx("payroll", d => {
+    const list = d.payslips.filter(p => p.month === month && ["draft", "rejected"].includes(p.status));
+    if (!list.length) throw new Error("No draft payslips to send.");
+    list.forEach(p => { p.status = "submitted"; p.submittedAt = Date.now(); p.submittedBy = me.ref; });
+    const total = list.reduce((a, p) => a + p.net, 0);
+    notifyAdmins(d, `Payroll for ${month}: ${list.length} payslips (₹${total.toLocaleString("en-IN")}) need your approval.`, "payroll", "urgent");
+    audit(d, "Sent payroll for approval", `${month} · ${list.length} payslips · ₹${total.toLocaleString("en-IN")}`);
+    return list.length;
+  });
+}
+/** Admin approves one, several or all payslips — each staff member sees theirs immediately. */
+export function approvePayslips(ids) {
+  need("admin");
+  return tx("payroll", d => {
+    let n = 0, total = 0;
+    ids.forEach(id => {
+      const p = d.payslips.find(x => x.id === id);
+      if (!p || p.status !== "submitted") return;
+      p.status = "paid"; p.paidOn = today(); p.approvedBy = me.ref; p.approvedAt = Date.now(); n++; total += p.net;
+      notify(d, { role: "staff", ref: p.staffId }, `Your payslip for ${p.month} is ready — net pay ₹${p.net.toLocaleString("en-IN")}.`, "salary", "info");
+    });
+    if (n) { notifyDept(d, "finance", `${n} payslip${n > 1 ? "s" : ""} approved by ${me.name} and sent to staff.`, "payroll"); audit(d, "Approved payslips", `${n} payslips · ₹${total.toLocaleString("en-IN")}`); }
+    return n;
+  });
+}
+export function rejectPayslip(id, note) {
+  need("admin");
+  if (!String(note || "").trim()) throw new Error("Give a reason so finance can correct it.");
+  tx("payroll", d => {
+    const p = d.payslips.find(x => x.id === id);
+    p.status = "rejected"; p.rejectNote = note.trim().slice(0, 200); p.rejectedBy = me.ref;
+    notifyDept(d, "finance", `Payslip sent back: ${staff(p.staffId)?.name} (${p.month}) — ${p.rejectNote}`, "payroll", "urgent");
+    audit(d, "Sent payslip back to finance", `${staff(p.staffId)?.name} · ${p.month} · ${p.rejectNote}`);
+  });
+}
+
+/* ---------------- background checks: anything waiting 3 days becomes urgent ---------------- */
+export function sweep() {
+  if (!db) return;
+  const leads = db.leads.filter(l => leadOverdue(l) && !l.urgentNotified);
+  const tks = db.tickets.filter(t => ticketOverdue(t) && !t.escalated);
+  if (!leads.length && !tks.length) return;
+  tx("sweep", d => {
+    d.leads.filter(l => leadOverdue(l) && !l.urgentNotified).forEach(l => { l.urgentNotified = true; });
+    if (leads.length) notifyAdmins(d, `${leads.length} enquir${leads.length === 1 ? "y has" : "ies have"} been pending for over 3 days with no action.`, "enquiries", "urgent");
+    d.tickets.filter(t => ticketOverdue(t) && !t.escalated).forEach(t => {
+      t.escalated = true;
+      t.history.push({ at: Date.now(), by: { role: "system", ref: null }, action: "Escalated to admin — not completed in 3 days" });
+      notifyAdmins(d, `IT ticket not completed in 3 days: ${t.title}`, "tickets", "urgent");
+      audit(d, "Escalated IT ticket", t.title);
+    });
+  });
 }

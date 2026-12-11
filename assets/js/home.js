@@ -159,18 +159,30 @@
       const name = $("#name").value.trim(), phone = $("#phone").value.trim(), email = $("#email").value.trim();
       let bad = false;
       bad = setErr("#f-name", name.length < 2) || bad;
-      bad = setErr("#f-phone", !!phone && !phoneOK(phone)) || bad;
+      bad = setErr("#f-phone", !phoneOK(phone)) || bad;
       bad = setErr("#f-email", !!email && !emailOK(email)) || bad;
       const hint = $("#contactHint");
-      const noContact = !phone && !email;
+      const noContact = !phone;
       hint.style.color = noContact ? "var(--danger)" : ""; hint.style.fontWeight = noContact ? "600" : "";
       bad = noContact || bad;
       const consent = $("#consent").checked;
       $("#f-consent").style.color = consent ? "" : "var(--danger)";
       bad = !consent || bad;
       if (bad) { const first = $(".is-err input", form) || (noContact ? $("#phone") : !consent ? $("#consent") : null); first && first.focus(); return; }
+      // hand the enquiry to the Smart Up portal (demo: same-device inbox; production: POST to the server)
+      const lead = {
+        id: "ld_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), source: "Website enquiry form",
+        name, phone: phone.replace(/[^\d+]/g, ""), email, interest: $("#interest").value, question: $("#question").value.trim().slice(0, 1000),
+        studentName: $("#sname").value.trim(), dob: $("#dob").value, school: $("#school").value.trim()
+      };
+      try {
+        const box = JSON.parse(localStorage.getItem("su-leads-inbox") || "[]");
+        box.push(lead); localStorage.setItem("su-leads-inbox", JSON.stringify(box.slice(-200)));
+        if ("BroadcastChannel" in window) { const bc = new BroadcastChannel("smartup-portal"); bc.postMessage({ type: "lead" }); bc.close(); }
+      } catch (err) { /* storage unavailable: the thank-you message still shows */ }
+      const ok = $("#formOkText"); if (ok) ok.textContent = `Your enquiry has reached the Smart Up team. We'll call you on ${phone} soon.`;
       form.classList.add("is-sent");
-      SU.toast("Enquiry captured (demo). Nothing was sent.");
+      SU.toast("Enquiry sent to the Smart Up team.");
     });
     ["#name", "#phone", "#email"].forEach(id => $(id).addEventListener("input", e => e.target.closest(".field").classList.remove("is-err")));
     $("#formAgain").addEventListener("click", () => { form.reset(); form.classList.remove("is-sent"); });

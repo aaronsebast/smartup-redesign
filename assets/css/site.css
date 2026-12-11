@@ -69,7 +69,8 @@
 /* ---------- base ---------- */
 *,*::before,*::after { box-sizing: border-box; }
 * { margin: 0; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; overflow-x: hidden; overflow-x: clip; }
+@supports (overflow: clip) { body { overflow-x: clip !important; } }
 html.lenis, html.lenis body { height: auto; }
 body {
   font-family: var(--font); background: var(--paper); color: var(--text);
@@ -188,7 +189,7 @@ html:not(.js) .loader, html:not(.js) .loader__curtain { display: none; }
 /* drawer */
 .drawer { position: fixed; inset: 0; z-index: 400; pointer-events: none; }
 .drawer__bg { position: absolute; inset: 0; background: rgba(12,9,19,.55); opacity: 0; transition: opacity .4s; backdrop-filter: blur(3px); }
-.drawer__panel { position: absolute; right: 10px; top: 10px; bottom: 10px; width: min(92vw, 400px); background: var(--surface); border-radius: var(--r-lg); padding: 26px; display: flex; flex-direction: column; gap: 6px; transform: translateX(110%); transition: transform .55s var(--ease); overflow-y: auto; }
+.drawer__panel { position: absolute; right: 10px; top: max(10px, env(safe-area-inset-top)); bottom: max(10px, env(safe-area-inset-bottom)); width: min(calc(100vw - 20px), 400px); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; background: var(--surface); border-radius: var(--r-lg); padding: 26px; display: flex; flex-direction: column; gap: 6px; transform: translateX(110%); transition: transform .55s var(--ease); overflow-y: auto; }
 .drawer.is-open { pointer-events: auto; } .drawer.is-open .drawer__bg { opacity: 1; } .drawer.is-open .drawer__panel { transform: none; }
 .drawer__panel a:not(.btn) { font-size: 22px; font-weight: 600; padding: 12px 4px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
 .drawer__label { font-family: var(--mono); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin-top: 18px; }
@@ -639,3 +640,30 @@ html:not(.js) .loader, html:not(.js) .loader__curtain { display: none; }
 }
 .auth__art > *:not(.auth__img) { position: relative; z-index: 2; }
 .auth__img { z-index: 0; width: 44%; right: -6%; bottom: -7%; }
+
+/* =====================================================================
+   mobile stability + micro-interactions
+   ===================================================================== */
+html.no-scroll, html.no-scroll body { overflow: hidden !important; }
+.drawer__panel a:not(.btn) { min-height: 52px; align-items: center; transition: color .2s, padding .25s var(--ease); }
+.drawer__panel a:not(.btn):active { color: var(--brand); padding-left: 10px; }
+.drawer__panel > *:last-child { margin-bottom: 8px; }
+@media (max-width: 760px) {
+  input, select, textarea { font-size: 16px !important; } /* stops iOS zooming into fields */
+  .btn { min-height: 46px; }
+  .hero__cta .btn { flex: 1 1 100%; justify-content: center; }
+  .icon-btn { min-width: 44px; min-height: 44px; }
+}
+@media (hover: none) { .btn:active, .icon-btn:active, .pcard:active, .ccard:active { transform: scale(.97); transition: transform .12s; } }
+/* small, purposeful motion */
+@keyframes su-ring { 0%,100% { transform: rotate(0) } 15% { transform: rotate(14deg) } 30% { transform: rotate(-12deg) } 45% { transform: rotate(9deg) } 60% { transform: rotate(-6deg) } 75% { transform: rotate(3deg) } }
+@keyframes su-nudge { 0%,100% { transform: translateX(0) } 50% { transform: translateX(4px) } }
+@keyframes su-pop { 0% { transform: scale(1) } 40% { transform: scale(1.14) } 100% { transform: scale(1) } }
+@keyframes su-spin-in { from { transform: rotate(-30deg) scale(.8) } to { transform: none } }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .theme-btn:hover svg { animation: su-spin-in .45s var(--ease); }
+  .hdr__signin:hover svg, .pcard:hover .pcard__ic svg, .nav__drop .mega a:hover .ic svg { animation: su-ring .7s ease; transform-origin: 50% 20%; }
+  .drawer__panel a:hover svg, .pcard:hover .pcard__go svg, .link-u:hover svg, .finder__more .btn:hover .arr svg { animation: su-nudge .6s ease; }
+  .ftr a:hover svg, .social a:hover svg { animation: su-pop .4s ease; }
+  .menu-btn:hover svg { animation: su-pop .4s ease; }
+}

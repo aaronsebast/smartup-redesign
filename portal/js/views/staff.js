@@ -482,16 +482,18 @@ export const views = {
   messages(el, params) {
     messagesView(el, {
       contacts: [{ role: "admin", ref: "a1", label: "Admin — Thomas Kurian" }, ...D.db.students.filter(s => myB().includes(s.batchId) && s.status === "active").map(s => ({ role: "parent", ref: s.parentId, label: `Parent of ${s.name} (${D.batch(s.batchId).short})` }))],
-      title: "Messages", sub: "Talk to the admin (normal or urgent) and to parents of your students", allowPriority: true, params
+      title: "Messages", sub: D.deptOf() === "teaching" ? "Talk to the admin (normal or urgent) and to parents of your students. Report a technical problem as urgent — the admin sends it to IT support." : "Talk to the admin team (normal or urgent). Report a technical problem as urgent — the admin sends it to IT support.", allowPriority: true, params
     });
   },
 
   salary(el) {
     const t = T();
-    const slips = D.db.payslips.filter(p => p.staffId === t.id).sort((a, b) => b.month.localeCompare(a.month));
+    const slips = D.db.payslips.filter(p => p.staffId === t.id && p.status === "paid").sort((a, b) => b.month.localeCompare(a.month));
     const ytd = slips.reduce((a, p) => a + p.net, 0);
+    const cur = D.db.payslips.find(p => p.staffId === t.id && p.month === monthKey(today()));
+    const curText = !cur ? "Finance prepares it at month end" : cur.status === "paid" ? `Paid ${fmtDate(cur.paidOn, { noYear: true })}` : cur.status === "submitted" ? "Prepared — waiting for admin approval" : "Being prepared by finance";
     el.innerHTML = `${head("My salary", `Academic year ${esc(D.db.settings.year.label)} · paid on the 1st of the following month`)}
-    <div class="stats">${stat("Monthly gross", money(t.base + t.allowance), `Basic ${money(t.base)} + allowance ${money(t.allowance)}`, "", "briefcase")}${stat("Paid this year", money(ytd), `${slips.length} months`, "ok", "check")}${stat("Current month", fmtMonth(today()), "Processing — payslip on " + fmtDate(addMonths(today(), 1), { noYear: true }), "info", "clock")}</div>
+    <div class="stats">${stat("Monthly gross", money(t.base + t.allowance), `Basic ${money(t.base)} + allowance ${money(t.allowance)}`, "", "briefcase")}${stat("Paid this year", money(ytd), `${slips.length} months`, "ok", "check")}${stat("Current month", fmtMonth(today()), curText, cur?.status === "paid" ? "ok" : "info", "clock")}</div>
     <div class="grid g-main">${card("Payslips", table([
       { l: "Month", r: p => `<b>${fmtMonth(p.month + "-01")}</b>` },
       { l: "Gross", cls: "r", r: p => money(p.basic + p.allowance + p.bonus) },
@@ -570,7 +572,7 @@ export function studentCard(s, ctx) {
 }
 export function payslipDoc(p) {
   const t = D.staff(p.staffId);
-  printDoc(`Payslip · ${fmtMonth(p.month + "-01")}`, `<div class="grid"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.designation)} · ${esc(t.subjects.join(", "))}<br>Employee ID SU-${esc(t.id.toUpperCase())}</div></div><div class="muted">Pay period ${fmtMonth(p.month + "-01")}<br>Paid on ${fmtDate(p.paidOn)}</div></div>
+  printDoc(`Payslip · ${fmtMonth(p.month + "-01")}`, `<div class="grid"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.designation)} · ${esc(t.subjects.join(", ") || D.DEPTS[t.dept || "teaching"])}<br>Employee ID SU-${esc(t.id.toUpperCase())}</div></div><div class="muted">Pay period ${fmtMonth(p.month + "-01")}<br>Paid on ${fmtDate(p.paidOn)}${p.approvedBy ? `<br>Approved by ${esc(D.admin(p.approvedBy)?.name || "admin")}` : ""}</div></div>
   <table><tr><th>Earnings</th><th class="r">₹</th><th>Deductions</th><th class="r">₹</th></tr><tr><td>Basic</td><td class="r">${money(p.basic)}</td><td>Provident fund</td><td class="r">${money(p.pf)}</td></tr><tr><td>Allowance</td><td class="r">${money(p.allowance)}</td><td>Professional tax</td><td class="r">${money(p.pt)}</td></tr><tr><td>Bonus</td><td class="r">${money(p.bonus)}</td><td>Loss of pay</td><td class="r">${money(p.lop)}</td></tr>
   <tr class="tot"><td>Gross</td><td class="r">${money(p.basic + p.allowance + p.bonus)}</td><td>Net pay</td><td class="r">${money(p.net)}</td></tr></table>`);
 }

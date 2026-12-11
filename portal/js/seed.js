@@ -26,7 +26,9 @@ export function buildSeed() {
     { id: "b11ks", name: "Plus One · Kerala State · Science", short: "+1 Kerala Sci", cls: 11, board: "kerala", stream: "sci", room: "Room 4", fee: 42000,
       subjects: { Physics: ["Physics"], Chemistry: ["Chemistry"], Mathematics: ["Mathematics"], Biology: ["Biology (Botany & Zoology)"], "Computer Science": ["Computer Science"] } },
     { id: "b8k", name: "Class 8 · Kerala State", short: "8 Kerala", cls: 8, board: "kerala", stream: null, room: "Room 1", fee: 24000,
-      subjects: { Mathematics: ["Mathematics"], "Basic Science": ["Basic Science"], "Social Science": ["Social Science"], English: [] } }
+      subjects: { Mathematics: ["Mathematics"], "Basic Science": ["Basic Science"], "Social Science": ["Social Science"], English: [] } },
+    { id: "b12kc", name: "Plus Two · Kerala State · Commerce", short: "+2 Kerala Com", cls: 12, board: "kerala", stream: "com", room: "Room 5", fee: 40000,
+      subjects: { Accountancy: ["Accountancy"], "Business Studies": ["Business Studies"], Economics: ["Economics"], English: [] } }
   ];
 
   /* ---------------- staff ---------------- */
@@ -36,10 +38,22 @@ export function buildSeed() {
     { id: "t3", name: "Sreelakshmi V", designation: "Faculty", subjects: ["Chemistry", "Basic Science"], phone: "+91 94470 11023", email: "sree.v@smartup.demo", joined: "2023-06-05", base: 32000, allowance: 3000, qual: "M.Sc. Chemistry, B.Ed." },
     { id: "t4", name: "Joseph Mathew", designation: "Faculty", subjects: ["Biology"], phone: "+91 94470 11024", email: "joseph.m@smartup.demo", joined: "2022-06-01", base: 33000, allowance: 3000, qual: "M.Sc. Zoology" },
     { id: "t5", name: "Nisha Abraham", designation: "Faculty", subjects: ["Social Science"], phone: "+91 94470 11025", email: "nisha.a@smartup.demo", joined: "2024-04-08", base: 30000, allowance: 2500, qual: "M.A. History, B.Ed." },
-    { id: "t6", name: "Anjali Das", designation: "Faculty", subjects: ["English"], phone: "+91 94470 11026", email: "anjali.d@smartup.demo", joined: "2023-11-01", base: 30000, allowance: 2500, qual: "M.A. English" }
-  ].map((s, i) => ({ ...s, photo: avatar(s.name, [262, 205, 32, 140, 340, 12][i]), status: "active" }));
+    { id: "t6", name: "Anjali Das", designation: "Faculty", subjects: ["English"], phone: "+91 94470 11026", email: "anjali.d@smartup.demo", joined: "2023-11-01", base: 30000, allowance: 2500, qual: "M.A. English" },
+    { id: "t7", name: "Vinod Menon", designation: "Faculty · Commerce", subjects: ["Accountancy", "Business Studies", "Economics"], phone: "+91 94470 11027", email: "vinod.m@smartup.demo", joined: "2024-06-03", base: 33000, allowance: 3000, qual: "M.Com., B.Ed." },
+    // non-teaching departments — no access to student records
+    { id: "t8", dept: "finance", name: "Deepa Varma", designation: "Finance Manager", subjects: [], phone: "+91 94470 11028", email: "deepa.v@smartup.demo", joined: "2022-01-10", base: 36000, allowance: 3500, qual: "M.Com., CMA (Inter)" },
+    { id: "t9", dept: "it", name: "Rohan Paul", designation: "IT Support Lead", subjects: [], phone: "+91 94470 11029", email: "rohan.p@smartup.demo", joined: "2023-02-01", base: 32000, allowance: 3000, qual: "B.Tech. Computer Science" },
+    { id: "t10", dept: "it", name: "Arjun Dev", designation: "IT Support Executive", subjects: [], phone: "+91 94470 11030", email: "arjun.d@smartup.demo", joined: "2025-07-14", base: 24000, allowance: 2000, qual: "Diploma in Computer Engineering" },
+    { id: "t11", dept: "marketing", name: "Aswathy Nair", designation: "Marketing Lead", subjects: [], phone: "+91 94470 11031", email: "aswathy.n@smartup.demo", joined: "2023-08-01", base: 28000, allowance: 3000, qual: "MBA (Marketing)" },
+    { id: "t12", dept: "marketing", name: "Fahad Ali", designation: "Admissions Counsellor", subjects: [], phone: "+91 94470 11032", email: "fahad.a@smartup.demo", joined: "2024-03-04", base: 22000, allowance: 2500, qual: "BBA" },
+    { id: "t13", dept: "marketing", name: "Gayathri Mohan", designation: "Admissions Counsellor", subjects: [], phone: "+91 94470 11033", email: "gayathri.m@smartup.demo", joined: "2024-09-16", base: 22000, allowance: 2500, qual: "B.Com." },
+    { id: "t14", dept: "marketing", name: "Jithin Raj", designation: "Tele-counsellor", subjects: [], phone: "+91 94470 11034", email: "jithin.r@smartup.demo", joined: "2025-05-05", base: 20000, allowance: 2000, qual: "B.A. English" }
+  ].map((s, i) => ({ dept: "teaching", ...s, photo: avatar(s.name, [262, 205, 32, 140, 340, 12, 180, 300, 220, 160, 330, 20, 250, 100][i]), status: "active" }));
 
-  const admins = [{ id: "a1", name: "Thomas Kurian", designation: "Centre Administrator", email: "admin@smartup.demo", phone: "+91 88919 10919", photo: avatar("Thomas Kurian", 280) }];
+  const admins = [
+    { id: "a1", name: "Thomas Kurian", designation: "Centre Administrator", email: "admin@smartup.demo", phone: "+91 88919 10919", photo: avatar("Thomas Kurian", 280) },
+    { id: "a2", name: "Meera Joseph", designation: "Academic Director", email: "director@smartup.demo", phone: "+91 88919 10920", photo: avatar("Meera Joseph", 310) }
+  ];
 
   /* ---------------- weekly timetable ---------------- */
   const tt = [];
@@ -75,6 +89,15 @@ export function buildSeed() {
   add("b8k", 4, "Basic Science", "t3", "16:00", "17:30"); add("b8k", 4, "Mathematics", "t1", "17:45", "19:15");
   add("b8k", 5, "Social Science", "t5", "16:00", "17:30"); add("b8k", 5, "English", "t6", "17:45", "19:15");
   add("b8k", 6, "Basic Science", "t3", "09:30", "11:00");
+  // Plus Two Kerala Commerce
+  add("b12kc", 1, "Accountancy", "t7", "16:30", "18:00"); add("b12kc", 2, "Business Studies", "t7", "16:30", "18:00"); add("b12kc", 2, "English", "t6", "18:15", "19:45");
+  add("b12kc", 3, "Economics", "t7", "16:30", "18:00"); add("b12kc", 4, "Accountancy", "t7", "16:30", "18:00"); add("b12kc", 5, "Business Studies", "t7", "16:30", "18:00");
+  add("b12kc", 6, "Economics", "t7", "09:30", "11:00", "online", MEET[1].replace("hzt", "kpc"));
+  // what each teacher may see: the classes and subjects the admin assigned (here: from the timetable)
+  staff.filter(s => s.dept === "teaching").forEach(s => {
+    const mine = tt.filter(x => x.staffId === s.id);
+    s.access = { batchIds: [...new Set(mine.map(x => x.batchId))], subjects: [...new Set([...s.subjects, ...mine.map(x => x.subject)])] };
+  });
 
   /* ---------------- holidays ---------------- */
   const y0 = +Y.start.slice(0, 4);
@@ -91,7 +114,8 @@ export function buildSeed() {
     b10k: ["Ananya Menon", "Aditya Nair", "Fathima Rasheed", "Joel Thomas", "Meera Krishnan", "Arjun Varghese", "Diya Joseph", "Rahul Pillai", "Sneha Babu", "Mohammed Shaan"],
     b9c: ["Nikhil George", "Aisha Kareem", "Gautham Suresh", "Riya Philip", "Harikrishnan P", "Sara Mathew", "Aman Ali", "Devika Ramesh"],
     b11ks: ["Abhinav Raj", "Lakshmi Priya", "Basil Joy", "Nandana S", "Irfan Hussain", "Gopika Anil", "Kevin Jose", "Theertha M"],
-    b8k: ["Adhil Muhammed", "Krishnendu R", "Alan Varghese", "Hiba Fathima", "Vaishnav K", "Ann Mariya", "Sidharth Menon"]
+    b8k: ["Adhil Muhammed", "Krishnendu R", "Alan Varghese", "Hiba Fathima", "Vaishnav K", "Ann Mariya", "Sidharth Menon"],
+    b12kc: ["Aleena Shaji", "Rohit Menon", "Fidha Nasrin", "Jeevan Thomas", "Parvathy R", "Ashwin Babu"]
   };
   const parentNames = {
     "Ananya Menon": "Rekha Menon", "Nikhil George": "Bindu George"
@@ -108,7 +132,7 @@ export function buildSeed() {
     const pname = parentNames[name] || (rnd() > 0.5 ? "Mr. " : "Mrs. ") + (["Suresh", "Latha", "Joseph", "Shameer", "Divya", "Anil", "Mini", "Biju", "Sindhu", "Rajesh"][Math.floor(rnd() * 10)]) + " " + last;
     students.push({
       id, name, batchId: bid, parentId: pid, admNo: `SU-${String(y0).slice(2)}-${String(n).padStart(4, "0")}`,
-      dob: `${y0 - (bid === "b11ks" ? 16 : bid === "b10k" ? 15 : bid === "b9c" ? 14 : 13)}-${String(1 + Math.floor(rnd() * 12)).padStart(2, "0")}-${String(1 + Math.floor(rnd() * 27)).padStart(2, "0")}`,
+      dob: `${y0 - (bid === "b12kc" ? 17 : bid === "b11ks" ? 16 : bid === "b10k" ? 15 : bid === "b9c" ? 14 : 13)}-${String(1 + Math.floor(rnd() * 12)).padStart(2, "0")}-${String(1 + Math.floor(rnd() * 27)).padStart(2, "0")}`,
       school: pick(["St. Mary's HSS", "Govt. HSS Kakkanad", "Bhavan's Vidya Mandir", "Rajagiri Public School", "Govt. VHSS Thrikkakara", "Holy Family HSS"]),
       joined, status: "active", ability: 0.45 + rnd() * 0.5, reliability: 0.8 + rnd() * 0.18, createdBy: "a1", approvedBy: "a1", createdAt: at(addDays(joined, -3))
     });
@@ -144,6 +168,11 @@ export function buildSeed() {
   eachDay(addDays(T, -45), T, d => {
     if (holidays[d] || dow(d) === 0) return;
     staff.forEach(s => {
+      if (s.dept !== "teaching") { // office hours, Monday–Saturday
+        if (d === T) { if (new Date().getHours() >= 10) staffLog.push({ staffId: s.id, date: d, in: rnd() < 0.15 ? "09:41" : "09:2" + Math.floor(rnd() * 9), out: "" }); return; }
+        staffLog.push({ staffId: s.id, date: d, in: rnd() < 0.08 ? "09:47" : "09:2" + Math.floor(rnd() * 9), out: dow(d) === 6 ? "14:00" : "17:3" + Math.floor(rnd() * 9) });
+        return;
+      }
       if (!tt.some(x => x.staffId === s.id && x.dow === dow(d))) return;
       if (d === T) { // today's check-ins for staff whose first class is close or under way
         const first = tt.filter(x => x.staffId === s.id && x.dow === dow(d)).map(x => x.start).sort()[0];
@@ -240,7 +269,7 @@ export function buildSeed() {
       if (monthKey(ms) >= monthKey(T)) break;
       const pf = Math.round(s.base * 0.12), pt = 200;
       const lop = rnd() < 0.12 ? Math.round(s.base / 26) : 0;
-      payslips.push({ id: `ps_${s.id}_${monthKey(ms)}`, staffId: s.id, month: monthKey(ms), basic: s.base, allowance: s.allowance, bonus: m === 4 ? 3000 : 0, pf, pt, lop, net: s.base + s.allowance + (m === 4 ? 3000 : 0) - pf - pt - lop, status: "paid", paidOn: addDays(addMonths(ms, 1), 0) });
+      payslips.push({ id: `ps_${s.id}_${monthKey(ms)}`, staffId: s.id, month: monthKey(ms), basic: s.base, allowance: s.allowance, bonus: m === 4 ? 3000 : 0, pf, pt, lop, net: s.base + s.allowance + (m === 4 ? 3000 : 0) - pf - pt - lop, status: "paid", paidOn: addDays(addMonths(ms, 1), 0), preparedBy: "t8", approvedBy: "a1" });
     }
   });
 
@@ -336,12 +365,72 @@ export function buildSeed() {
   ];
   const incidents = [{ id: "in1", at: Date.now() - 6 * 86400e3, level: "warning", source: "Sentinel", message: "Online class on Thursday had no meeting link for 10 minutes after a timetable edit.", fix: "Link added by Anjali Das. Online classes now require a link before saving.", status: "resolved" }];
 
+  /* ---------------- enquiries (leads) from the website and the front desk ---------------- */
+  const leadNames = ["Anitha Prakash", "Shibu Varghese", "Reshma Nair", "Manoj Kumar", "Lissy Thomas", "Habeeb Rahman", "Sunitha Raj", "Prasanth Menon", "Jincy Mathew", "Rajeev Pillai",
+    "Sajna Basheer", "Vineeth Mohan", "Deepthi Suresh", "Ajith Kumar", "Nimmy Joseph", "Shameem Ali", "Bindhu Sasi", "Renjith Raveendran", "Asha George", "Faisal Karim",
+    "Smitha Anil", "Kiran Das", "Sherin Jacob", "Mahesh Babu", "Neethu Krishnan", "Abdul Latheef", "Sreeja Gopan", "Tony Antony", "Haritha Unni", "Muneer Hassan", "Divya Pradeep", "Santhosh Kumar"];
+  const interests = ["Class 10 · Kerala State", "Class 9 · CBSE", "Plus One · Kerala State · Science", "Class 8 · Kerala State", "Plus Two · Kerala State · Commerce", "Class 10 · CBSE", "Plus One · CBSE · Science", "Class 7 · Kerala State", "Help me choose"];
+  const sources = ["Website enquiry form", "Website enquiry form", "Website enquiry form", "Walk-in", "Phone call", "Instagram", "Referral"];
+  const questions = ["What are the batch timings for evening classes?", "Is there a demo class this week?", "Fee details and instalment options please", "Do you have online classes?", "My son needs help mainly in Maths", "", "", "Looking for crash course before board exam"];
+  const mk = ["t11", "t12", "t13", "t14"];
+  const remarksPending = ["Did not pick up — will try again tomorrow", "Asked to call after 6 PM", "Busy, call back on Saturday", "Switched off", "Will discuss with spouse and confirm"];
+  const remarksReview = ["Interested — demo class booked for Saturday", "Visiting the centre with the student next week", "Comparing with another centre; sent fee structure on WhatsApp", "Wants Physics + Maths only; checking with academics"];
+  const remarksDone = ["Joined — admission completed", "Not interested — joined school tuition", "Joined Class 10 batch", "Wrong number", "Not interested this year", "Admission done, fees paid"];
+  const leads = leadNames.map((name, i) => {
+    const age = i < 6 ? rnd() * 1.2 : i < 10 ? 3.5 + rnd() * 3 : 1.5 + rnd() * 40;   // first leads are fresh, the next few untouched for >3 days
+    const atL = Date.now() - age * 864e5;
+    const L = { id: `ld${i + 1}`, at: atL, lastAt: atL, source: i < 6 ? "Website enquiry form" : pick(sources), name, phone: `+91 90000 ${String(10000 + i * 137).slice(0, 5)}`, email: rnd() < 0.4 ? name.toLowerCase().replace(/[^a-z]+/g, ".") + "@mail.demo" : "",
+      interest: pick(interests), question: pick(questions), studentName: rnd() < 0.5 ? pick(["Arya", "Nevin", "Diya", "Adwaith", "Sana", "Alan", "Gowri", "Ishaan"]) + " " + name.split(" ").slice(-1)[0] : "", school: "",
+      status: "pending", shared: false, claimedBy: null, calls: 0, history: [{ at: atL, by: { role: "system", ref: null }, action: "Enquiry received", remark: "" }] };
+    if (i >= 3) { L.shared = true; L.sharedAt = atL + 3600e3; L.sharedBy = "a1"; L.history.push({ at: L.sharedAt, by: { role: "admin", ref: "a1" }, action: "Sent to marketing team", remark: "" }); L.lastAt = L.sharedAt; }
+    if (i >= 10) {
+      const who = mk[i % 4]; const t1 = atL + (2 + rnd() * 20) * 3600e3;
+      L.claimedBy = who; L.claimedAt = t1; L.calls = 1 + Math.floor(rnd() * 2); L.lastCallAt = t1;
+      const r = rnd(); const st = i < 14 ? "pending" : r < 0.35 ? "review" : "completed";
+      const remark = st === "pending" ? pick(remarksPending) : st === "review" ? pick(remarksReview) : pick(remarksDone);
+      L.status = st; L.lastAt = Math.min(Date.now() - 3600e3, t1);
+      L.history.push({ at: t1, by: { role: "staff", ref: who }, action: "Called", status: st, remark });
+      if (i < 14) L.lastAt = Date.now() - (0.3 + rnd()) * 864e5; // recently followed up, not overdue
+    }
+    return L;
+  }).sort((a, b) => b.at - a.at);
+
+  /* ---------------- IT support tickets ---------------- */
+  const tickets = [
+    { id: "tk1", title: "Wi-Fi drops in Room 3 during online classes", detail: "Connection drops every 20–30 minutes; students get disconnected from the meeting.", priority: "urgent", reporter: { role: "staff", ref: "t1" }, at: Date.now() - 4.2 * 864e5, forwardedBy: "a1", forwardedAt: Date.now() - 4.1 * 864e5, status: "progress", claimedBy: "t10", claimedAt: Date.now() - 3.9 * 864e5, escalated: true,
+      history: [{ at: Date.now() - 4.1 * 864e5, by: { role: "admin", ref: "a1" }, action: "Forwarded to IT support" }, { at: Date.now() - 3.9 * 864e5, by: { role: "staff", ref: "t10" }, action: "Picked up", remark: "Router firmware update scheduled; replacement access point ordered." }, { at: Date.now() - 0.9 * 864e5, by: { role: "system", ref: null }, action: "Escalated to admin — not completed in 3 days" }] },
+    { id: "tk2", title: "Laptop for the Room 4 smart board does not boot", detail: "Black screen after the logo. Needed for Plus One Chemistry tomorrow.", priority: "normal", reporter: { role: "staff", ref: "t3" }, at: Date.now() - 6 * 3600e3, forwardedBy: "a1", forwardedAt: Date.now() - 5 * 3600e3, status: "open", claimedBy: null, history: [{ at: Date.now() - 5 * 3600e3, by: { role: "admin", ref: "a1" }, action: "Forwarded to IT support" }] },
+    { id: "tk3", title: "Office printer paper jam", detail: "Printer shows error E-04 after a jam.", priority: "normal", reporter: { role: "admin", ref: "a1" }, at: Date.now() - 7 * 864e5, forwardedBy: "a1", forwardedAt: Date.now() - 7 * 864e5, status: "done", claimedBy: "t9", claimedAt: Date.now() - 6.9 * 864e5, doneAt: Date.now() - 6.8 * 864e5, resolution: "Cleared the jam, replaced the worn pickup roller. Test prints OK.",
+      history: [{ at: Date.now() - 7 * 864e5, by: { role: "admin", ref: "a1" }, action: "Forwarded to IT support" }, { at: Date.now() - 6.9 * 864e5, by: { role: "staff", ref: "t9" }, action: "Picked up" }, { at: Date.now() - 6.8 * 864e5, by: { role: "staff", ref: "t9" }, action: "Completed", remark: "Cleared the jam, replaced the worn pickup roller. Test prints OK." }] }
+  ];
+
+  /* ---------------- running costs (finance) ---------------- */
+  const expenses = [];
+  for (let m = 0; m < 12; m++) {
+    const ms = addMonths(Y.start, m);
+    if (ms > T) break;
+    const cur = monthKey(ms) === monthKey(T);
+    const add2 = (day, category, amount, note) => { const date = addDays(ms, day); if (date <= T) expenses.push({ id: `ex${expenses.length + 1}`, date, category, amount, note, by: "t8", at: at(date, "11:00") }); };
+    add2(0, "Rent", 45000, "Centre rent — Kakkanad");
+    add2(4, "Electricity", 5200 + Math.round(rnd() * 3200), "KSEB bill");
+    add2(4, "Internet & phone", 2499, "Broadband 300 Mbps + office mobile");
+    add2(9, "Marketing", 6000 + Math.round(rnd() * 9000), m === 1 || m === 2 ? "Admission season ads (Instagram + newspaper)" : "Social media ads");
+    add2(14, "Study materials & printing", 2500 + Math.round(rnd() * 4000), "Worksheets and question papers");
+    if (rnd() < 0.5 || cur) add2(18, "Maintenance", 1200 + Math.round(rnd() * 4000), "Repairs and housekeeping");
+    const inc = (day, category, amount, note) => { const date = addDays(ms, day); if (date <= T) expenses.push({ id: `ex${expenses.length + 1}`, kind: "income", date, category, amount, note, by: "t8", at: at(date, "16:00") }); };
+    inc(6, "Fees — batches not yet on the portal", 395000 + Math.round(rnd() * 60000) - (m === 1 ? 60000 : 0), "Cash & UPI register — offline and online batches still on the old system");
+    if (m === 0 || m === 1) inc(20, "Crash course & vacation batch", 110000 + Math.round(rnd() * 30000), "Vacation bridge course (Classes 8–11)");
+    if (m === 2) inc(3, "Admission & registration fees", 48000, "New admissions · ₹1,000 registration × 48");
+    if (m >= 8) inc(12, "Entrance coaching", 32000 + Math.round(rnd() * 8000), "KEAM / NEET foundation weekend batch");
+  }
+
   return {
-    v: 4, seededAt: Date.now(),
+    v: 5, seededAt: Date.now(),
     settings: { name: "Smart Up", branch: "Kakkanad", phone: "+91 88919 10919", year: { ...Y, accessUntil: Y.end, purgeOn: "" }, holidays },
     batches, staff, admins, students, parents, timetable: tt, overrides, attendance, attMeta, staffLog, logins,
     exams, papers, paperReq, materials, feedback, fbDone: [], assist, threads, notices, notifications,
-    invoices, approvals, payslips, plans, resources, complaints, reviews, audit, incidents, archives: []
+    invoices, approvals, payslips, plans, resources, complaints, reviews, audit, incidents, archives: [],
+    leads, tickets, expenses
   };
 }
 
@@ -357,7 +446,17 @@ export const DEMO_ACCOUNTS = [
   { u: "staff4", p: "staff123", role: "staff", ref: "t4" },
   { u: "staff5", p: "staff123", role: "staff", ref: "t5" },
   { u: "staff6", p: "staff123", role: "staff", ref: "t6" },
+  { u: "staff7", p: "staff123", role: "staff", ref: "t7" },
   { u: "admin1", p: "admin123", role: "admin", ref: "a1" },
+  { u: "admin2", p: "admin123", role: "admin", ref: "a2" },
+  // department staff (usernames are not case-sensitive; passwords are)
+  { u: "finance1", p: "Finance123", role: "staff", ref: "t8" },
+  { u: "it1", p: "IT1", role: "staff", ref: "t9" },
+  { u: "it2", p: "IT2", role: "staff", ref: "t10" },
+  { u: "marketing1", p: "marketing1", role: "staff", ref: "t11" },
+  { u: "marketing2", p: "marketing2", role: "staff", ref: "t12" },
+  { u: "marketing3", p: "marketing3", role: "staff", ref: "t13" },
+  { u: "marketing4", p: "marketing4", role: "staff", ref: "t14" },
   // the admission created by staff that is still waiting for admin approval
   { u: "riya.thomas", p: "student123", role: "student", ref: "s900", status: "pending" },
   { u: "9846012345", p: "parent123", role: "parent", ref: "p900", status: "pending" }

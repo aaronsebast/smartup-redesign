@@ -94,6 +94,29 @@ export function runChecks() {
   if (inc.length) add({ id: "inc", level: inc.some(i => i.level === "critical") ? "bad" : "warn", area: "Errors", title: `${inc.length} error report${inc.length > 1 ? "s" : ""} from devices`, detail: inc.slice(0, 2).map(i => i.message).join("; ") });
   else add({ id: "inc", level: "ok", area: "Errors", title: "No errors reported from any device" });
 
+  // 13. enquiries pending 3+ days
+  const odl = (db.leads || []).filter(D.leadOverdue);
+  if (odl.length) add({ id: "leads", level: "warn", area: "Marketing", title: `${odl.length} enquir${odl.length > 1 ? "ies" : "y"} pending for 3+ days`, detail: odl.slice(0, 4).map(l => `${l.name} (${l.interest})`).join("; "), go: "enquiries?status=urgent" });
+  else add({ id: "leads", level: "ok", area: "Marketing", title: "Every enquiry has been followed up within 3 days" });
+  const unshared = (db.leads || []).filter(l => !l.shared && l.status !== "completed");
+  if (unshared.length) add({ id: "leads2", level: "info", area: "Marketing", title: `${unshared.length} new enquir${unshared.length > 1 ? "ies" : "y"} not yet sent to the marketing team`, go: "enquiries?status=unshared" });
+
+  // 14. IT tickets over 3 days
+  const odt = (db.tickets || []).filter(D.ticketOverdue);
+  if (odt.length) add({ id: "it", level: "warn", area: "IT support", title: `${odt.length} IT ticket${odt.length > 1 ? "s" : ""} not completed in 3 days`, detail: odt.map(x => x.title).join("; "), go: "tickets" });
+  else add({ id: "it", level: "ok", area: "IT support", title: "IT tickets are being completed within 3 days" });
+
+  // 15. payroll waiting for approval
+  const ps = (db.payslips || []).filter(p => p.status === "submitted");
+  if (ps.length) add({ id: "pay", level: "warn", area: "Finance", title: `${ps.length} payslip${ps.length > 1 ? "s" : ""} waiting for admin approval`, detail: "Staff can't see their salary until you approve.", go: "payroll" });
+
+  // 16. access rules
+  const acc = [];
+  db.staff.forEach(s => { if ((s.dept || "teaching") === "teaching" && s.status !== "disabled" && !D.staffBatchIds(s).length) acc.push(`${s.name} has no classes assigned`); });
+  db.timetable.forEach(x => { const s = D.staff(x.staffId); if (s && s.dept && s.dept !== "teaching") acc.push(`${x.subject} (${D.batch(x.batchId)?.short}) is assigned to ${s.name}, who is not teaching staff`); });
+  if (acc.length) add({ id: "access", level: "warn", area: "Access", title: `${acc.length} staff access issue${acc.length > 1 ? "s" : ""}`, detail: acc.slice(0, 4).join("; "), go: "people?tab=staff" });
+  else add({ id: "access", level: "ok", area: "Access", title: "Teachers see only their assigned classes; office staff see no student records" });
+
   const order = { bad: 0, warn: 1, info: 2, ok: 3 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 }

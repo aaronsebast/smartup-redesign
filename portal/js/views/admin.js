@@ -8,17 +8,25 @@ import { invoiceDoc, receiptDoc } from "./parent.js";
 import { runChecks, healthScore } from "../sentinel.js";
 import { clearFiles } from "../files.js";
 import { countChapters } from "../materials.js";
+import { leadsView, leadRow, wireLeads, ticketsView, ticketRow, wireTickets, forwardModal, payrollApprovals, plView } from "./ops.js";
 
 export const home = "home";
 const pendingAp = () => D.db.approvals.filter(a => a.status === "pending");
 const urgentThreads = () => D.threadsForMe().filter(t => t.priority === "urgent" && t.status !== "resolved");
 const active = () => D.db.students.filter(s => s.status === "active");
 const ROLE = { parent: "Parent", student: "Student", staff: "Staff", admin: "Admin", system: "System", unknown: "Unknown" };
+const odLeads = () => D.db.leads.filter(D.leadOverdue);
+const newLeads = () => D.db.leads.filter(l => !l.shared && l.status !== "completed");
+const odTickets = () => D.db.tickets.filter(D.ticketOverdue);
+const payWaiting = () => D.db.payslips.filter(p => p.status === "submitted");
+const teaching = () => D.db.staff.filter(s => (s.dept || "teaching") === "teaching");
+const subjectsAll = () => [...new Set(D.db.batches.flatMap(b => Object.keys(b.subjects)))].sort();
 
 export const nav = [
   { items: [
     { id: "home", label: "Command centre", icon: "grid" },
     { id: "approvals", label: "Approvals", icon: "shield", badge: () => pendingAp().length, urgent: () => pendingAp().length > 0 },
+    { id: "payroll", label: "Payslip approvals", icon: "briefcase", badge: () => payWaiting().length, urgent: () => payWaiting().length > 0 },
     { id: "messages", label: "Staff requests", icon: "inbox", badge: () => D.threadsForMe().filter(t => t.status !== "resolved" && t.kind === "staff-admin").length, urgent: () => urgentThreads().length > 0 }
   ] },
   { group: "People & classes", items: [
@@ -28,7 +36,10 @@ export const nav = [
     { id: "exams", label: "Exams & results", icon: "clipboard" }
   ] },
   { group: "Operations", items: [
+    { id: "enquiries", label: "Enquiries", icon: "phone", badge: () => odLeads().length || newLeads().length, urgent: () => odLeads().length > 0 },
+    { id: "tickets", label: "IT support", icon: "tool", badge: () => D.db.tickets.filter(t => t.status !== "done").length, urgent: () => odTickets().length > 0 },
     { id: "finance", label: "Fees & finance", icon: "wallet" },
+    { id: "pl", label: "Profit & loss", icon: "chart" },
     { id: "notices", label: "Notices", icon: "bell" },
     { id: "feedback", label: "Feedback & complaints", icon: "star", badge: () => D.db.complaints.filter(c => c.status === "open").length }
   ] },
@@ -41,7 +52,11 @@ export const nav = [
 ];
 
 export function urgent() {
-  return urgentThreads().map(t => ({ title: `URGENT from ${D.nameOf(t.a)}: ${t.subject}`, text: t.msgs.at(-1).text, go: `messages?t=${t.id}` }));
+  const out = urgentThreads().map(t => ({ title: `URGENT from ${D.nameOf(t.a)}: ${t.subject}`, text: t.msgs.at(-1).text, go: `messages?t=${t.id}` }));
+  const l = odLeads(); if (l.length) out.push({ title: `${l.length} enquir${l.length > 1 ? "ies" : "y"} pending for 3+ days`, text: l.slice(0, 3).map(x => x.name).join(", "), go: "enquiries?status=urgent" });
+  const t = odTickets(); if (t.length) out.push({ title: `${t.length} IT ticket${t.length > 1 ? "s" : ""} not completed in 3 days`, text: t.map(x => x.title).join(" · "), go: "tickets" });
+  const p = payWaiting(); if (p.length) out.push({ title: `${p.length} payslips waiting for your approval`, text: `Net ${money(p.reduce((a, x) => a + x.net, 0))}`, go: "payroll" });
+  return out;
 }
 
 /* ---------------- approvals with double confirmation ---------------- */
@@ -104,6 +119,8 @@ export const views = {
     const y = D.db.settings.year;
     el.innerHTML = `
     ${y.purgeOn && y.purgeOn <= t ? `<div class="card card--urgent"><div class="card__b btns"><b style="flex:1">${icon("archive")} The scheduled end of academic year ${esc(y.label)} is due (${fmtDate(y.purgeOn)}).</b><a class="btn btn--danger btn--sm" href="#/year">Review & close year</a></div></div>` : ""}
+    ${odLeads().length || odTickets().length ? `<div class="card card--urgent"><div class="card__h"><h3 style="color:var(--bad)">${icon("flag")} Waiting more than 3 days</h3>${pill(odLeads().length + odTickets().length + " urgent", "urgent")}</div><div class="card__b"><ul class="leads">${odLeads().slice(0, 4).map(leadRow).join("")}${odTickets().map(ticketRow).join("")}</ul>${odLeads().length > 4 ? `<a class="link small" href="#/enquiries?status=urgent">All ${odLeads().length} urgent enquiries</a>` : ""}</div></div>` : ""}
+    ${payWaiting().length ? `<div class="card card--accent"><div class="card__b btns"><span style="flex:1">${icon("briefcase")} <b>Payroll:</b> ${payWaiting().length} payslips (${money(payWaiting().reduce((a, x) => a + x.net, 0))}) are waiting for your approval.</span><a class="btn btn--primary btn--sm" href="#/payroll">Review payslips</a></div></div>` : ""}
     ${ut.length ? `<div class="card card--urgent"><div class="card__h"><h3 style="color:var(--bad)">${icon("flag")} Urgent requests from staff</h3>${pill(ut.length + " open", "urgent")}</div><div class="card__b"><ul class="list">${ut.map(x => `<li>${avatarImg(D.personOf(x.a), 38)}<div class="list__main"><b>${esc(x.subject)}</b><small>${esc(D.nameOf(x.a))} · ${ago(x.msgs.at(-1).at)} — “${esc(x.msgs.at(-1).text.slice(0, 120))}”</small></div><a class="btn btn--danger btn--sm" href="#/messages?t=${x.id}">Respond</a></li>`).join("")}</ul></div></div>` : ""}
     <div class="ph"><div><h2>Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, <em>${esc(D.personOf(D.me).name.split(" ")[0])}</em></h2><p>${fmtDate(t, { day: true, long: true })} · Academic year ${esc(y.label)} · everything updates live</p></div>
       <div class="ph__a"><button class="btn btn--ghost" data-notice>${icon("bell")} Notice</button><button class="btn btn--ghost" data-adm>${icon("plus")} Admission</button><button class="btn btn--primary" data-go="approvals">${icon("shield")} Approvals (${pendingAp().length})</button></div></div>
@@ -113,6 +130,7 @@ export const views = {
       ${stat("Today's attendance", todayAtt.length ? pct(tc.P + tc.L, tc.P + tc.L + tc.A) + "%" : "—", todayAtt.length ? `${tc.A} absent · ${tc.L} late` : "Not marked yet", tc.A > 3 ? "warn" : "ok", "checks")}
       ${stat("30-day attendance", yAtt + "%", "All classes", yAtt >= 85 ? "ok" : "warn", "trend")}
       ${stat("Collected this month", money(collected), `${overdue.length} overdue invoices`, overdue.length ? "warn" : "ok", "wallet")}
+      ${stat("Enquiries", D.db.leads.filter(l => l.status !== "completed").length, `${newLeads().length} not shared · ${odLeads().length} urgent`, odLeads().length ? "bad" : "info", "phone")}
       ${stat("System health", score + "/100", `${checks.filter(c => c.level === "bad").length} critical · ${checks.filter(c => c.level === "warn").length} warnings`, score >= 85 ? "ok" : score >= 60 ? "warn" : "bad", "pulse")}
     </div>
     <div class="grid g-main">
@@ -121,12 +139,13 @@ export const views = {
         ${card(`${icon("calendar")} Today's classes`, sessionsToday.length ? sessionsToday.map(s => sessRow(s, { showBatch: true, edit: true })).join("") : empty("No classes today."), { sub: `${sessionsToday.filter(s => s.changed).length} changed today` })}
       </div>
       <div class="grid" style="align-content:start">
-        ${card(`${icon("users")} Staff today`, `<ul class="list">${staffToday.map(x => `<li>${avatarImg(x.s, 36)}<div class="list__main"><b>${esc(x.s.name)} ${x.online ? `<span class="pill pill--ok" style="height:18px">online</span>` : ""}</b><small>${x.classes.length} class${x.classes.length === 1 ? "" : "es"}${x.log ? ` · in ${fmtTime(x.log.in)}${x.log.out ? ", out " + fmtTime(x.log.out) : ""}` : x.classes.length ? " · not checked in" : ""}</small></div></li>`).join("")}</ul>`, { action: `<a class="link small" href="#/logins">Logins</a>` })}
+        ${card(`${icon("users")} Staff today`, `<ul class="list">${staffToday.map(x => `<li>${avatarImg(x.s, 36)}<div class="list__main"><b>${esc(x.s.name)} ${x.online ? `<span class="pill pill--ok" style="height:18px">online</span>` : ""}</b><small>${(x.s.dept || "teaching") === "teaching" ? `${x.classes.length} class${x.classes.length === 1 ? "" : "es"}` : esc(D.DEPTS[x.s.dept])}${x.log ? ` · in ${fmtTime(x.log.in)}${x.log.out ? ", out " + fmtTime(x.log.out) : ""}` : x.classes.length || (x.s.dept && x.s.dept !== "teaching") ? " · not checked in" : ""}</small></div></li>`).join("")}</ul>`, { action: `<a class="link small" href="#/logins">Logins</a>` })}
         ${card(`${icon("pulse")} AI operations agent`, `<div style="display:flex;gap:16px;align-items:center">${ring(score, "health", score >= 85 ? "ok" : score >= 60 ? "warn" : "bad", 96)}<ul class="list" style="flex:1">${checks.filter(c => c.level !== "ok").slice(0, 4).map(c => `<li><span class="hdot ${c.level === "info" ? "ok" : c.level}"></span><div class="list__main"><small style="color:var(--text)">${esc(c.title)}</small></div></li>`).join("") || "<li>All checks passed.</li>"}</ul></div>`, { action: `<a class="link small" href="#/health">Details</a>` })}
         ${card(`${icon("activity")} Live activity`, `<ul class="list">${D.db.audit.slice(0, 7).map(a => `<li><div class="list__main"><b>${esc(a.action)}</b><small>${esc(D.nameOf(a.actor))} · ${ago(a.at)} — ${esc(a.detail.slice(0, 90))}</small></div></li>`).join("")}</ul>`, { action: `<a class="link small" href="#/audit">Full log</a>` })}
       </div>
     </div>`;
     wireAp(el, ctx.refresh);
+    wireLeads(el, ctx.refresh); wireTickets(el, ctx.refresh);
     $$("[data-go]", el).forEach(b => b.onclick = () => ctx.go(b.dataset.go));
     $("[data-notice]", el).onclick = () => noticeModal(D.db.batches.map(b => b.id), ctx.refresh, true);
     $("[data-adm]", el).onclick = () => admissionModal(D.db.batches.map(b => b.id), ctx.refresh);
@@ -151,7 +170,10 @@ export const views = {
     let tab = params.tab || "staff";
     const render = () => {
       if (tab === "staff") {
-        messagesView(el, { contacts: [...D.db.staff.map(s => ({ role: "staff", ref: s.id, label: `${s.name} — ${s.subjects.join(", ")}` })), ...D.db.parents.filter(p => p.status === "active").map(p => ({ role: "parent", ref: p.id, label: `${p.name} (parent of ${p.studentIds.map(id => D.student(id)?.name.split(" ")[0]).join(", ")})` }))], title: "Staff requests & messages", sub: "Urgent requests stay at the top and highlighted until resolved", allowPriority: true, params });
+        messagesView(el, {
+          threadActions: t => t.kind === "staff-admin" && t.status !== "resolved" ? (t.ticketId && D.db.tickets.find(x => x.id === t.ticketId) ? `<a class="btn btn--ghost btn--sm" href="#/tickets">${icon("tool")} With IT · ${esc(D.TICKET_STATUS[D.db.tickets.find(x => x.id === t.ticketId).status])}</a>` : `<button class="btn btn--ghost btn--sm" data-fwd>${icon("tool")} Send to IT</button>`) : "",
+          wireThread: (root, t, rerender) => { const b = $("[data-fwd]", root); if (b) b.onclick = () => forwardModal({ threadId: t.id, title: t.subject, detail: t.msgs.map(m => m.text).join("\n\n"), priority: t.priority }, rerender); },
+          contacts: [...D.db.staff.map(s => ({ role: "staff", ref: s.id, label: `${s.name} — ${s.subjects.join(", ") || s.designation}` })), ...D.db.parents.filter(p => p.status === "active").map(p => ({ role: "parent", ref: p.id, label: `${p.name} (parent of ${p.studentIds.map(id => D.student(id)?.name.split(" ")[0]).join(", ")})` }))], title: "Staff requests & messages", sub: "Urgent requests stay at the top and highlighted until resolved", allowPriority: true, params });
         $(".ph__a", el).insertAdjacentHTML("afterbegin", `<button class="btn btn--ghost" data-mon>${icon("eye")} Parent–teacher conversations</button>`);
         $("[data-mon]", el).onclick = () => { tab = "monitor"; render(); };
       } else {
@@ -181,18 +203,14 @@ export const views = {
         { l: "Parent", r: p => `<b>${esc(p.name)}</b>` }, { l: "Children", r: p => p.studentIds.map(id => esc(D.student(id)?.name)).join(", ") }, { l: "Phone", r: p => esc(p.phone) }, { l: "Email", r: p => esc(p.email) },
         { l: "Last sign-in", r: p => { const l = D.db.logins.find(x => x.role === "parent" && x.ref === p.id && x.ok); return l ? ago(l.at) : "—"; } }, { l: "Sign-in", r: p => status(D.userOf("parent", p.id)?.status || "none") }
       ], D.db.parents, { searchable: true, csv: "parents", onRow: true });
-      if (tab === "staff") body = `<div class="grid g3">${D.db.staff.map(s => { const fb = D.db.feedback.filter(f => f.staffId === s.id); const avg = fb.length ? fb.reduce((a, f) => a + f.ratings.overall, 0) / fb.length : 0; const cls = [...new Set(D.db.timetable.filter(t => t.staffId === s.id).map(t => D.batch(t.batchId).short))]; return `<button class="card" data-staff="${s.id}" style="text-align:left;cursor:pointer"><div class="card__b"><div class="person">${avatarImg(s, 56)}<div><b style="font-size:1.05rem">${esc(s.name)}</b><small>${esc(s.designation)}</small></div></div><div class="btns" style="margin-top:12px">${s.subjects.map(x => pill(x, "brand")).join("")}</div><p class="muted small" style="margin-top:10px">${cls.join(" · ")} · ${D.db.timetable.filter(t => t.staffId === s.id).length} classes/week</p><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">${stars(avg)}<small class="muted">${avg ? avg.toFixed(1) : "—"} · ${fb.length} ratings</small></div></div></button>`; }).join("")}</div>`;
+      if (tab === "staff") body = Object.entries(D.DEPTS).map(([dk, dl]) => { const L = D.db.staff.filter(s => (s.dept || "teaching") === dk); return L.length ? `<h4 class="grp">${esc(dl)} <small>${L.length}</small></h4><div class="grid g3">${L.map(s => { const fb = D.db.feedback.filter(f => f.staffId === s.id); const avg = fb.length ? fb.reduce((a, f) => a + f.ratings.overall, 0) / fb.length : 0; return `<button class="card staff-card" data-staff="${s.id}"><div class="card__b"><div class="person">${avatarImg(s, 56)}<div><b style="font-size:1.05rem">${esc(s.name)}</b><small>${esc(s.designation)}</small></div>${D.userOf("staff", s.id)?.status === "disabled" ? pill("Disabled", "bad") : ""}</div><div style="margin-top:12px">${accessSummary(s)}</div>${dk === "teaching" ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">${stars(avg)}<small class="muted">${avg ? avg.toFixed(1) : "—"} · ${fb.length} ratings</small></div>` : ""}</div></button>`; }).join("")}</div>` : ""; }).join("");
       el.innerHTML = `${head("People", "Create, edit, disable or remove any student, parent or staff account", `<button class="btn btn--ghost" data-newstaff>${icon("plus")} Staff member</button><button class="btn btn--primary" data-adm>${icon("plus")} Admission</button>`)}
       ${tabs([["students", "Students", studs.length], ["parents", "Parents", D.db.parents.length], ["staff", "Staff", D.db.staff.length]], tab)}${card("", body)}`;
       $$("[data-tab]", el).forEach(x => x.onclick = () => { tab = x.dataset.tab; render(); });
       $$("tr[data-row]", el).forEach(tr => tr.onclick = () => tab === "students" ? studentProfile(studs[+tr.dataset.row], render) : parentProfile(D.db.parents[+tr.dataset.row], render));
       $$("[data-staff]", el).forEach(b => b.onclick = () => staffProfile(D.staff(b.dataset.staff), render));
       $("[data-adm]", el).onclick = () => admissionModal(D.db.batches.map(b => b.id), render);
-      $("[data-newstaff]", el).onclick = () => formModal({
-        title: "Add a staff member", submitLabel: "Create account", wide: true,
-        fields: `<div class="row">${field("Full name", `<input name="name" required>`)}${field("Designation", `<input name="designation" value="Faculty">`)}${field("Joined", `<input type="date" name="joined" value="${today()}">`)}</div><div class="row">${field("Subjects (comma separated)", `<input name="subjects" required placeholder="Mathematics, Physics">`)}${field("Qualification", `<input name="qual">`)}</div><div class="row">${field("Phone", `<input name="phone">`)}${field("Email", `<input type="email" name="email">`)}${field("Basic pay (₹/month)", `<input type="number" name="base" min="0">`)}${field("Allowance (₹/month)", `<input type="number" name="allowance" min="0">`)}</div>`,
-        async submit(d) { const r = await D.createStaff(d); modal({ title: "Staff account created", body: `<dl class="kv"><dt>Username</dt><dd><code>${esc(r.u)}</code></dd><dt>Temporary password</dt><dd><code>${esc(r.p)}</code></dd></dl><p class="note note--warn" style="margin-top:12px">Shown only once. They must change it at first sign-in.</p>`, foot: `<button class="btn btn--primary" data-close>Done</button>` }); render(); }
-      });
+      $("[data-newstaff]", el).onclick = () => newStaffModal(render);
       wireTables(el);
     };
     render();
@@ -441,8 +459,78 @@ export const views = {
     render();
   },
 
+  enquiries(el, params, ctx) { leadsView(el, params, ctx); },
+  tickets(el, params, ctx) { ticketsView(el, params, ctx); },
+  payroll(el, params, ctx) { payrollApprovals(el, params, ctx); },
+  pl(el) { plView(el, { title: "Profit & loss", actions: `<a class="btn btn--ghost" href="#/payroll">${icon("briefcase")} Payslip approvals</a>` }); },
+
   profile(el) { profileView(el); }
 };
+
+/* ---------------- staff departments & access ---------------- */
+function accessSummary(s) {
+  if ((s.dept || "teaching") !== "teaching") return `${pill(D.DEPTS[s.dept], "info")} <small class="muted">No access to student records</small>`;
+  const b = D.staffBatchIds(s);
+  return `${(s.access?.subjects || s.subjects).map(x => pill(x, "brand")).join(" ")}<p class="muted small" style="margin-top:8px">${b.length ? b.map(id => esc(D.batch(id)?.short)).join(" · ") : "No classes assigned"} · ${D.db.students.filter(x => b.includes(x.batchId) && x.status === "active").length} students visible</p>`;
+}
+/** Department + (for teachers) which classes and subjects they may see. */
+function accessFields(s = {}) {
+  const dept = s.dept || "teaching";
+  const subs = s.access?.subjects || s.subjects || [];
+  const bats = s.access?.batchIds || [];
+  return `${field("Department", `<div class="seg seg--4" role="radiogroup">${Object.entries(D.DEPTS).map(([k, v]) => `<label class="chk"><input type="radio" name="dept" value="${k}" ${dept === k ? "checked" : ""}> ${v}</label>`).join("")}</div>`, "Marketing, Finance and IT staff get their own tools and never see student records.")}
+    <div data-teach>
+      ${field("Subjects this teacher handles", `<div class="chips">${subjectsAll().map(x => `<label class="chip"><input type="checkbox" name="sub" value="${esc(x)}" ${subs.includes(x) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</div>`)}
+      ${field("Classes they can access", `<div class="chips" data-bats>${D.db.batches.map(b => `<label class="chip" data-b="${b.id}"><input type="checkbox" name="bat" value="${b.id}" ${bats.includes(b.id) ? "checked" : ""}><span>${esc(b.name)}</span></label>`).join("")}</div>`, "Only classes that include one of the chosen subjects are offered — e.g. a Physics teacher is never given a Commerce class. Students of other classes stay hidden.")}
+      <p class="note" data-preview></p>
+    </div>`;
+}
+function wireAccess(m, isNew) {
+  const f = $("#mf", m);
+  const sync = (auto) => {
+    const dept = $("[name=dept]:checked", f).value;
+    $("[data-teach]", f).hidden = dept !== "teaching";
+    const subs = $$("[name=sub]:checked", f).map(x => x.value);
+    $$("[data-b]", f).forEach(l => {
+      const b = D.batch(l.dataset.b), ok = Object.keys(b.subjects).some(x => subs.includes(x));
+      l.hidden = !ok; const c = $("input", l);
+      if (!ok) c.checked = false; else if (auto && isNew) c.checked = true;
+    });
+    const bats = $$("[name=bat]:checked", f).map(x => x.value);
+    const n = D.db.students.filter(x => bats.includes(x.batchId) && x.status === "active").length;
+    $("[data-preview]", f).innerHTML = dept === "teaching" ? (subs.length ? `Will see <b>${n} students</b> in ${bats.length} class${bats.length === 1 ? "" : "es"}: ${bats.map(id => esc(D.batch(id).short)).join(", ") || "—"}.` : "Choose the subjects first — matching classes appear below.") : "";
+  };
+  $$("[name=dept]", f).forEach(r => r.onchange = () => sync(false));
+  $$("[name=sub]", f).forEach(c => c.onchange = () => sync(true));
+  $$("[name=bat]", f).forEach(c => c.onchange = () => sync(false));
+  sync(false);
+}
+const readAccess = f => ({ dept: $("[name=dept]:checked", f).value, subjects: $$("[name=sub]:checked", f).map(x => x.value), batchIds: $$("[name=bat]:checked", f).map(x => x.value) });
+function newStaffModal(after) {
+  formModal({
+    title: "Add a staff member", submitLabel: "Create account", wide: true,
+    fields: `<div class="row">${field("Full name", `<input name="name" required>`)}${field("Designation", `<input name="designation" placeholder="e.g. Faculty / Accountant / Counsellor">`)}${field("Joined", `<input type="date" name="joined" value="${today()}">`)}</div>
+      ${accessFields({ dept: "teaching" })}
+      <div class="row">${field("Qualification", `<input name="qual">`)}${field("Phone", `<input name="phone" type="tel">`)}${field("Email", `<input type="email" name="email">`)}</div>
+      <div class="row">${field("Basic pay (₹/month)", `<input type="number" name="base" min="0">`)}${field("Allowance (₹/month)", `<input type="number" name="allowance" min="0">`)}</div>`,
+    onMount(m) { wireAccess(m, true); },
+    async submit(d, el, f) {
+      const a = readAccess(f);
+      const r = await D.createStaff({ ...d, dept: a.dept, accessSubjects: a.subjects, accessBatches: a.batchIds });
+      modal({ title: "Staff account created", kicker: D.DEPTS[a.dept], body: `<dl class="kv"><dt>Username</dt><dd><code>${esc(r.u)}</code></dd><dt>Temporary password</dt><dd><code>${esc(r.p)}</code></dd></dl><p class="note note--warn" style="margin-top:12px">Shown only once. They must change it at first sign-in.</p>`, foot: `<button class="btn btn--primary" data-close>Done</button>` });
+      after();
+    }
+  });
+}
+function accessModal(s, after) {
+  formModal({
+    title: `Department & access · ${s.name}`, kicker: s.designation, submitLabel: "Save access", wide: true,
+    note: "Changes apply immediately — the staff member's portal updates live.",
+    fields: `${field("Designation", `<input name="designation" value="${esc(s.designation)}">`)}${accessFields(s)}`,
+    onMount(m) { wireAccess(m, false); },
+    submit(d, el, f) { D.setStaffAccess(s.id, { ...readAccess(f), designation: d.designation }); toast("Access updated."); after(); }
+  });
+}
 
 /* ---------------- profiles ---------------- */
 function accountActions(role, ref, after) {
@@ -488,21 +576,22 @@ function staffProfile(s, after) {
   const log = D.db.staffLog.filter(l => l.staffId === s.id && l.date >= addDays(today(), -30));
   const fb = D.db.feedback.filter(f => f.staffId === s.id);
   const avg = fb.length ? fb.reduce((a, f) => a + f.ratings.overall, 0) / fb.length : 0;
-  const slips = D.db.payslips.filter(p => p.staffId === s.id);
+  const slips = D.db.payslips.filter(p => p.staffId === s.id && p.status === "paid");
   const acts = D.db.audit.filter(a => a.actor.role === "staff" && a.actor.ref === s.id).slice(0, 8);
   const marked = Object.values(D.db.attMeta).filter(m => m.by === s.id).length;
   modal({
     title: s.name, kicker: `${s.designation} · joined ${fmtDate(s.joined)}`, wide: true,
-    body: `<div class="prof">${avatarImg(s, 76)}<div><h3>${esc(s.name)}</h3><div class="btns" style="margin-top:6px">${s.subjects.map(x => pill(x, "brand")).join("")}</div><p class="muted small" style="margin-top:6px">${esc(s.qual)} · ${esc(s.phone)} · ${esc(s.email)}</p></div></div>
+    body: `<div class="prof">${avatarImg(s, 76)}<div><h3>${esc(s.name)} ${pill(D.DEPTS[s.dept || "teaching"], "info")}</h3><div style="margin-top:6px">${accessSummary(s)}</div><button class="btn btn--ghost btn--sm" data-access style="margin-top:8px">${icon("lock")} Department & access</button><p class="muted small" style="margin-top:6px">${esc(s.qual)} · ${esc(s.phone)} · ${esc(s.email)}</p></div></div>
     <div class="stats" style="margin-top:16px">${stat("Classes / week", tt.length, classes.map(b => D.batch(b).short).join(", "), "", "calendar")}${stat("Days present (30 d)", log.length, `${log.filter(l => l.in > "15:45" && l.in < "16:30").length} late check-ins`, "", "checks")}${stat("Class rating", avg ? avg.toFixed(2) : "—", `${fb.length} anonymous ratings`, avg >= 4 ? "ok" : "warn", "star")}${stat("Registers marked", marked, "class days this year", "info", "clipboard")}</div>
     <div class="grid g2" style="margin-top:16px">${card("Designated classes & subjects", `<ul class="list">${classes.map(b => `<li><div class="list__main"><b>${esc(D.batch(b).name)}</b><small>${[...new Set(tt.filter(t => t.batchId === b).map(t => t.subject))].join(", ")} · ${tt.filter(t => t.batchId === b).length} slots/week</small></div></li>`).join("")}</ul>`)}${card("Recent activity", acts.length ? `<ul class="list">${acts.map(a => `<li><div class="list__main"><b>${esc(a.action)}</b><small>${fmtStamp(a.at)} — ${esc(a.detail.slice(0, 80))}</small></div></li>`).join("")}</ul>` : empty("No changes yet."))}</div>
     <div class="grid g2" style="margin-top:16px">${card("Check-ins (last 30 days)", table([{ l: "Date", r: l => fmtDate(l.date, { day: true, noYear: true }) }, { l: "In", r: l => fmtTime(l.in) }, { l: "Out", r: l => l.out ? fmtTime(l.out) : "—" }], log.slice().reverse().slice(0, 10), { dense: true }))}${card("Salary", `<dl class="kv"><dt>Basic</dt><dd>${money(s.base)}</dd><dt>Allowance</dt><dd>${money(s.allowance)}</dd><dt>Paid this year</dt><dd>${money(slips.reduce((a, p) => a + p.net, 0))} (${slips.length} months)</dd></dl><div class="btns" style="margin-top:10px">${slips.slice(-3).reverse().map(p => `<button class="btn btn--ghost btn--sm" data-slip="${p.id}">${fmtMonth(p.month + "-01").slice(0, 3)} payslip</button>`).join("")}</div>`)}</div>
     ${accountActions("staff", s.id, after)}`,
     onMount(m, close) {
       $$("[data-slip]", m).forEach(b => b.onclick = () => payslipDoc(slips.find(p => p.id === b.dataset.slip)));
+      $("[data-access]", m).onclick = () => { close(); accessModal(D.staff(s.id), after); };
       wireAccount(m, close, "staff", s.id, "staff", s, after,
-        `<div class="row">${field("Name", `<input name="name" value="${esc(s.name)}" required>`)}${field("Designation", `<input name="designation" value="${esc(s.designation)}">`)}</div>${field("Subjects (comma separated)", `<input name="subjects" value="${esc(s.subjects.join(", "))}">`)}<div class="row">${field("Phone", `<input name="phone" value="${esc(s.phone)}">`)}${field("Basic (₹)", `<input type="number" name="base" value="${s.base}">`)}${field("Allowance (₹)", `<input type="number" name="allowance" value="${s.allowance}">`)}</div>`,
-        d => D.updateRecord("staff", s.id, { name: d.name, designation: d.designation, subjects: d.subjects.split(",").map(x => x.trim()).filter(Boolean), phone: d.phone, base: +d.base, allowance: +d.allowance }));
+        `<div class="row">${field("Name", `<input name="name" value="${esc(s.name)}" required>`)}${field("Designation", `<input name="designation" value="${esc(s.designation)}">`)}</div><div class="row">${field("Phone", `<input name="phone" value="${esc(s.phone)}">`)}${field("Basic (₹)", `<input type="number" name="base" value="${s.base}">`)}${field("Allowance (₹)", `<input type="number" name="allowance" value="${s.allowance}">`)}</div>`,
+        d => D.updateRecord("staff", s.id, { name: d.name, designation: d.designation, phone: d.phone, base: +d.base, allowance: +d.allowance }));
     }
   });
 }
@@ -510,7 +599,7 @@ function slotModal(t, after, batchId) {
   const b = t ? t.batchId : batchId;
   formModal({
     title: t ? `Edit weekly slot · ${t.subject}` : "Add weekly slot", kicker: D.batch(b).name, submitLabel: "Save & notify",
-    fields: `<div class="row">${field("Day", sel("dow", [[1, "Monday"], [2, "Tuesday"], [3, "Wednesday"], [4, "Thursday"], [5, "Friday"], [6, "Saturday"], [0, "Sunday"]], t?.dow ?? 1))}${field("Subject", sel("subject", Object.keys(D.batch(b).subjects), t?.subject))}${field("Teacher", sel("staffId", D.db.staff.map(s => [s.id, `${s.name} (${s.subjects.join(", ")})`]), t?.staffId))}</div>
+    fields: `<div class="row">${field("Day", sel("dow", [[1, "Monday"], [2, "Tuesday"], [3, "Wednesday"], [4, "Thursday"], [5, "Friday"], [6, "Saturday"], [0, "Sunday"]], t?.dow ?? 1))}${field("Subject", sel("subject", Object.keys(D.batch(b).subjects), t?.subject))}${field("Teacher", sel("staffId", teaching().map(s => [s.id, `${s.name} (${s.subjects.join(", ")})`]), t?.staffId), "Assigning a teacher also gives them access to this class.")}</div>
       <div class="row">${field("Starts", `<input type="time" name="start" value="${t?.start || "16:00"}" required>`)}${field("Ends", `<input type="time" name="end" value="${t?.end || "17:30"}" required>`)}${field("Mode", sel("mode", [["offline", "Offline"], ["online", "Online"]], t?.mode || "offline"))}</div>
       <div class="row">${field("Meeting link (online)", `<input name="link" type="url" value="${esc(t?.link || "")}" placeholder="https://meet.google.com/…">`)}${field("Room (offline)", `<input name="room" value="${esc(t?.room || D.batch(b).room)}">`)}</div>
       ${t ? `<label class="chk"><input type="checkbox" name="del"><span style="color:var(--bad)">Remove this slot from the timetable</span></label>` : ""}`,

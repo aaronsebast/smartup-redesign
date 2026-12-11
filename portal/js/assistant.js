@@ -3,7 +3,7 @@
    It only reads through the same scoped queries the pages use, so it can never reveal
    another family's data. (In production the same tools can be given to an LLM on the server.) */
 import * as D from "./db.js";
-import { $, $$, esc, fmtDate, fmtTime, today, addDays, dow, monthStart, money, pct, grade, ago } from "./util.js";
+import { $, $$, esc, fmtDate, fmtMonth, fmtTime, today, addDays, dow, monthStart, money, pct, grade, ago } from "./util.js";
 import { icon, toast } from "./ui.js";
 import { library } from "./materials.js";
 import { newMessage, teachersOf, myRank } from "./views/shared.js";
@@ -31,6 +31,10 @@ export function initAssistant(o) {
   });
 }
 function chips() {
+  const dept = D.deptOf();
+  if (role === "staff" && dept === "marketing") return ["Who should I call next?", "My open enquiries", "Urgent enquiries", "Team calls this week", "My last payslip"];
+  if (role === "staff" && dept === "it") return ["Open IT tickets", "What's escalated?", "My tickets", "System health", "My last payslip"];
+  if (role === "staff" && dept === "finance") return ["Profit this month", "Payroll status", "Biggest expenses", "Overdue fees", "My last payslip"];
   return {
     parent: ["How is my child doing?", "Fees due", "Classes today", "Next exam", "Latest marks", "Message the Maths teacher", "Holidays"],
     student: ["My classes today", "Next exam", "Notes for my next chapter", "My attendance", "Who teaches Physics?", "Report a problem"],
@@ -110,6 +114,8 @@ const ul = a => `<ul>${a.map(x => `<li>${x}</li>`).join("")}</ul>`;
 function greet() {
   const p = D.personOf(D.me);
   const first = esc(p.name.replace(/^(Mr|Mrs|Ms)\.\s*/, "").split(" ")[0]);
+  const dept = D.deptOf();
+  if (role === "staff" && dept !== "teaching") return `<p>Hi ${first}! I'm Smart Up AI. Ask me about ${{ marketing: "enquiries to call, follow-ups and urgent leads", it: "IT tickets, escalations and system health", finance: "profit and loss, payroll, expenses and fee collection" }[dept]}, or your own salary.</p><p class="muted small">I only see what your department can see.</p>`;
   const what = { parent: "your child's classes, attendance, marks, fees and teachers", student: "your classes, exams, notes and teachers", staff: "your classes, pending work, students and salary", admin: "approvals, attendance, fees, staff and system health" }[role];
   return `<p>Hi ${first}! I'm Smart Up AI. Ask me about ${what}. I can also open pages for you, message a teacher or the office, and report a problem to the admin.</p><p class="muted small">I only see your own records.</p>`;
 }
@@ -119,6 +125,7 @@ function answer(raw) {
   const kid = kidFor(q);
   const batchIds = D.myBatchIds();
 
+  if (role === "admin" || (role === "staff" && D.deptOf() !== "teaching")) { const a = opsAnswer(q); if (a) return a; }
   if (role === "admin") { const a = adminAnswer(q); if (a) return a; }
   // report a problem
   if (has(q, "report", "not working", "error", "bug", "problem", "broken", "issue", "complaint about portal")) {
@@ -302,7 +309,7 @@ function staffAnswer(q) {
   }
   if (has(q, "salary", "payslip", "pay slip", "salery")) {
     const s = D.db.payslips.filter(p => p.staffId === D.me.ref).sort((a, b) => b.month.localeCompare(a.month));
-    return { html: s[0] ? `<p>Your last payslip (${fmtDate(s[0].month + "-01").slice(3)}): net pay <b>${money(s[0].net)}</b>, paid on ${fmtDate(s[0].paidOn)}. Total this academic year: <b>${money(s.reduce((a, p) => a + p.net, 0))}</b>.</p>` : "<p>No payslips yet.</p>", acts: [{ label: "Open salary", go: "salary" }], src: "From your payslips" };
+    return { html: s[0] ? `<p>Your last payslip (${fmtMonth(s[0].month + "-01")}): net pay <b>${money(s[0].net)}</b>, paid on ${fmtDate(s[0].paidOn)}. Total this academic year: <b>${money(s.reduce((a, p) => a + p.net, 0))}</b>.</p>` : "<p>No payslips yet.</p>", acts: [{ label: "Open salary", go: "salary" }], src: "From your payslips" };
   }
   if (has(q, "rating", "feedback")) {
     const fb = D.db.feedback.filter(f => f.staffId === D.me.ref && f.date >= addDays(today(), -30));
@@ -353,5 +360,40 @@ function adminAnswer(q) {
   if (has(q, "how many students", "student count", "strength", "enrol")) {
     return { html: ul(D.db.batches.map(b => `${esc(b.name)}: <b>${D.db.students.filter(s => s.batchId === b.id && s.status === "active").length}</b>`)), src: SRC.ops };
   }
+  return null;
+}
+
+/* ---------------- office departments (and admin): enquiries, IT, finance ---------------- */
+function opsAnswer(q) {
+  const dept = role === "admin" ? "admin" : D.deptOf();
+  const lead = l => `<b>${esc(l.name)}</b> · ${esc(l.phone)} · ${esc(l.interest)} — ${esc(D.LEAD_STATUS[l.status])}${D.leadOverdue(l) ? " (3+ days!)" : ""}`;
+  if ((dept === "admin" || dept === "marketing") && has(q, "enquir", "lead", "call next", "who should i call", "follow up", "follow-up", "calls")) {
+    const all = D.leadsForMe();
+    if (has(q, "urgent", "overdue", "3 days", "late")) { const l = all.filter(D.leadOverdue); return { html: l.length ? `<p>${l.length} enquir${l.length > 1 ? "ies have" : "y has"} been pending for more than 3 days:</p>${ul(l.slice(0, 6).map(lead))}` : "<p>No enquiry is overdue. Everything has been followed up within 3 days.</p>", acts: [{ label: "Open enquiries", go: dept === "admin" ? "enquiries" : "leads", params: { status: "urgent" } }], src: SRC.ops }; }
+    if (has(q, "team", "week") && dept === "marketing") { const wk = Date.now() - 7 * 864e5; const t = D.db.staff.filter(s => s.dept === "marketing").map(s => ({ s, n: all.reduce((a, l) => a + l.history.filter(h => h.by.ref === s.id && h.action === "Called" && h.at > wk).length, 0) })).sort((a, b) => b.n - a.n); return { html: `<p>Calls logged in the last 7 days:</p>${ul(t.map(x => `<b>${esc(x.s.name)}</b> — ${x.n}`))}`, src: SRC.ops }; }
+    if (has(q, "my", "mine") && dept === "marketing") { const l = all.filter(x => x.claimedBy === D.me.ref && x.status !== "completed"); return { html: l.length ? `<p>You're handling ${l.length} open enquir${l.length > 1 ? "ies" : "y"}:</p>${ul(l.slice(0, 8).map(lead))}` : "<p>You have no open enquiries. Pick one from the team pool.</p>", acts: [{ label: "Open enquiries", go: "leads" }], src: SRC.ops }; }
+    const next = all.filter(l => l.status !== "completed" && (dept === "admin" || !l.claimedBy)).sort((a, b) => (D.leadOverdue(b) - D.leadOverdue(a)) || a.at - b.at);
+    return { html: next.length ? `<p>${dept === "admin" ? `${all.filter(l => l.status !== "completed").length} open enquiries · ${all.filter(l => !l.shared).length} not yet sent to marketing.` : "Call these next (oldest and urgent first):"}</p>${ul(next.slice(0, 5).map(lead))}` : "<p>No open enquiries right now.</p>", acts: [{ label: "Open enquiries", go: dept === "admin" ? "enquiries" : "leads" }], src: SRC.ops };
+  }
+  if ((dept === "admin" || dept === "it") && has(q, "ticket", "it support", "escalat", "it team")) {
+    const a = D.ticketsForMe().filter(t => t.status !== "done");
+    const l = has(q, "escalat", "overdue") ? a.filter(D.ticketOverdue) : has(q, "my", "mine") ? a.filter(t => t.claimedBy === D.me.ref) : a;
+    return { html: l.length ? `<p>${l.length} ticket${l.length > 1 ? "s" : ""}:</p>${ul(l.map(t => `<b>${esc(t.title)}</b> — ${esc(D.TICKET_STATUS[t.status])}${D.ticketOverdue(t) ? " · escalated (3+ days)" : ""}${t.claimedBy ? " · " + esc(D.staff(t.claimedBy)?.name) : ""}`))}` : "<p>No open IT tickets in that list.</p>", acts: [{ label: "Open IT tickets", go: "tickets" }], src: SRC.ops };
+  }
+  if ((dept === "admin" || dept === "finance") && has(q, "profit", "loss", "p&l", "income", "expense", "expenses", "spending", "payroll", "salaries", "biggest")) {
+    if (has(q, "payroll", "salaries")) {
+      const m = new Date().toISOString().slice(0, 7), list = D.payslipsFor(m);
+      const c = s => list.filter(p => p.status === s).length;
+      return { html: list.length ? `<p>Payroll for this month: <b>${c("paid")}</b> paid · <b>${c("submitted")}</b> waiting for admin · <b>${c("draft") + c("rejected")}</b> drafts${c("rejected") ? ` (${c("rejected")} sent back)` : ""}.</p>` : "<p>This month's payslips haven't been prepared yet.</p>", acts: [{ label: dept === "admin" ? "Payslip approvals" : "Open payroll", go: "payroll" }], src: "From payroll" };
+    }
+    const pl = D.profitLoss(); const cur = pl.at(-1) || { income: 0, salaries: 0, costs: 0, net: 0 }; const ytd = pl.reduce((a, r) => a + r.net, 0);
+    if (has(q, "biggest", "expense", "expenses", "spending")) { const cats = {}; pl.forEach(r => Object.entries(r.byCat).forEach(([k, v]) => (cats[k] = (cats[k] || 0) + v))); cats.Salaries = pl.reduce((a, r) => a + r.salaries, 0); const top = Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 5); return { html: `<p>Biggest costs this academic year:</p>${ul(top.map(([k, v]) => `<b>${esc(k)}</b> — ${money(v)}`))}`, acts: [{ label: "Open expenses", go: dept === "admin" ? "pl" : "expenses" }], src: "From expenses & payroll" }; }
+    return { html: `<p>This month: income <b>${money(cur.income)}</b>, spending <b>${money(cur.salaries + cur.costs)}</b> → <b>${cur.net >= 0 ? "profit" : "loss"} of ${money(Math.abs(cur.net))}</b>.<br>Year to date: ${ytd >= 0 ? "profit" : "loss"} of <b>${money(Math.abs(ytd))}</b>.</p>`, acts: [{ label: "Profit & loss", go: dept === "admin" ? "pl" : "home" }], src: "From approved fees, payroll and expenses" };
+  }
+  if (dept === "finance" && has(q, "overdue", "fee", "fees", "collection")) {
+    const o = D.db.invoices.filter(i => i.status === "unpaid" && i.due < new Date().toISOString().slice(0, 10));
+    return { html: `<p>${o.length} overdue invoices totalling <b>${money(o.reduce((a, i) => a + i.total, 0))}</b>.</p>`, acts: [{ label: "Fee collection", go: "fees" }], src: SRC.fees };
+  }
+  if (dept === "it" && has(q, "health", "system")) return { html: "<p>The System status page shows every check the operations agent runs.</p>", acts: [{ label: "Open system status", go: "health" }] };
   return null;
 }

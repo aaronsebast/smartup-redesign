@@ -47,10 +47,12 @@ function showLogin() {
     $("#lgSub").textContent = { parent: "Attendance, results, fees and messages for your child — all in one place.", student: "Your classes, notes, exams and help from teachers.", staff: "Attendance, classes, marks, materials and requests.", admin: "Approvals, people, finance, reports and system health." }[r];
     $("#remWrap").hidden = !(r === "parent" || r === "student");
     $("#demoU").textContent = demo[r][0]; $("#demoP").textContent = demo[r][1];
+    $("#demoDepts").hidden = r !== "staff";
   };
   $$(".lg__role").forEach(b => b.onclick = () => setRole(b.dataset.role));
   setRole(role);
   $("#demoFill").onclick = () => { const r = $("#lgForm").dataset.role; $("#lgU").value = demo[r][0]; $("#lgP").value = demo[r][1]; $("#lgP").focus(); };
+  $$("[data-demo]").forEach(b => b.onclick = () => { const [u, p] = b.dataset.demo.split("|"); $("#lgU").value = u; $("#lgP").value = p; $("#demoU").textContent = u; $("#demoP").textContent = p; $("#lgBtn").focus(); });
   $("#pwEye").onclick = () => { const p = $("#lgP"); p.type = p.type === "password" ? "text" : "password"; $("#pwEye").setAttribute("aria-pressed", p.type === "text"); };
   $("#lgP").onkeyup = e => { $("#caps").hidden = !e.getModifierState?.("CapsLock"); };
   $("#forgot").onclick = () => modal({ title: "Forgot your password?", body: `<p>For your security, passwords are reset only by the Smart Up office after confirming who you are.</p><p style="margin-top:10px">Call or WhatsApp <b>+91 88919 10919</b> (Mon–Sat, 9 AM – 7 PM). You'll receive a temporary password and will be asked to set a new one at your next sign-in.</p>` });
@@ -61,7 +63,7 @@ function showLogin() {
     try {
       const s = await D.login($("#lgU").value, $("#lgP").value, $("#lgRem").checked);
       const chosen = $("#lgForm").dataset.role;
-      if (s.role !== chosen) toast(`Signed in as ${ROLE_NAME[s.role]}.`, "info");
+      if (s.role !== chosen) toast(`Signed in as ${s.role === "staff" && D.deptOf() !== "teaching" ? D.DEPTS[D.deptOf()] + " staff" : ROLE_NAME[s.role]}.`, "info");
       $("#lgP").value = "";
       await enter();
     } catch (ex) { err.textContent = ex.message; err.hidden = false; $("#lgP").select(); }
@@ -70,14 +72,18 @@ function showLogin() {
 }
 
 /* ---------------- app shell ---------------- */
+const DEPT_MOD = { marketing: "./views/marketing.js", finance: "./views/finance.js", it: "./views/it.js" };
+const portalName = () => { const d = D.deptOf(); return D.me.role === "staff" && d !== "teaching" ? D.DEPTS[d] : ROLE_NAME[D.me.role]; };
 async function enter() {
-  mod = await import(ROLE_MOD[D.me.role]);
+  const dept = D.deptOf();
+  mod = await import(D.me.role === "staff" && DEPT_MOD[dept] ? DEPT_MOD[dept] : ROLE_MOD[D.me.role]);
+  document.body.dataset.dept = D.me.role === "staff" ? dept : "";
   window.__suNav = mod.nav;
   $("#login").hidden = true;
   const app = $("#app");
   app.hidden = false;
   app.dataset.role = D.me.role;
-  document.title = `${ROLE_NAME[D.me.role]} portal · Smart Up`;
+  document.title = `${portalName()} portal · Smart Up`;
   seen = new Set(D.myNotifications().map(n => n.id));
   renderChrome();
   initAssistant({ go, role: D.me.role });
@@ -86,7 +92,7 @@ async function enter() {
   timers.forEach(clearInterval);
   timers = [
     setInterval(D.heartbeat, 20e3),
-    setInterval(() => { if (!dirty) renderView(true); updateChrome(); }, 60e3) // keeps "live now" and countdowns fresh
+    setInterval(() => { D.sweep(); if (!dirty) renderView(true); updateChrome(); }, 60e3) // keeps "live now", countdowns and 3-day escalations fresh
   ];
   D.heartbeat();
   idleGuard();
@@ -97,10 +103,10 @@ async function enter() {
 function renderChrome() {
   const p = D.personOf(D.me);
   $("#side").innerHTML = `
-    <a class="brand" href="#/${mod.home}" aria-label="Smart Up portal home"><img src="../assets/img/smartup-logo.png" alt="" width="40" height="35"><span><b>Smart Up</b><small>${ROLE_NAME[D.me.role]} portal</small></span></a>
+    <a class="brand" href="#/${mod.home}" aria-label="Smart Up portal home"><img src="../assets/img/smartup-logo.png" alt="" width="40" height="35"><span><b>Smart Up</b><small>${esc(portalName())} portal</small></span></a>
     <nav class="nav" aria-label="Portal sections">${mod.nav.map(g => `${g.group ? `<div class="nav__g">${esc(g.group)}</div>` : ""}${g.items.map(it => `<a class="nav__a" href="#/${it.id}" data-nav="${it.id}">${icon(it.icon)}<span>${esc(it.label)}</span><b class="nav__n" data-badge="${it.id}" hidden></b></a>`).join("")}`).join("")}</nav>
     <div class="side__foot"><div class="yr"><span class="dot"></span>AY ${esc(D.db.settings.year.label)}</div><a class="nav__a" href="../index.html">${icon("back")}<span>Back to website</span></a></div>`;
-  $("#who").innerHTML = `${avatarImg(p, 34)}<span class="who__t"><b>${esc(p?.name || D.me.name)}</b><small>${ROLE_NAME[D.me.role]}${D.me.role === "parent" ? " · " + D.myStudents().map(s => s.name.split(" ")[0]).join(", ") : ""}</small></span>`;
+  $("#who").innerHTML = `${avatarImg(p, 34)}<span class="who__t"><b>${esc(p?.name || D.me.name)}</b><small>${D.me.role === "staff" ? esc(p?.designation || "Staff") : ROLE_NAME[D.me.role]}${D.me.role === "parent" ? " · " + D.myStudents().map(s => s.name.split(" ")[0]).join(", ") : ""}</small></span>`;
   $("#who").onclick = () => go("profile");
   $("#themeBtn").onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; localStorage.setItem("su-theme", root.dataset.theme); };
   $("#menuBtn").onclick = () => document.body.classList.toggle("nav-open");
@@ -115,6 +121,8 @@ function updateChrome() {
   const mine = D.myNotifications();
   const unread = mine.filter(n => !n.read).length;
   const b = $("#bellN"); b.textContent = unread > 9 ? "9+" : unread; b.hidden = !unread;
+  if (unread > (updateChrome.last ?? unread)) { const bb = $("#bellBtn"); bb.classList.remove("ring"); void bb.offsetWidth; bb.classList.add("ring"); }
+  updateChrome.last = unread;
   mod.nav.forEach(g => g.items.forEach(it => {
     const el = $(`[data-badge="${it.id}"]`);
     if (!el || !it.badge) return;
