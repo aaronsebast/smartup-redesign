@@ -103,8 +103,8 @@ export function runChecks() {
 
   // 14. IT tickets over 3 days
   const odt = (db.tickets || []).filter(D.ticketOverdue);
-  if (odt.length) add({ id: "it", level: "warn", area: "IT support", title: `${odt.length} IT ticket${odt.length > 1 ? "s" : ""} not completed in 3 days`, detail: odt.map(x => x.title).join("; "), go: "tickets" });
-  else add({ id: "it", level: "ok", area: "IT support", title: "IT tickets are being completed within 3 days" });
+  if (odt.length) add({ id: "it", level: "warn", area: "Team requests", title: `${odt.length} team request${odt.length > 1 ? "s" : ""} not completed in 3 days`, detail: odt.map(x => x.title).join("; "), go: "tickets" });
+  else add({ id: "it", level: "ok", area: "Team requests", title: "IT, Finance and Marketing requests are completed within 3 days" });
 
   // 15. payroll waiting for approval
   const ps = (db.payslips || []).filter(p => p.status === "submitted");

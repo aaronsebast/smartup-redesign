@@ -262,7 +262,7 @@ export function openMaterial(m, batch) {
 }
 
 /* ---------------- messages ---------------- */
-export function messagesView(el, { contacts, title = "Messages", sub = "", allowPriority = false, params = {}, threadActions, wireThread }) {
+export function messagesView(el, { contacts, title = "Messages", sub = "", allowPriority = false, params = {}, threadActions, wireThread, threadBanner, listChip }) {
   let active = params.t || null;
   const render = () => {
     const list = D.threadsForMe();
@@ -271,9 +271,9 @@ export function messagesView(el, { contacts, title = "Messages", sub = "", allow
     const other = th => [th.a, th.b].find(p => !(p.role === D.me.role && p.ref === D.me.ref)) || th.b;
     el.innerHTML = `${head(title, sub, `<button class="btn btn--primary" data-new>${icon("plus")} New message</button>`)}
     <div class="card" style="overflow:hidden"><div class="thread">
-      <div class="thread__list">${list.length ? list.map(th => { const last = th.msgs.at(-1); return `<button class="thread__item ${th.id === active ? "on" : ""} ${th.priority === "urgent" && th.status !== "resolved" ? "is-urgent" : ""}" data-th="${th.id}"><b><span>${esc(D.nameOf(other(th)))}</span><small>${ago(last.at)}</small></b><span style="font-size:.88rem">${th.priority === "urgent" ? pill("Urgent", "urgent") + " " : ""}${esc(th.subject)}</span><small>${esc(last.text)}</small></button>`; }).join("") : empty("No conversations yet.", "chat")}</div>
+      <div class="thread__list">${list.length ? list.map(th => { const last = th.msgs.at(-1); return `<button class="thread__item ${th.id === active ? "on" : ""} ${th.priority === "urgent" && th.status !== "resolved" ? "is-urgent" : ""}" data-th="${th.id}"><b><span>${esc(D.nameOf(other(th)))}</span><small>${ago(last.at)}</small></b><span style="font-size:.88rem">${th.priority === "urgent" ? pill("Urgent", "urgent") + " " : ""}${listChip ? listChip(th) : ""}${esc(th.subject)}</span><small>${esc(last.text)}</small></button>`; }).join("") : empty("No conversations yet.", "chat")}</div>
       <div class="thread__pane">${t ? `<div class="thread__head"><div><b>${esc(t.subject)}</b><div class="muted small">${esc(D.nameOf(other(t)))} · ${other(t).role === "staff" ? esc(D.staff(other(t).ref)?.subjects.join(", ") || D.staff(other(t).ref)?.designation || "") : esc(other(t).role)}</div></div><div class="btns">${t.priority === "urgent" ? pill("Urgent", "urgent") : ""}${status(t.status)}${threadActions ? threadActions(t) : ""}${t.status !== "resolved" && (D.me.role === "admin" || D.me.role === "staff") ? `<button class="btn btn--ghost btn--sm" data-resolve>${icon("check")} Mark resolved</button>` : ""}</div></div>
-        <div class="msgs" id="msgs">${t.msgs.map(m => `<div class="msg ${m.from.role === D.me.role && m.from.ref === D.me.ref ? "mine" : ""}">${esc(m.text)}<small>${m.from.role === D.me.role && m.from.ref === D.me.ref ? "You" : esc(D.nameOf(m.from))} · ${fmtStamp(m.at)}</small></div>`).join("")}</div>
+        ${threadBanner ? threadBanner(t) : ""}<div class="msgs" id="msgs">${t.msgs.map(m => `<div class="msg ${m.from.role === D.me.role && m.from.ref === D.me.ref ? "mine" : ""}">${esc(m.text)}<small>${m.from.role === D.me.role && m.from.ref === D.me.ref ? "You" : esc(D.nameOf(m.from))} · ${fmtStamp(m.at)}</small></div>`).join("")}</div>
         <form class="compose" id="cmp"><textarea name="text" placeholder="Write a reply…" aria-label="Reply" data-keep required></textarea><button class="btn btn--primary" aria-label="Send">${icon("send")}</button></form>` : `<div style="margin:auto">${empty("Choose a conversation or start a new one.", "chat")}</div>`}</div>
     </div></div>`;
     $$("[data-th]", el).forEach(b => b.onclick = () => { active = b.dataset.th; render(); });

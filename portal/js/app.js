@@ -123,7 +123,7 @@ function updateChrome() {
   const mine = D.myNotifications();
   const unread = mine.filter(n => !n.read).length;
   const b = $("#bellN"); b.textContent = unread > 9 ? "9+" : unread; b.hidden = !unread;
-  if (unread > (updateChrome.last ?? unread)) { const bb = $("#bellBtn"); bb.classList.remove("ring"); void bb.offsetWidth; bb.classList.add("ring"); }
+  if (unread > (updateChrome.last ?? unread)) { const bb = $("#bellBtn"); bb.classList.remove("is-ringing"); void bb.offsetWidth; bb.classList.add("is-ringing"); }
   updateChrome.last = unread;
   mod.nav.forEach(g => g.items.forEach(it => {
     const el = $(`[data-badge="${it.id}"]`);

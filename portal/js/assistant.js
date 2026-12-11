@@ -8,6 +8,8 @@ import { icon, toast } from "./ui.js";
 import { library } from "./materials.js";
 import { newMessage, teachersOf, myRank } from "./views/shared.js";
 import { runChecks, healthScore } from "./sentinel.js";
+import { classify, explain, TEAM, teamShort, itFix, IT_FIXES, PAYSLIP_HELP, CALL_SCRIPT, OBJECTIONS, objection, WHATSAPP } from "./brain.js";
+import { forwardModal } from "./views/ops.js";
 
 let go = () => {}, role = "", history = [];
 const KEY = () => `su-ai-${D.me?.u}`;
@@ -32,14 +34,14 @@ export function initAssistant(o) {
 }
 function chips() {
   const dept = D.deptOf();
-  if (role === "staff" && dept === "marketing") return ["Who should I call next?", "My open enquiries", "Urgent enquiries", "Team calls this week", "My last payslip"];
-  if (role === "staff" && dept === "it") return ["Open IT tickets", "What's escalated?", "My tickets", "System health", "My last payslip"];
-  if (role === "staff" && dept === "finance") return ["Profit this month", "Payroll status", "Biggest expenses", "Overdue fees", "My last payslip"];
+  if (role === "staff" && dept === "marketing") return ["Who should I call next?", "Call script", "Parent says fees are high", "WhatsApp template", "Team requests", "My open enquiries", "Urgent enquiries"];
+  if (role === "staff" && dept === "it") return ["Open IT tickets", "What's escalated?", "How to fix projector no signal", "IT playbook", "System health", "My last payslip"];
+  if (role === "staff" && dept === "finance") return ["Profit this month", "Payroll status", "Finance requests", "Explain payslip deductions", "Biggest expenses", "Overdue fees"];
   return {
     parent: ["How is my child doing?", "Fees due", "Classes today", "Next exam", "Latest marks", "Message the Maths teacher", "Holidays"],
     student: ["My classes today", "Next exam", "Notes for my next chapter", "My attendance", "Who teaches Physics?", "Report a problem"],
-    staff: ["What's pending for me?", "Who is absent today?", "My classes today", "Upcoming exams", "My last payslip", "Report a problem"],
-    admin: ["Daily briefing", "Pending approvals", "Who is online?", "Overdue fees", "System health", "Staff check-ins today"]
+    staff: ["What's pending for me?", "My classes today", "Projector not working in my room", "Explain my payslip deductions", "Upcoming exams", "Report a problem"],
+    admin: ["Daily briefing", "Route staff requests", "Pending approvals", "Who is online?", "Overdue fees", "System health"]
   }[role];
 }
 function show() {
@@ -69,6 +71,15 @@ function runAct(a) {
   if (a.go) { go(a.go, a.params); if (innerWidth < 960) hide(); }
   if (a.msg) newMessage(a.msg.contacts, role === "staff", () => go("messages"), a.msg.preset);
   if (a.ask) ask(a.ask);
+  if (a.forward) forwardModal(a.forward, () => { history.push({ me: false, html: `<p>Sent. The team is notified and you'll see progress in <b>Team requests</b>.</p>`, acts: [{ label: "Open Team requests", go: "tickets" }] }); save(); paint(); });
+  if (a.request) {
+    try {
+      const t = D.newThread({ role: "admin", ref: "a1" }, a.request.subject, a.request.text, a.request.priority);
+      history.push({ me: false, html: `<p>Sent to the admins${a.request.priority === "urgent" ? " as <b>urgent</b>" : ""}. Smart Up AI has tagged it for <b>${esc(TEAM[a.request.dept] || "the admin")}</b>, so it can be passed on in one tap. You'll get a notification when it's done.</p>`, acts: [{ label: "Open messages", go: "messages", params: { t: t.id } }] });
+    } catch (e) { history.push({ me: false, html: `<p>${esc(e.message)}</p>` }); }
+    save(); paint();
+  }
+  if (a.copy) { navigator.clipboard?.writeText(a.copy).then(() => toast("Copied — paste it into WhatsApp."), () => toast("Couldn't copy on this browser — select the text and copy it.", "info")); }
   if (a.report) { D.reportIncident({ level: "warning", source: "Reported by user", message: a.report, who: `${role} · ${D.me.name}`, page: location.hash }); toast("Reported to the administrator. Thank you!"); history.push({ me: false, html: `<p>Done — I've sent this to the administrator with the page you were on. You'll be contacted if they need more details.</p>` }); save(); paint(); }
 }
 function ask(q) {
@@ -115,9 +126,9 @@ function greet() {
   const p = D.personOf(D.me);
   const first = esc(p.name.replace(/^(Mr|Mrs|Ms)\.\s*/, "").split(" ")[0]);
   const dept = D.deptOf();
-  if (role === "staff" && dept !== "teaching") return `<p>Hi ${first}! I'm Smart Up AI. Ask me about ${{ marketing: "enquiries to call, follow-ups and urgent leads", it: "IT tickets, escalations and system health", finance: "profit and loss, payroll, expenses and fee collection" }[dept]}, or your own salary.</p><p class="muted small">I only see what your department can see.</p>`;
-  const what = { parent: "your child's classes, attendance, marks, fees and teachers", student: "your classes, exams, notes and teachers", staff: "your classes, pending work, students and salary", admin: "approvals, attendance, fees, staff and system health" }[role];
-  return `<p>Hi ${first}! I'm Smart Up AI. Ask me about ${what}. I can also open pages for you, message a teacher or the office, and report a problem to the admin.</p><p class="muted small">I only see your own records.</p>`;
+  if (role === "staff" && dept !== "teaching") return `<p>Hi ${first}! I'm Smart Up AI. Ask me about ${{ marketing: "enquiries to call, follow-ups and urgent leads", it: "IT tickets, escalations and system health", finance: "profit and loss, payroll, expenses and fee collection" }[dept]}, your team requests, or your own salary.${{ marketing: " I can also give you a call script, answers to parent objections and a WhatsApp template.", it: " I also know step-by-step fixes for projectors, Wi-Fi, printers, laptops and more.", finance: " I can explain any payslip line in plain words." }[dept]}</p><p class="muted small">I only see what your department can see.</p>`;
+  const what = { parent: "your child's classes, attendance, marks, fees and teachers", student: "your classes, exams, notes and teachers", staff: "your classes, pending work, students and salary", admin: "approvals, attendance, fees, staff and system health — and I read staff requests and suggest whether IT, Finance or Marketing should handle them" }[role];
+  return `<p>Hi ${first}! I'm Smart Up AI. Ask me about ${what}. I can also open pages for you, message a teacher or the office, and report a problem to the admin.${role === "staff" ? " Describe any problem in your own words (English or Manglish) — I'll suggest a fix, or send it to the admin tagged for the right team." : ""}</p><p class="muted small">I only see your own records.</p>`;
 }
 
 function answer(raw) {
@@ -125,6 +136,7 @@ function answer(raw) {
   const kid = kidFor(q);
   const batchIds = D.myBatchIds();
 
+  { const a = brainAnswer(raw, q); if (a) return a; }
   if (role === "admin" || (role === "staff" && D.deptOf() !== "teaching")) { const a = opsAnswer(q); if (a) return a; }
   if (role === "admin") { const a = adminAnswer(q); if (a) return a; }
   // report a problem
@@ -375,10 +387,11 @@ function opsAnswer(q) {
     const next = all.filter(l => l.status !== "completed" && (dept === "admin" || !l.claimedBy)).sort((a, b) => (D.leadOverdue(b) - D.leadOverdue(a)) || a.at - b.at);
     return { html: next.length ? `<p>${dept === "admin" ? `${all.filter(l => l.status !== "completed").length} open enquiries · ${all.filter(l => !l.shared).length} not yet sent to marketing.` : "Call these next (oldest and urgent first):"}</p>${ul(next.slice(0, 5).map(lead))}` : "<p>No open enquiries right now.</p>", acts: [{ label: "Open enquiries", go: dept === "admin" ? "enquiries" : "leads" }], src: SRC.ops };
   }
-  if ((dept === "admin" || dept === "it") && has(q, "ticket", "it support", "escalat", "it team")) {
-    const a = D.ticketsForMe().filter(t => t.status !== "done");
+  if ((dept === "admin" || dept === "it") && has(q, "ticket", "it support", "escalat", "it team", "team request", "finance request", "marketing request")) {
+    const team = dept === "admin" ? (has(q, "finance") ? "finance" : has(q, "marketing") ? "marketing" : has(q, "it ", "it support", "it team", "ticket") && !has(q, "team request") ? "it" : null) : null;
+    const a = D.ticketsForMe(team || undefined).filter(t => t.status !== "done");
     const l = has(q, "escalat", "overdue") ? a.filter(D.ticketOverdue) : has(q, "my", "mine") ? a.filter(t => t.claimedBy === D.me.ref) : a;
-    return { html: l.length ? `<p>${l.length} ticket${l.length > 1 ? "s" : ""}:</p>${ul(l.map(t => `<b>${esc(t.title)}</b> — ${esc(D.TICKET_STATUS[t.status])}${D.ticketOverdue(t) ? " · escalated (3+ days)" : ""}${t.claimedBy ? " · " + esc(D.staff(t.claimedBy)?.name) : ""}`))}` : "<p>No open IT tickets in that list.</p>", acts: [{ label: "Open IT tickets", go: "tickets" }], src: SRC.ops };
+    return { html: l.length ? `<p>${l.length} ${dept === "admin" ? (team ? esc(D.REQ_DEPTS[team]) + " request" : "team request") : "ticket"}${l.length > 1 ? "s" : ""}:</p>${ul(l.map(t => `${dept === "admin" && !team ? `<span class="aichip aichip--${D.tdept(t)}">${teamShort(D.tdept(t))}</span> ` : ""}<b>${esc(t.title)}</b> — ${esc(D.TICKET_STATUS[t.status])}${D.ticketOverdue(t) ? " · escalated (3+ days)" : ""}${t.claimedBy ? " · " + esc(D.staff(t.claimedBy)?.name) : ""}`))}` : "<p>Nothing open in that list.</p>", acts: [{ label: dept === "admin" ? "Open Team requests" : "Open IT tickets", go: "tickets", params: team ? { dept: team } : undefined }], src: SRC.ops };
   }
   if ((dept === "admin" || dept === "finance") && has(q, "profit", "loss", "p&l", "income", "expense", "expenses", "spending", "payroll", "salaries", "biggest")) {
     if (has(q, "payroll", "salaries")) {
@@ -396,4 +409,92 @@ function opsAnswer(q) {
   }
   if (dept === "it" && has(q, "health", "system")) return { html: "<p>The System status page shows every check the operations agent runs.</p>", acts: [{ label: "Open system status", go: "health" }] };
   return null;
+}
+
+/* ---------------- Smart Up AI brain: routing, playbooks, self-help ---------------- */
+const TEAMS3 = ["it", "finance", "marketing"];
+const steps = a => `<ol class="ai__steps">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
+function brainAnswer(raw, q) {
+  const dept = role === "admin" ? "admin" : role === "staff" ? D.deptOf() : role;
+  // --- admin: triage every open staff request
+  if (role === "admin" && has(q, "triage", "route", "routing", "which team", "who should handle", "suggest team", "staff requests", "open requests", "pending requests", "unrouted")) {
+    const rest = q.replace(/\b(triage|route|routing|which team|who should handle|suggest team|should|this|the|a|to|for|is|it|staff requests|open requests|pending requests)\b/g, " ").trim();
+    if (rest.split(" ").filter(w => w.length > 2).length < 3) {
+      const open = D.threadsForMe().filter(t => t.kind === "staff-admin" && t.status !== "resolved" && !t.ticketId);
+      if (!open.length) return { html: "<p>No staff request is waiting to be routed — everything is answered or already with a team.</p>", acts: [{ label: "Open Team requests", go: "tickets" }] };
+      const rows = open.map(t => { const detail = t.msgs.filter(m => m.from.role !== "admin").map(m => m.text).join("\n\n"); return { t, detail, c: classify(t.subject, detail) }; });
+      return {
+        html: `<p>I read all <b>${open.length}</b> open staff request${open.length > 1 ? "s" : ""}. My suggestions:</p>${ul(rows.map(({ t, c }) => `<b>${esc(t.subject)}</b> <span class="muted">(${esc(D.nameOf(t.a))})</span><br><span class="aichip aichip--${c.dept}">${TEAMS3.includes(c.dept) ? teamShort(c.dept) : "Your decision"}</span> <small class="muted">${esc(explain(c))}</small>`))}<p class="muted small">Tap to review and send — you can change the team first.</p>`,
+        acts: rows.filter(x => TEAMS3.includes(x.c.dept)).slice(0, 5).map(({ t, c, detail }) => ({ label: `${t.subject.length > 26 ? t.subject.slice(0, 26) + "…" : t.subject} → ${teamShort(c.dept)}`, forward: { dept: c.dept, ai: c, threadId: t.id, title: c.title, detail, priority: c.urgent || t.priority === "urgent" ? "urgent" : "normal" } })),
+        src: "Smart Up AI · request routing"
+      };
+    }
+    const c = classify(raw, raw);
+    if (TEAMS3.includes(c.dept)) return routeReply(c, raw);
+    return { html: `<p>That one isn't IT, Finance or Marketing — it's an <b>admin decision</b> (${esc(explain(c))}).</p>` , src: "Smart Up AI · request routing" };
+  }
+  // --- team request lists for finance / marketing staff
+  if ((dept === "finance" || dept === "marketing") && has(q, "request", "requests", "tasks", "jobs", "assigned")) {
+    const l = D.ticketsForMe().filter(t => t.status !== "done");
+    return { html: l.length ? `<p>${l.length} open request${l.length > 1 ? "s" : ""} for ${esc(TEAM[dept])}:</p>${ul(l.map(t => `<b>${esc(t.title)}</b> — ${esc(D.TICKET_STATUS[t.status])}${t.claimedBy ? " · " + esc(D.staff(t.claimedBy)?.name) : ""}${D.ticketOverdue(t) ? " · <b>3+ days</b>" : ""}`))}` : `<p>No open requests for ${esc(TEAM[dept])}.</p>`, acts: [{ label: "Open Team requests", go: "requests" }], src: SRC.ops };
+  }
+  // --- IT playbook: how to fix
+  if (has(q, "fix", "troubleshoot", "repair", "reset", "not working", "stopped", "doesnt work", "does not work", "not connecting", "cant", "cannot", "problem", "issue", "poyi", "illa", "broken", "error", "no signal", "jam", "hang", "slow", "dead", "how to", "how do i") && !has(q, "profit", "revenue", "income", "expense", "payslip", "salary", "fee", "enquir", "lead")) {
+    const f = itFix(q);
+    if (f) {
+      const c = classify(raw, raw);
+      const canSend = role === "staff" && dept !== "it";
+      return {
+        html: `<p><b>${esc(f.t)}</b> — try these first (usually fixes it in 2 minutes):</p>${steps(f.steps)}${canSend ? `<p class="muted small">Still not working? Send it to the admin — I've already tagged it for <b>IT support</b>${c.urgent ? " as urgent" : ""}.</p>` : role === "admin" ? `<p class="muted small">Needs a technician? Create a request for IT support.</p>` : ""}`,
+        acts: canSend ? [{ label: "Still broken — send to admin (IT)", request: { subject: raw.slice(0, 80), text: raw, priority: c.urgent ? "urgent" : "normal", dept: "it" } }] : role === "admin" ? [{ label: "Create request for IT", forward: { dept: "it", ai: c, title: raw.slice(0, 120), detail: raw, priority: c.urgent ? "urgent" : "normal" } }] : dept === "it" ? [{ label: "Open IT tickets", go: "tickets" }] : [],
+        src: "Smart Up AI · IT playbook"
+      };
+    }
+  }
+  if (dept === "it" && has(q, "playbook", "guides", "common problems", "what can i fix")) return { html: `<p>I have step-by-step guides for:</p>${ul(IT_FIXES.map(f => esc(f.t)))}<p class="muted small">Ask e.g. “how to fix projector no signal”.</p>`, src: "Smart Up AI · IT playbook" };
+  // --- payslip explained (any staff)
+  if (role === "staff" && has(q, "explain", "why", "what is", "meaning", "deduct", "deduction", "pf", "lop", "loss of pay", "professional tax", "net pay") && has(q, "payslip", "salary", "pay", "deduct", "deduction", "pf", "lop", "tax")) {
+    const me = D.staff(D.me.ref), p = D.db.payslips.filter(x => x.staffId === me.id && x.status === "paid").sort((a, b) => b.month.localeCompare(a.month))[0];
+    return {
+      html: `${p ? `<p>Your latest payslip (${esc(fmtMonth(p.month + "-01"))}): basic ${money(p.basic)} + allowance ${money(p.allowance)}${p.bonus ? ` + bonus ${money(p.bonus)}` : ""} − PF ${money(p.pf)} − professional tax ${money(p.pt)}${p.lop ? ` − loss of pay ${money(p.lop)}` : ""} = <b>${money(p.net)}</b>.</p>` : ""}${ul(PAYSLIP_HELP.map(([k, v]) => `<b>${esc(k)}</b> — ${esc(v)}`))}<p class="muted small">Something wrong? Send it to the admin — I'll tag it for Finance.</p>`,
+      acts: [{ label: "Something's wrong — send to admin (Finance)", request: { subject: `Payslip query${p ? " — " + fmtMonth(p.month + "-01") : ""}`, text: raw, priority: "normal", dept: "finance" } }, { label: "Open my salary", go: "salary" }],
+      src: "Smart Up AI · payroll guide"
+    };
+  }
+  // --- marketing playbook
+  if (dept === "marketing" || role === "admin") {
+    if (has(q, "script", "what to say", "how to talk", "how should i call", "call tips", "pitch")) return { html: `<p>A call that converts — five steps:</p>${steps(CALL_SCRIPT)}<p class="muted small">Ask me about objections too: “parent says fees are high”.</p>`, acts: [{ label: "Who should I call next?", ask: "Who should I call next?" }], src: "Smart Up AI · admissions playbook" };
+    if (has(q, "objection", "says", "parent said", "they said", "too expensive", "high fee", "fees are high", "think about it", "not interested", "already", "far")) {
+      const o = objection(q);
+      if (o) return { html: `<p><b>${esc(o.t)}</b></p><p>${esc(o.a)}</p>`, acts: [{ label: "Full call script", ask: "call script" }], src: "Smart Up AI · admissions playbook" };
+      return { html: `<p>Common objections and answers:</p>${ul(OBJECTIONS.map(o => `<b>${esc(o.t)}</b> — ${esc(o.a)}`))}`, src: "Smart Up AI · admissions playbook" };
+    }
+    if (has(q, "whatsapp", "message template", "template", "sms")) { const text = WHATSAPP(""); return { html: `<p>WhatsApp message (fill in the day and time):</p><pre class="ai__pre">${esc(text)}</pre>`, acts: [{ label: "Copy message", copy: text }], src: "Smart Up AI · admissions playbook" }; }
+    if (has(q, "fee for", "fees for", "fee of", "how much", "fee structure", "course fee", "batch fee")) {
+      const m = q.match(/\b(7|8|9|10|11|12)\b/), n = m ? +m[1] : has(q, "plus one", "plus 1") ? 11 : has(q, "plus two", "plus 2") ? 12 : 0;
+      const rows = D.db.batches.filter(b => !n || b.cls === n).map(b => `<b>${esc(b.name)}</b> — ${money(b.fee)} / year (10 instalments of ${money(Math.round(b.fee / 10))})`);
+      return { html: `<p>Current batches and fees:</p>${ul(rows)}`, src: "From classes & fees" };
+    }
+  }
+  // --- anyone (staff) describing a request in their own words → route it
+  if (role === "staff" && raw.length > 18) {
+    const c = classify(raw, raw);
+    if (TEAMS3.includes(c.dept) && c.confidence >= 0.7 && c.dept !== dept && has(q, "please", "need", "want", "can you", "could", "help", "issue", "problem", "not", "wrong", "request", "arrange", "urgent", "pls", "kindly")) {
+      return {
+        html: `<p>This sounds like something for <b>${esc(TEAM[c.dept])}</b>.</p><p class="muted small">${esc(explain(c))}</p><p>I can send it to the admins now, already tagged for ${esc(TEAM[c.dept])}${c.urgent ? " and marked urgent" : ""}, so it's passed on in one tap.</p>`,
+        acts: [{ label: `Send to admin → ${teamShort(c.dept)}`, request: { subject: c.title.slice(0, 80), text: raw, priority: c.urgent ? "urgent" : "normal", dept: c.dept } }],
+        src: "Smart Up AI · request routing"
+      };
+    }
+  }
+  // --- admin typed a request in plain words → create one for the right team
+  if (role === "admin" && raw.length > 25 && has(q, "need", "please", "arrange", "get someone", "ask someone", "make sure", "prepare", "send to", "assign", "wrong", "broken", "not working", "issue", "problem", "complain") && !has(q, "how many", "show me", "list", "who is", "briefing")) {
+    const c = classify(raw, raw);
+    if (TEAMS3.includes(c.dept) && c.confidence >= 0.7) return routeReply(c, raw);
+  }
+  return null;
+}
+
+function routeReply(c, raw) {
+  return { html: `<p>That's a job for <b>${esc(TEAM[c.dept])}</b>${c.urgent ? " — and it sounds <b>urgent</b>" : ""}.</p><p class="muted small">${esc(explain(c))}</p>`, acts: [{ label: `Create request for ${teamShort(c.dept)}`, forward: { dept: c.dept, ai: c, title: c.title, detail: raw, priority: c.urgent ? "urgent" : "normal" } }, ...TEAMS3.filter(x => x !== c.dept).map(x => ({ label: `No — ${teamShort(x)}`, forward: { dept: x, ai: c, title: c.title, detail: raw } }))], src: "Smart Up AI · request routing" };
 }

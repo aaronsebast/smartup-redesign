@@ -246,7 +246,14 @@
     gsap.from(".ftr__big", { xPercent: -12, ease: "none", scrollTrigger: { trigger: ".ftr", start: "top bottom", end: "bottom bottom", scrub: true } });
     // marquee speed reacts to scroll velocity
     const track = $(".marquee__track");
-    if (track) ScrollTrigger.create({ onUpdate: self => { const v = Math.min(3, 1 + Math.abs(self.getVelocity()) / 1500); track.style.animationDuration = 34 / v + "s"; } });
+    // Only on mouse/trackpad: ease the playback rate (keeps the current position — no jumps).
+    // On phones the strip runs at a constant speed on the compositor, so it never shivers while scrolling.
+    const anim = track && track.getAnimations ? track.getAnimations()[0] : null;
+    if (anim && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      let target = 1, rate = 1;
+      ScrollTrigger.create({ onUpdate: self => { target = Math.min(2.5, 1 + Math.abs(self.getVelocity()) / 1800); } });
+      gsap.ticker.add(() => { target += (1 - target) * 0.04; const r = rate + (target - rate) * 0.08; if (Math.abs(r - rate) > 0.002) { rate = r; anim.playbackRate = rate; } });
+    }
   }
 
   SU.ready.then(() => {

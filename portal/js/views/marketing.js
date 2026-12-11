@@ -2,7 +2,7 @@
 import * as D from "../db.js";
 import { $, $$, esc, fmtDate, today, ago, addDays } from "../util.js";
 import { icon, card, empty, stat, avatarImg, hbars } from "../ui.js";
-import { leadsView, leadRow, wireLeads } from "./ops.js";
+import { leadsView, leadRow, wireLeads, ticketsView } from "./ops.js";
 import { views as staffViews } from "./staff.js";
 
 export const home = "home";
@@ -13,7 +13,8 @@ const fresh = () => pool().filter(l => !l.claimedBy && l.status !== "completed")
 export const nav = [
   { items: [
     { id: "home", label: "My day", icon: "home" },
-    { id: "leads", label: "Enquiries to call", icon: "phone", badge: () => fresh().length + mine().filter(D.leadOverdue).length, urgent: () => pool().some(D.leadOverdue) }
+    { id: "leads", label: "Enquiries to call", icon: "phone", badge: () => fresh().length + mine().filter(D.leadOverdue).length, urgent: () => pool().some(D.leadOverdue) },
+    { id: "requests", label: "Team requests", icon: "inbox", badge: () => D.ticketsForMe().filter(t => t.status !== "done").length, urgent: () => D.ticketsForMe().some(t => t.status !== "done" && (t.priority === "urgent" || D.ticketOverdue(t))) },
   ] },
   { group: "Office", items: [
     { id: "messages", label: "Messages", icon: "chat", badge: () => D.myNotifications().filter(n => !n.read && n.link === "messages").length },
@@ -48,6 +49,7 @@ export const views = {
     wireLeads(el, ctx.refresh);
   },
   leads(el, params, ctx) { leadsView(el, params, ctx); },
+  requests: (el, params, ctx) => ticketsView(el, params, ctx),
   messages: (el, params, ctx) => staffViews.messages(el, params, ctx),
   salary: (el, params, ctx) => staffViews.salary(el, params, ctx),
   profile: (el, params, ctx) => staffViews.profile(el, params, ctx)

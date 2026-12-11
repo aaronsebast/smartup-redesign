@@ -2,6 +2,7 @@
 import { $, $$, esc, fmtDate, fmtMonth, parseISO, iso, monthStart, monthEnd, addDays, dow, today, initials, download, money } from "./util.js";
 import { getFile, putFile, MAX_UPLOAD, ACCEPT } from "./files.js";
 import { uid } from "./util.js";
+import { xlsx, cellValue } from "./xlsx.js";
 
 /* ---------------- icons (1.6px stroke line set) ---------------- */
 const P = {
@@ -30,6 +31,7 @@ const P = {
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
   plus: "M12 5v14M5 12h14",
   x: "M18 6 6 18M6 6l12 12",
+  spark: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
   menu: "M3 6h18M3 12h18M3 18h18",
   sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
   moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
@@ -221,15 +223,15 @@ export function tabs(items, active, name = "tab") {
   return `<div class="tabs" role="tablist">${items.map(([v, l, n]) => `<button role="tab" class="tab ${v === active ? "on" : ""}" data-${name}="${esc(v)}" aria-selected="${v === active}">${esc(l)}${n ? `<b>${n}</b>` : ""}</button>`).join("")}</div>`;
 }
 
-/** Simple data table with optional search + CSV export. cols: [{k, l, r(row), cls, csv(row)}] */
+/** Simple data table with optional search + Excel export. cols: [{k, l, r(row), cls, csv(row)}] */
 export function table(cols, rows, { id = "t" + Math.random().toString(36).slice(2, 7), empty: emptyText = "Nothing to show yet.", searchable = false, csv = "", dense = false, onRow = false } = {}) {
   if (!rows.length) return empty(emptyText);
   const head = cols.map(c => `<th class="${c.cls || ""}">${esc(c.l)}</th>`).join("");
   const body = rows.map((r, i) => `<tr ${onRow ? `data-row="${i}" tabindex="0" class="click"` : ""}>${cols.map(c => `<td class="${c.cls || ""}" data-l="${esc(c.l)}">${c.r ? c.r(r) : esc(r[c.k])}</td>`).join("")}</tr>`).join("");
-  return `<div class="tbl-tools">${searchable ? `<label class="tsearch">${icon("search")}<input type="search" placeholder="Search…" data-tsearch="${id}" aria-label="Search table"></label>` : "<span></span>"}${csv ? `<button class="btn btn--ghost btn--sm" data-csv="${id}">${icon("download")} Export CSV</button>` : ""}</div>
+  return `<div class="tbl-tools">${searchable ? `<label class="tsearch">${icon("search")}<input type="search" placeholder="Search…" data-tsearch="${id}" aria-label="Search table"></label>` : "<span></span>"}${csv ? `<button class="btn btn--ghost btn--sm" data-csv="${id}">${icon("sheet")} Download Excel</button>` : ""}</div>
   <div class="tbl-wrap"><table class="tbl ${dense ? "tbl--dense" : ""}" id="${id}" data-csvname="${esc(csv)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
-/** Wire up table search & CSV export inside a container (call once per render). */
+/** Wire up table search & Excel export inside a container (call once per render). */
 export function wireTables(root) {
   $$("[data-tsearch]", root).forEach(inp => inp.addEventListener("input", () => {
     const q = inp.value.trim().toLowerCase();
@@ -237,8 +239,11 @@ export function wireTables(root) {
   }));
   $$("[data-csv]", root).forEach(b => b.addEventListener("click", () => {
     const t = $("#" + b.dataset.csv, root);
-    const rows = $$("tr", t).filter(r => !r.hidden).map(r => $$("th,td", r).map(c => `"${c.innerText.replace(/\s+/g, " ").trim().replace(/"/g, '""')}"`).join(","));
-    download(`${t.dataset.csvname || "export"}.csv`, "﻿" + rows.join("\n"), "text/csv");
+    const cols = $$("thead th", t).map((th, i) => ({ i, l: th.textContent.trim() })).filter(c => c.l);
+    const rows = [cols.map(c => c.l), ...$$("tbody tr", t).filter(r => !r.hidden).map(r => { const td = $$("td", r); return cols.map(c => cellValue(cellText(td[c.i]))); })];
+    const name = (t.dataset.csvname || "export").replace(/[\\/:*?"<>|]+/g, "-");
+    download(`smartup-${name}-${new Date().toISOString().slice(0, 10)}.xlsx`, xlsx(rows, name.slice(0, 31), `Smart Up · ${name}`));
+    toast(`Excel ready — ${rows.length - 1} row${rows.length === 2 ? "" : "s"}.`, "info");
   }));
 }
 
@@ -322,6 +327,7 @@ export async function pickAndStore(input) {
 export async function openFile(id, fallbackName = "file") {
   const rec = await getFile(id);
   if (!rec) { toast("This file was uploaded on another device. In the live portal it is stored on the server and opens everywhere.", "info", 6000); return; }
+  if (matchMedia("(pointer: coarse)").matches) { download(rec.name || fallbackName, rec.blob); return; }
   const url = URL.createObjectURL(rec.blob);
   const a = document.createElement("a");
   a.href = url; a.target = "_blank"; a.rel = "noopener";
@@ -331,20 +337,50 @@ export async function openFile(id, fallbackName = "file") {
 }
 export const fileSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 
-/** Printable document in a new window (invoice, receipt, report card, payslip). */
-export function printDoc(title, inner) {
-  const w = window.open("", "_blank");
-  if (!w) { toast("Allow pop-ups to open the printable copy.", "err"); return; }
-  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-  body{font:14px/1.55 system-ui,"Segoe UI",sans-serif;color:#17121f;margin:0;background:#f4f1fa}main{max-width:780px;margin:24px auto;background:#fff;padding:36px 40px;border-radius:14px;box-shadow:0 10px 30px -18px rgba(61,26,114,.4)}
-  .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #5f2ea8;padding-bottom:14px;margin-bottom:20px}.hd img{width:54px}.hd h1{font-size:20px;margin:0}.k{font-size:11px;letter-spacing:.12em;color:#5f2ea8;font-weight:700;text-transform:uppercase}
+/** Printable document (invoice, receipt, report card, payslip) shown inside the page — no pop-ups,
+ *  so it works on every phone and in-app browser. Print / Save as PDF, or download a copy. */
+const DOC_CSS = `body{font:14px/1.55 system-ui,"Segoe UI",sans-serif;color:#17121f;margin:0;background:#f4f1fa}main{max-width:780px;margin:24px auto;background:#fff;padding:36px 40px;border-radius:14px;box-shadow:0 10px 30px -18px rgba(61,26,114,.4)}
+  .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;border-bottom:2px solid #5f2ea8;padding-bottom:14px;margin-bottom:20px}.hd img{width:54px}.hd h1{font-size:20px;margin:0}.k{font-size:11px;letter-spacing:.12em;color:#5f2ea8;font-weight:700;text-transform:uppercase}
   table{width:100%;border-collapse:collapse;margin:12px 0}th,td{padding:8px 10px;border-bottom:1px solid #ebe6f3;text-align:left}th{background:#f6f2fc;font-size:12px;text-transform:uppercase;letter-spacing:.05em}.r{text-align:right}.tot td{font-weight:700;border-top:2px solid #17121f}
   .muted{color:#655b7a}.stamp{display:inline-block;border:2px solid #1f7a47;color:#1f7a47;padding:4px 12px;border-radius:8px;font-weight:700;transform:rotate(-4deg)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}
-  .bar{position:sticky;top:0;background:#17121f;color:#fff;padding:10px;text-align:center}.bar button{font:inherit;background:#ede60f;border:0;border-radius:8px;padding:6px 16px;font-weight:700;cursor:pointer}
-  @media print{.bar{display:none}body{background:#fff}main{box-shadow:none;margin:0}}</style></head><body><div class="bar"><button id="pr">Print / Save as PDF</button></div><main>
-  <div class="hd"><div style="display:flex;gap:12px;align-items:center"><img src="${new URL("../assets/img/smartup-logo.png", location.href)}" alt=""><div><h1>Smart Up</h1><div class="muted">Kakkanad, Kochi · +91 88919 10919 · smartupedu.in</div></div></div><div class="k">${esc(title)}</div></div>
-  ${inner}<p class="muted" style="margin-top:28px;font-size:12px">Computer-generated document from the Smart Up portal.</p></main></body></html>`);
-  w.document.close();
-  w.document.getElementById("pr").addEventListener("click", () => w.print());
+  @media (max-width:560px){main{margin:0;border-radius:0;padding:20px 16px}.grid{grid-template-columns:1fr}th,td{padding:6px}}
+  @media print{body{background:#fff}main{box-shadow:none;margin:0}}`;
+const fileSafe = t => String(t).replace(/[·•–—]/g, "-").replace(/[^\w .()-]+/g, "-").replace(/\s*-\s*/g, " - ").replace(/\s+/g, " ").trim().slice(0, 80) || "document";
+export function printDoc(title, inner) {
+  document.querySelector(".docv")?.remove();
+  const logo = new URL("../assets/img/smartup-logo.png", location.href).href;
+  const docHtml = `<div class="hd"><div style="display:flex;gap:12px;align-items:center"><img src="${logo}" alt=""><div><h1>Smart Up</h1><div class="muted">Kakkanad, Kochi · +91 88919 10919 · smartupedu.in</div></div></div><div class="k">${esc(title)}</div></div>
+  ${inner}<p class="muted" style="margin-top:28px;font-size:12px">Computer-generated document from the Smart Up portal.</p>`;
+  const v = document.createElement("div");
+  v.className = "docv"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", title);
+  v.innerHTML = `<div class="docv__bar"><button type="button" class="btn btn--ghost btn--sm" data-close aria-label="Close">${icon("x")} Close</button><b>${esc(title)}</b>
+    <button type="button" class="btn btn--ghost btn--sm" data-print>${icon("print")} <span>Print</span></button><button type="button" class="btn btn--primary btn--sm" data-dl>${icon("download")} <span>Download PDF</span></button></div>
+    <div class="docv__s"><article class="docv__doc">${docHtml}</article></div>`;
+  const prevFocus = document.activeElement;
+  const close = () => { v.classList.remove("on"); document.body.classList.remove("printing"); document.documentElement.classList.remove("no-scroll"); setTimeout(() => v.remove(), 200); document.removeEventListener("keydown", onKey); prevFocus?.focus?.({ preventScroll: true }); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  v.querySelector("[data-close]").onclick = close;
+  v.querySelector("[data-print]").onclick = () => { document.body.classList.add("printing"); const done = () => { document.body.classList.remove("printing"); window.removeEventListener("afterprint", done); }; window.addEventListener("afterprint", done); setTimeout(() => window.print(), 50); };
+  v.querySelector("[data-dl]").onclick = async e => {
+    const btn = e.currentTarget; btn.disabled = true; btn.classList.add("busy");
+    try { const { htmlToPdf } = await import("./pdf.js"); download(`${fileSafe(title)}.pdf`, await htmlToPdf(docHtml, ".pdfsrc .grid{grid-template-columns:1fr 1fr!important}.pdfsrc th,.pdfsrc td{padding:8px 10px!important}.pdfsrc{font-size:14px!important}", title)); }
+    catch (ex) { console.warn(ex); download(`${fileSafe(title)}.html`, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${DOC_CSS}</style></head><body><main>${docHtml}</main></body></html>`, "text/html"); }
+    finally { btn.disabled = false; btn.classList.remove("busy"); }
+  };
+  document.addEventListener("keydown", onKey);
+  document.body.appendChild(v);
+  document.documentElement.classList.add("no-scroll");
+  requestAnimationFrame(() => v.classList.add("on"));
+  v.querySelector("[data-close]").focus({ preventScroll: true });
 }
 export { money, fmtMonth, iso, parseISO };
+
+// Text of a table cell for Excel: skip avatars, icons and buttons; keep a sub-line (e.g. student ID) after " · ".
+function cellText(td) {
+  if (!td) return "";
+  const c = td.cloneNode(true);
+  c.querySelectorAll(".av, svg, button, .sr-only, [aria-hidden=true]").forEach(e => e.remove());
+  const parts = [...c.querySelectorAll("small, .muted")].map(e => { const x = e.innerText || e.textContent; e.remove(); return x.trim(); }).filter(Boolean);
+  const main = (c.innerText || c.textContent || "").replace(/\s+/g, " ").trim();
+  return [main, ...parts].filter(Boolean).join(" · ");
+}

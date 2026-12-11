@@ -40,7 +40,19 @@ Demo data lives in the browser (localStorage + IndexedDB). Open several tabs wit
 
 **Enquiries (marketing)** — the home-page enquiry form (name, phone, class…) lands in the admin portal instantly, for every admin. Admins can filter by day, yesterday, this week, last 7 days, this month, last month or a custom range, by status/class/handler, and **download the list as Excel** (.xlsx: name, contact number, class, status, calls, last remark…). Any admin can call and mark *Completed*, *Under review* or *Pending*; admins send enquiries to the marketing team's common pool, where each counsellor picks one, calls (tap-to-call / WhatsApp), and records the outcome. **Pending needs a remark** (why it is pending). Every call and remark is in the enquiry's history for the admins. Anything still pending and untouched for **3 days** moves to an **Urgent** section and alerts all admins.
 
-**IT support** — when staff report a technical problem (urgent message to admin), the admin sends it to IT with one click. Any IT staff member picks it up and completes it with a note on what was fixed — there is no "pending". The reporter is told it's fixed. Tickets not completed within **3 days** are escalated to the admins as urgent.
+**Team requests (IT · Finance · Marketing) with AI routing** — when a staff member asks the admins for help, **Smart Up AI reads the request and suggests which team should handle it**: technical problems → *IT support*, payslip / salary / reimbursement problems → *Finance*, admissions, posters, social media and parent call-backs → *Marketing*. Leave, timetable and academic questions stay with the admin. The suggestion appears on the message (with how sure it is and the words it based that on), on the admin home page as a triage list, and in the assistant ("Route staff requests"). The admin sends it in one tap, or picks another team. Everyone in that team is notified; any member picks it up and completes it with a note — there is no "pending". The staff member is told it's done. Requests not completed within **3 days** come back to the admins as urgent. Finance and Marketing each have a *Team requests* page; IT keeps *IT tickets*.
+
+**Smart Up AI in every portal** — answers come from live portal data, scoped to what that person may see. Per role:
+- *Teachers*: describe any problem in plain English or Manglish ("projector not working", "wifi poyi") → step-by-step fixes first, then **"Send to admin"** already tagged for the right team; "explain my payslip deductions" breaks down the latest payslip.
+- *Admin*: daily briefing, approvals, fees and health, plus **request routing** — triage of every open staff request, or type any request ("please arrange a poster for the NEET crash course") and get a one-tap *Create request for Marketing*.
+- *IT*: playbooks for projectors, Wi-Fi, printers, laptops, online classes, smart boards, CCTV, UPS and portal logins.
+- *Finance*: P&L, payroll status, finance requests, payslip explanations.
+- *Marketing*: who to call next, a 5-step call script, answers to parent objections ("fees are high", "we'll think about it"), a WhatsApp template with a Copy button, fees per class.
+The router is a weighted phrase model (`portal/js/brain.js`) that runs in the browser, so no data leaves the device. In production it can be swapped for, or backed by, a hosted language model behind the server API.
+
+**Downloads that work on every phone** — every table has **Download Excel**: a real .xlsx file (numbers as numbers, percentages as percentages, a filter and frozen header row), not CSV. Admin → *Year & backup* → **Download everything (Excel)** builds one workbook with 12 sheets (students, parents, attendance, marks, fees, staff, payslips, income & expenses, enquiries, requests, feedback, activity log). On phones and tablets a save sheet opens with **Download** and **Share / Save to Files**, so files also save from in-app browsers that ignore normal downloads.
+
+**Payslips, invoices and receipts without pop-ups** — documents open inside the page (no pop-up window to allow) with **Print** and **Download PDF**. The PDF is generated in the browser, A4, with real selectable text.
 
 **Finance** — profit & loss (approved fee payments + other income vs. approved salaries + running costs, month by month and year to date), income & expense entries, fee collection by class/month and overdue invoices. At month end finance prepares every payslip (edit bonus, deductions, loss of pay) and sends them all with **one click** to the admins. Admins have a **Payslip approvals** page: check and approve each one, send one back with a reason, or **approve all in one click** — each staff member sees their payslip instantly.
 
@@ -64,8 +76,10 @@ Demo data lives in the browser (localStorage + IndexedDB). Open several tabs wit
 | `portal/js/db.js` | Data layer: sign-in, sessions, permissions, scoped queries, approvals, notifications, audit log, live sync between tabs |
 | `portal/js/seed.js` | Demo data (fictional) |
 | `portal/js/materials.js` | Links to the official Kerala Samagra and NCERT textbooks per class and subject |
-| `portal/js/views/*.js` | Parent, student, staff and admin pages; `marketing.js` · `finance.js` · `it.js` department portals; `ops.js` enquiries, IT tickets, P&L and payroll shared by admin and departments |
-| `portal/js/xlsx.js` | Small Excel (.xlsx) writer used for the enquiry download |
+| `portal/js/views/*.js` | Parent, student, staff and admin pages; `marketing.js` · `finance.js` · `it.js` department portals; `ops.js` enquiries, team requests, P&L and payroll shared by admin and departments |
+| `portal/js/xlsx.js` · `report.js` | Excel (.xlsx) writer (single and multi-sheet) and the full portal workbook |
+| `portal/js/pdf.js` | Small PDF writer for payslips, invoices and receipts (no library) |
+| `portal/js/brain.js` | Smart Up AI's request router (IT / Finance / Marketing / admin) and the IT, payroll and admissions playbooks |
 | `portal/js/assistant.js` · `sentinel.js` | Smart Up AI and the operations agent |
 | `portal/js/ui.js` · `util.js` · `files.js` | Components, charts, helpers, file storage |
 | `portal/manifest.webmanifest` · `portal/sw.js` | Install to home screen; network-first offline cache |

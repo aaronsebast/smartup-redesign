@@ -232,11 +232,12 @@ html:not(.js) .loader, html:not(.js) .loader__curtain { display: none; }
 
 /* ---------- marquee ---------- */
 .marquee { background: var(--sun); color: var(--sun-ink); overflow: hidden; border-block: 1px solid rgba(0,0,0,.08); }
-.marquee__track { display: flex; width: max-content; animation: marq 34s linear infinite; }
+.marquee__track { display: flex; width: max-content; animation: marq 34s linear infinite; will-change: transform; transform: translate3d(0,0,0); backface-visibility: hidden; }
 .marquee:hover .marquee__track { animation-play-state: paused; }
 .marquee__item { display: flex; align-items: center; gap: 22px; padding: 22px 0 22px 22px; font-size: clamp(1.1rem, 2vw, 1.5rem); font-weight: 700; letter-spacing: -.015em; white-space: nowrap; }
 .marquee__item svg { flex-shrink: 0; }
-@keyframes marq { to { transform: translateX(-50%); } }
+@keyframes marq { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
+@media (hover: none) { .marquee:hover .marquee__track { animation-play-state: running; } }
 
 /* ---------- stats ---------- */
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }

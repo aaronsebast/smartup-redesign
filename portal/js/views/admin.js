@@ -8,6 +8,8 @@ import { invoiceDoc, receiptDoc } from "./parent.js";
 import { runChecks, healthScore } from "../sentinel.js";
 import { clearFiles } from "../files.js";
 import { countChapters } from "../materials.js";
+import { workbook } from "../report.js";
+import { classify, explain, teamShort, TEAM } from "../brain.js";
 import { leadsView, leadRow, wireLeads, ticketsView, ticketRow, wireTickets, forwardModal, payrollApprovals, plView } from "./ops.js";
 
 export const home = "home";
@@ -16,6 +18,40 @@ const urgentThreads = () => D.threadsForMe().filter(t => t.priority === "urgent"
 const active = () => D.db.students.filter(s => s.status === "active");
 const ROLE = { parent: "Parent", student: "Student", staff: "Staff", admin: "Admin", system: "System", unknown: "Unknown" };
 const odLeads = () => D.db.leads.filter(D.leadOverdue);
+/* ---- Smart Up AI: read staff requests and suggest the right team ---- */
+const TEAMS = ["it", "finance", "marketing"];
+const aiCache = new Map();
+function aiFor(t) {
+  if (!t || t.kind !== "staff-admin") return null;
+  const text = t.msgs.filter(m => m.from.role !== "admin").map(m => m.text).join("\n");
+  const key = t.id + "|" + text.length;
+  if (!aiCache.has(key)) aiCache.set(key, classify(t.subject, text));
+  return aiCache.get(key);
+}
+const openRequests = () => D.threadsForMe().filter(t => t.kind === "staff-admin" && t.status !== "resolved");
+function aiBanner(t) {
+  if (t.kind !== "staff-admin") return "";
+  const tk = t.ticketId && D.db.tickets.find(x => x.id === t.ticketId);
+  if (tk) return `<div class="aisug aisug--done"><span class="aisug__i">${icon("check")}</span><div class="aisug__t"><b>With ${esc(D.REQ_DEPTS[D.tdept(tk)])}</b> · ${esc(D.TICKET_STATUS[tk.status])}${tk.claimedBy ? ` · ${esc(D.staff(tk.claimedBy)?.name)}` : ""}<small>Sent ${ago(tk.forwardedAt)}${tk.ai ? ` · AI suggestion ${tk.ai.followed ? "followed" : "overridden"}` : ""}</small></div><div class="aisug__b"><a class="btn btn--ghost btn--sm" href="#/tickets?dept=${D.tdept(tk)}">Open</a></div></div>`;
+  if (t.status === "resolved") return "";
+  const c = aiFor(t), team = TEAMS.includes(c.dept);
+  return `<div class="aisug aisug--${c.dept}"><span class="aisug__i">${icon("spark")}</span><div class="aisug__t"><b>Smart Up AI</b> ${team ? `suggests <b>${esc(TEAM[c.dept])}</b>` : c.dept === "academic" ? "— this needs your decision (leave / timetable / academics)" : "— no team match; reply or decide yourself"}<small>${esc(explain(c))}</small></div>
+    <div class="aisug__b">${team ? `<button class="btn btn--primary btn--sm" data-route="${c.dept}">${icon("send")} Send to ${teamShort(c.dept)}</button>` : ""}${TEAMS.filter(x => x !== c.dept).map(x => `<button class="btn btn--ghost btn--sm" data-route="${x}">${teamShort(x)}</button>`).join("")}</div></div>`;
+}
+function wireAi(root, t, rerender) {
+  $$("[data-route]", root).forEach(b => b.onclick = () => {
+    const c = aiFor(t);
+    forwardModal({ dept: b.dataset.route, ai: c, threadId: t.id, title: c.title, detail: t.msgs.filter(m => m.from.role !== "admin").map(m => m.text).join("\n\n"), priority: c.urgent || t.priority === "urgent" ? "urgent" : "normal" }, rerender);
+  });
+}
+function triageCard() {
+  const list = openRequests().filter(t => !t.ticketId).map(t => ({ t, c: aiFor(t) }));
+  if (!list.length) return "";
+  return `<div class="card"><div class="card__h"><h3>${icon("spark")} Smart Up AI · request triage</h3>${pill(list.length + " open", "info")}</div><div class="card__b"><p class="muted small" style="margin-bottom:10px">Every staff request is read by the AI and matched to the team that should handle it. One tap sends it — you can change the team before sending.</p>
+    <ul class="leads">${list.map(({ t, c }) => `<li class="lead ${t.priority === "urgent" ? "is-urgent" : ""}"><div class="lead__main"><b>${t.priority === "urgent" ? pill("Urgent", "urgent") + " " : ""}${esc(t.subject)}</b><small>${esc(D.nameOf(t.a))} · ${ago(t.msgs.at(-1).at)}</small><small class="muted">${icon("spark")} ${esc(explain(c))}</small></div>
+      <div class="lead__meta"><span class="aichip aichip--${c.dept}">${TEAMS.includes(c.dept) ? teamShort(c.dept) : "Your call"}</span></div>
+      <div class="lead__act">${TEAMS.includes(c.dept) ? `<button class="btn btn--primary btn--sm" data-tri="${t.id}" data-d="${c.dept}">${icon("send")} Send to ${teamShort(c.dept)}</button>` : ""}<a class="btn btn--ghost btn--sm" href="#/messages?t=${t.id}">Open</a></div></li>`).join("")}</ul></div></div>`;
+}
 const newLeads = () => D.db.leads.filter(l => !l.shared && l.status !== "completed");
 const odTickets = () => D.db.tickets.filter(D.ticketOverdue);
 const payWaiting = () => D.db.payslips.filter(p => p.status === "submitted");
@@ -37,7 +73,7 @@ export const nav = [
   ] },
   { group: "Operations", items: [
     { id: "enquiries", label: "Enquiries", icon: "phone", badge: () => odLeads().length || newLeads().length, urgent: () => odLeads().length > 0 },
-    { id: "tickets", label: "IT support", icon: "tool", badge: () => D.db.tickets.filter(t => t.status !== "done").length, urgent: () => odTickets().length > 0 },
+    { id: "tickets", label: "Team requests", icon: "tool", badge: () => D.db.tickets.filter(t => t.status !== "done").length, urgent: () => odTickets().length > 0 },
     { id: "finance", label: "Fees & finance", icon: "wallet" },
     { id: "pl", label: "Profit & loss", icon: "chart" },
     { id: "notices", label: "Notices", icon: "bell" },
@@ -54,7 +90,7 @@ export const nav = [
 export function urgent() {
   const out = urgentThreads().map(t => ({ title: `URGENT from ${D.nameOf(t.a)}: ${t.subject}`, text: t.msgs.at(-1).text, go: `messages?t=${t.id}` }));
   const l = odLeads(); if (l.length) out.push({ title: `${l.length} enquir${l.length > 1 ? "ies" : "y"} pending for 3+ days`, text: l.slice(0, 3).map(x => x.name).join(", "), go: "enquiries?status=urgent" });
-  const t = odTickets(); if (t.length) out.push({ title: `${t.length} IT ticket${t.length > 1 ? "s" : ""} not completed in 3 days`, text: t.map(x => x.title).join(" · "), go: "tickets" });
+  const t = odTickets(); if (t.length) out.push({ title: `${t.length} team request${t.length > 1 ? "s" : ""} not completed in 3 days`, text: t.map(x => x.title).join(" · "), go: "tickets" });
   const p = payWaiting(); if (p.length) out.push({ title: `${p.length} payslips waiting for your approval`, text: `Net ${money(p.reduce((a, x) => a + x.net, 0))}`, go: "payroll" });
   return out;
 }
@@ -122,6 +158,7 @@ export const views = {
     ${odLeads().length || odTickets().length ? `<div class="card card--urgent"><div class="card__h"><h3 style="color:var(--bad)">${icon("flag")} Waiting more than 3 days</h3>${pill(odLeads().length + odTickets().length + " urgent", "urgent")}</div><div class="card__b"><ul class="leads">${odLeads().slice(0, 4).map(leadRow).join("")}${odTickets().map(ticketRow).join("")}</ul>${odLeads().length > 4 ? `<a class="link small" href="#/enquiries?status=urgent">All ${odLeads().length} urgent enquiries</a>` : ""}</div></div>` : ""}
     ${payWaiting().length ? `<div class="card card--accent"><div class="card__b btns"><span style="flex:1">${icon("briefcase")} <b>Payroll:</b> ${payWaiting().length} payslips (${money(payWaiting().reduce((a, x) => a + x.net, 0))}) are waiting for your approval.</span><a class="btn btn--primary btn--sm" href="#/payroll">Review payslips</a></div></div>` : ""}
     ${ut.length ? `<div class="card card--urgent"><div class="card__h"><h3 style="color:var(--bad)">${icon("flag")} Urgent requests from staff</h3>${pill(ut.length + " open", "urgent")}</div><div class="card__b"><ul class="list">${ut.map(x => `<li>${avatarImg(D.personOf(x.a), 38)}<div class="list__main"><b>${esc(x.subject)}</b><small>${esc(D.nameOf(x.a))} · ${ago(x.msgs.at(-1).at)} — “${esc(x.msgs.at(-1).text.slice(0, 120))}”</small></div><a class="btn btn--danger btn--sm" href="#/messages?t=${x.id}">Respond</a></li>`).join("")}</ul></div></div>` : ""}
+    ${triageCard()}
     <div class="ph"><div><h2>Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, <em>${esc(D.personOf(D.me).name.split(" ")[0])}</em></h2><p>${fmtDate(t, { day: true, long: true })} · Academic year ${esc(y.label)} · everything updates live</p></div>
       <div class="ph__a"><button class="btn btn--ghost" data-notice>${icon("bell")} Notice</button><button class="btn btn--ghost" data-adm>${icon("plus")} Admission</button><button class="btn btn--primary" data-go="approvals">${icon("shield")} Approvals (${pendingAp().length})</button></div></div>
     <div class="stats">
@@ -146,6 +183,7 @@ export const views = {
     </div>`;
     wireAp(el, ctx.refresh);
     wireLeads(el, ctx.refresh); wireTickets(el, ctx.refresh);
+    $$("[data-tri]", el).forEach(b => b.onclick = () => { const t = D.db.threads.find(x => x.id === b.dataset.tri); const c = aiFor(t); forwardModal({ dept: b.dataset.d, ai: c, threadId: t.id, title: c.title, detail: t.msgs.filter(m => m.from.role !== "admin").map(m => m.text).join("\n\n"), priority: c.urgent || t.priority === "urgent" ? "urgent" : "normal" }, ctx.refresh); });
     $$("[data-go]", el).forEach(b => b.onclick = () => ctx.go(b.dataset.go));
     $("[data-notice]", el).onclick = () => noticeModal(D.db.batches.map(b => b.id), ctx.refresh, true);
     $("[data-adm]", el).onclick = () => admissionModal(D.db.batches.map(b => b.id), ctx.refresh);
@@ -171,8 +209,9 @@ export const views = {
     const render = () => {
       if (tab === "staff") {
         messagesView(el, {
-          threadActions: t => t.kind === "staff-admin" && t.status !== "resolved" ? (t.ticketId && D.db.tickets.find(x => x.id === t.ticketId) ? `<a class="btn btn--ghost btn--sm" href="#/tickets">${icon("tool")} With IT · ${esc(D.TICKET_STATUS[D.db.tickets.find(x => x.id === t.ticketId).status])}</a>` : `<button class="btn btn--ghost btn--sm" data-fwd>${icon("tool")} Send to IT</button>`) : "",
-          wireThread: (root, t, rerender) => { const b = $("[data-fwd]", root); if (b) b.onclick = () => forwardModal({ threadId: t.id, title: t.subject, detail: t.msgs.map(m => m.text).join("\n\n"), priority: t.priority }, rerender); },
+          threadBanner: t => aiBanner(t),
+          listChip: t => { const c = aiFor(t); return c && c.dept !== "admin" && c.dept !== "academic" && !t.ticketId ? `<span class="aichip aichip--${c.dept}" title="${esc(explain(c))}">${icon("spark")} ${teamShort(c.dept)}</span> ` : ""; },
+          wireThread: (root, t, rerender) => wireAi(root, t, rerender),
           contacts: [...D.db.staff.map(s => ({ role: "staff", ref: s.id, label: `${s.name} — ${s.subjects.join(", ") || s.designation}` })), ...D.db.parents.filter(p => p.status === "active").map(p => ({ role: "parent", ref: p.id, label: `${p.name} (parent of ${p.studentIds.map(id => D.student(id)?.name.split(" ")[0]).join(", ")})` }))], title: "Staff requests & messages", sub: "Urgent requests stay at the top and highlighted until resolved", allowPriority: true, params });
         $(".ph__a", el).insertAdjacentHTML("afterbegin", `<button class="btn btn--ghost" data-mon>${icon("eye")} Parent–teacher conversations</button>`);
         $("[data-mon]", el).onclick = () => { tab = "monitor"; render(); };
@@ -442,18 +481,20 @@ export const views = {
           <form class="form" id="yf" style="margin-top:16px"><div class="row">${field("Student & parent access until", `<input type="date" name="accessUntil" value="${y.accessUntil}" min="${today()}">`, "After this date students and parents can't sign in.")}${field("Schedule year-end on", `<input type="date" name="purgeOn" value="${y.purgeOn || ""}" min="${today()}">`, "You'll be reminded on this date to archive the year.")}</div><div class="btns"><button class="btn btn--primary">Save schedule</button></div></form>`)}
         <div class="card card--urgent"><div class="card__h"><h3 style="color:var(--bad)">${icon("archive")} End academic year</h3></div><div class="card__b"><p>Archives every student and parent record for <b>${esc(y.label)}</b> (attendance, marks, fees, feedback), downloads a backup, removes them from the live portal and closes student/parent access. Staff, classes and the timetable stay.</p><p class="muted small" style="margin-top:8px">Two clicks: review, then confirm.</p><button class="btn btn--danger" style="margin-top:14px" data-end>${icon("archive")} End ${esc(y.label)}…</button></div></div>
       </div>
-      ${card("Archives", D.db.archives.length ? table([{ l: "Year", r: a => `<b>${esc(a.label)}</b>` }, { l: "Archived", r: a => fmtStamp(a.at) }, { l: "Size", cls: "r", r: a => Math.round(a.size / 1024) + " KB" }, { l: "", r: a => `<button class="btn btn--ghost btn--sm" data-dl="${esc(a.label)}">${icon("download")} Download</button>` }], D.db.archives) : empty("No archived years yet.", "archive"))}
-      ${card("Demo tools", `<p class="muted small">Reset all demo data to the original sample (all tabs update).</p><div class="btns" style="margin-top:10px"><button class="btn btn--ghost" data-export>${icon("download")} Export all data (JSON)</button><button class="btn btn--ghost" data-reset>${icon("refresh")} Reset demo data</button></div>`)}`;
+      ${card("Archives", D.db.archives.length ? table([{ l: "Year", r: a => `<b>${esc(a.label)}</b>` }, { l: "Archived", r: a => fmtStamp(a.at) }, { l: "Size", cls: "r", r: a => Math.round(a.size / 1024) + " KB" }, { l: "", r: a => `<button class="btn btn--ghost btn--sm" data-dl="${esc(a.label)}">${icon("sheet")} Excel</button> <button class="btn btn--ghost btn--sm" data-dlj="${esc(a.label)}">${icon("download")} JSON</button>` }], D.db.archives) : empty("No archived years yet.", "archive"))}
+      ${card("Demo tools", `<p class="muted small">Reset all demo data to the original sample (all tabs update).</p><div class="btns" style="margin-top:10px"><button class="btn btn--primary" data-export>${icon("sheet")} Download everything (Excel)</button><button class="btn btn--ghost" data-export-json>${icon("download")} Backup file (JSON)</button><button class="btn btn--ghost" data-reset>${icon("refresh")} Reset demo data</button></div>`)}`;
       $("#yf", el).onsubmit = e => { e.preventDefault(); const f = e.target; D.setYear({ accessUntil: f.accessUntil.value, purgeOn: f.purgeOn.value }); toast("Schedule saved."); render(); };
       $("[data-end]", el).onclick = async () => {
         const ok = await confirm2({ title: `End academic year ${y.label}`, danger: true, kicker: "Click 1 of 2", summary: `<p>This will archive and remove from the live portal:</p><ul style="padding-left:18px;margin-top:8px"><li>${sp} students and their parents (access closed)</li><li>All attendance, exams, marks and answer-script requests</li><li>All invoices, payments and receipts</li><li>Feedback, notices and help requests</li></ul><p style="margin-top:8px">A backup file downloads automatically.</p>`, step2: "<b>Click 2 of 2 — this cannot be undone in the live portal.</b>", okLabel: "Archive & remove now" });
         if (!ok) return;
         const snap = D.endYear();
-        download(`smartup-archive-${y.label.replace(/[^0-9A-Za-z]+/g, "-")}.json`, snap, "application/json");
+        download(`smartup-archive-${y.label.replace(/[^0-9A-Za-z]+/g, "-")}.xlsx`, workbook(JSON.parse(snap), `Smart Up archive ${y.label}`));
         toast(`Academic year ${y.label} archived. Student & parent access closed.`, "ok", 7000); render();
       };
-      $$("[data-dl]", el).forEach(b => b.onclick = () => { const s = localStorage.getItem("su-portal-archive-" + b.dataset.dl); s ? download(`smartup-archive-${b.dataset.dl.replace(/[^0-9A-Za-z]+/g, "-")}.json`, s, "application/json") : toast("Archive file not found on this device.", "err"); });
-      $("[data-export]", el).onclick = () => download(`smartup-portal-${today()}.json`, D.exportData(), "application/json");
+      $$("[data-dl]", el).forEach(b => b.onclick = () => { const s = localStorage.getItem("su-portal-archive-" + b.dataset.dl); s ? download(`smartup-archive-${b.dataset.dl.replace(/[^0-9A-Za-z]+/g, "-")}.xlsx`, workbook(JSON.parse(s), `Smart Up archive ${b.dataset.dl}`)) : toast("Archive file not found on this device.", "err"); });
+      $$("[data-dlj]", el).forEach(b => b.onclick = () => { const s = localStorage.getItem("su-portal-archive-" + b.dataset.dlj); s ? download(`smartup-archive-${b.dataset.dlj.replace(/[^0-9A-Za-z]+/g, "-")}.json`, s, "application/json") : toast("Archive file not found on this device.", "err"); });
+      $("[data-export]", el).onclick = () => download(`smartup-portal-${today()}.xlsx`, workbook(JSON.parse(D.exportData()), "Smart Up portal export"));
+      $("[data-export-json]", el).onclick = () => download(`smartup-portal-${today()}.json`, D.exportData(), "application/json");
       $("[data-reset]", el).onclick = async () => { if (await confirm1("Reset demo data?", "Everything returns to the original sample data. You'll be signed out.", "Reset", true)) { await D.reseed(); await clearFiles(); Object.keys(localStorage).filter(k => k.startsWith("su-portal-archive")).forEach(k => localStorage.removeItem(k)); D.logout(); location.hash = ""; location.reload(); } };
     };
     render();

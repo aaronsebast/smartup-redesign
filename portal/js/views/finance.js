@@ -3,7 +3,7 @@
 import * as D from "../db.js";
 import { $, $$, esc, fmtDate, fmtMonth, today, ago, money, monthKey, addMonths } from "../util.js";
 import { icon, card, empty, stat, pill, table, wireTables, formModal, field, sel, toast, confirm1, hbars } from "../ui.js";
-import { plView, payrollPrepare } from "./ops.js";
+import { plView, payrollPrepare, ticketsView } from "./ops.js";
 import { views as staffViews } from "./staff.js";
 import { head } from "./shared.js";
 
@@ -14,7 +14,8 @@ export const nav = [
     { id: "home", label: "Profit & loss", icon: "chart" },
     { id: "payroll", label: "Payroll", icon: "briefcase", badge: () => drafts().length, urgent: () => drafts().some(p => p.status === "rejected") },
     { id: "expenses", label: "Income & expenses", icon: "wallet" },
-    { id: "fees", label: "Fee collection", icon: "receipt" }
+    { id: "fees", label: "Fee collection", icon: "receipt" },
+    { id: "requests", label: "Team requests", icon: "inbox", badge: () => D.ticketsForMe().filter(t => t.status !== "done").length, urgent: () => D.ticketsForMe().some(t => t.status !== "done" && (t.priority === "urgent" || D.ticketOverdue(t))) },
   ] },
   { group: "Office", items: [
     { id: "messages", label: "Messages", icon: "chat", badge: () => D.myNotifications().filter(n => !n.read && n.link === "messages").length },
@@ -71,6 +72,7 @@ export const views = {
     ${card("Overdue invoices", table([{ l: "Invoice", r: i => `<span class="mono">${esc(i.no)}</span>` }, { l: "Student", r: i => esc(D.student(i.studentId)?.name) }, { l: "Class", r: i => esc(D.batch(D.student(i.studentId)?.batchId)?.short) }, { l: "Amount", cls: "r", r: i => money(i.total) }, { l: "Due", r: i => `${fmtDate(i.due, { noYear: true })} <small class="muted">(${Math.round((new Date(t) - new Date(i.due)) / 864e5)} days)</small>` }], overdue, { csv: "overdue", empty: "No overdue invoices." }))}`;
     wireTables(el);
   },
+  requests: (el, params, ctx) => ticketsView(el, params, ctx),
   messages: (el, params, ctx) => staffViews.messages(el, params, ctx),
   salary: (el, params, ctx) => staffViews.salary(el, params, ctx),
   profile: (el, params, ctx) => staffViews.profile(el, params, ctx)

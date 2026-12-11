@@ -327,6 +327,12 @@ export function buildSeed() {
     ] },
     { id: "th3", kind: "staff-admin", a: { role: "staff", ref: "t5" }, b: { role: "admin", ref: "a1" }, subject: "Leave request — 19 December", priority: "normal", status: "open", msgs: [
       { from: { role: "staff", ref: "t5" }, text: "Requesting one day of leave on 19 December for a family function. I will take a make-up class on Saturday.", at: Date.now() - 26 * 3600e3 }
+    ] },
+    { id: "th4", kind: "staff-admin", a: { role: "staff", ref: "t4" }, b: { role: "admin", ref: "a1" }, subject: "November payslip — loss of pay looks wrong", priority: "normal", status: "open", msgs: [
+      { from: { role: "staff", ref: "t4" }, text: "My November payslip shows one day loss of pay, but I took the extra Saturday class instead of the leave day. Net salary credited is less than expected. Can this be corrected?", at: Date.now() - 5 * 3600e3 }
+    ] },
+    { id: "th5", kind: "staff-admin", a: { role: "staff", ref: "t6" }, b: { role: "admin", ref: "a1" }, subject: "Parent asking about admission for younger son", priority: "normal", status: "open", msgs: [
+      { from: { role: "staff", ref: "t6" }, text: "A parent from Class 10 asked about admission for her younger son in Class 8 (CBSE) — she wants a demo class and the fee details. Her number is +91 90000 12345. Could someone from admissions call her?", at: Date.now() - 2.5 * 3600e3 }
     ] }
   ];
   const complaints = [{ id: "c1", parentId: "p1", studentId: "s1", category: "Facilities", priority: "normal", text: "The waiting area for parents gets very crowded at 7:30 PM pick-up.", status: "resolved", at: Date.now() - 40 * 86400e3, response: "Thank you — we have added seating near the entrance and staggered class end times by 15 minutes.", respondedAt: Date.now() - 37 * 86400e3 }];
@@ -397,11 +403,15 @@ export function buildSeed() {
 
   /* ---------------- IT support tickets ---------------- */
   const tickets = [
-    { id: "tk1", title: "Wi-Fi drops in Room 3 during online classes", detail: "Connection drops every 20–30 minutes; students get disconnected from the meeting.", priority: "urgent", reporter: { role: "staff", ref: "t1" }, at: Date.now() - 4.2 * 864e5, forwardedBy: "a1", forwardedAt: Date.now() - 4.1 * 864e5, status: "progress", claimedBy: "t10", claimedAt: Date.now() - 3.9 * 864e5, escalated: true,
+    { id: "tk1", dept: "it", title: "Wi-Fi drops in Room 3 during online classes", detail: "Connection drops every 20–30 minutes; students get disconnected from the meeting.", priority: "urgent", reporter: { role: "staff", ref: "t1" }, at: Date.now() - 4.2 * 864e5, forwardedBy: "a1", forwardedAt: Date.now() - 4.1 * 864e5, status: "progress", claimedBy: "t10", claimedAt: Date.now() - 3.9 * 864e5, escalated: true,
       history: [{ at: Date.now() - 4.1 * 864e5, by: { role: "admin", ref: "a1" }, action: "Forwarded to IT support" }, { at: Date.now() - 3.9 * 864e5, by: { role: "staff", ref: "t10" }, action: "Picked up", remark: "Router firmware update scheduled; replacement access point ordered." }, { at: Date.now() - 0.9 * 864e5, by: { role: "system", ref: null }, action: "Escalated to admin — not completed in 3 days" }] },
-    { id: "tk2", title: "Laptop for the Room 4 smart board does not boot", detail: "Black screen after the logo. Needed for Plus One Chemistry tomorrow.", priority: "normal", reporter: { role: "staff", ref: "t3" }, at: Date.now() - 6 * 3600e3, forwardedBy: "a1", forwardedAt: Date.now() - 5 * 3600e3, status: "open", claimedBy: null, history: [{ at: Date.now() - 5 * 3600e3, by: { role: "admin", ref: "a1" }, action: "Forwarded to IT support" }] },
-    { id: "tk3", title: "Office printer paper jam", detail: "Printer shows error E-04 after a jam.", priority: "normal", reporter: { role: "admin", ref: "a1" }, at: Date.now() - 7 * 864e5, forwardedBy: "a1", forwardedAt: Date.now() - 7 * 864e5, status: "done", claimedBy: "t9", claimedAt: Date.now() - 6.9 * 864e5, doneAt: Date.now() - 6.8 * 864e5, resolution: "Cleared the jam, replaced the worn pickup roller. Test prints OK.",
-      history: [{ at: Date.now() - 7 * 864e5, by: { role: "admin", ref: "a1" }, action: "Forwarded to IT support" }, { at: Date.now() - 6.9 * 864e5, by: { role: "staff", ref: "t9" }, action: "Picked up" }, { at: Date.now() - 6.8 * 864e5, by: { role: "staff", ref: "t9" }, action: "Completed", remark: "Cleared the jam, replaced the worn pickup roller. Test prints OK." }] }
+    { id: "tk2", dept: "it", title: "Laptop for the Room 4 smart board does not boot", detail: "Black screen after the logo. Needed for Plus One Chemistry tomorrow.", priority: "normal", reporter: { role: "staff", ref: "t3" }, at: Date.now() - 6 * 3600e3, forwardedBy: "a1", forwardedAt: Date.now() - 5 * 3600e3, status: "open", claimedBy: null, history: [{ at: Date.now() - 5 * 3600e3, by: { role: "admin", ref: "a1" }, action: "Forwarded to IT support" }] },
+    { id: "tk3", dept: "it", title: "Office printer paper jam", detail: "Printer shows error E-04 after a jam.", priority: "normal", reporter: { role: "admin", ref: "a1" }, at: Date.now() - 7 * 864e5, forwardedBy: "a1", forwardedAt: Date.now() - 7 * 864e5, status: "done", claimedBy: "t9", claimedAt: Date.now() - 6.9 * 864e5, doneAt: Date.now() - 6.8 * 864e5, resolution: "Cleared the jam, replaced the worn pickup roller. Test prints OK.",
+      history: [{ at: Date.now() - 7 * 864e5, by: { role: "admin", ref: "a1" }, action: "Forwarded to IT support" }, { at: Date.now() - 6.9 * 864e5, by: { role: "staff", ref: "t9" }, action: "Picked up" }, { at: Date.now() - 6.8 * 864e5, by: { role: "staff", ref: "t9" }, action: "Completed", remark: "Cleared the jam, replaced the worn pickup roller. Test prints OK." }] },
+    { id: "tk4", dept: "finance", title: "Travel allowance for the Thrissur seminar", detail: "Joseph Mathew attended the CBSE Biology workshop in Thrissur (bus + lunch, receipts submitted). Please add the reimbursement to his December payslip.", priority: "normal", reporter: { role: "staff", ref: "t4" }, at: Date.now() - 1.5 * 864e5, forwardedBy: "a1", forwardedAt: Date.now() - 1.4 * 864e5, status: "progress", claimedBy: "t8", claimedAt: Date.now() - 1.2 * 864e5,
+      history: [{ at: Date.now() - 1.4 * 864e5, by: { role: "admin", ref: "a1" }, action: "Sent to Finance" }, { at: Date.now() - 1.2 * 864e5, by: { role: "staff", ref: "t8" }, action: "Picked up", remark: "Receipts checked — ₹1,240. Will add as bonus/allowance in December payroll." }] },
+    { id: "tk5", dept: "marketing", title: "Prepare Christmas crash-course poster and WhatsApp message", detail: "10-day Christmas revision crash course for Classes 10 and 12 (Kerala & CBSE). Need a poster for Instagram/WhatsApp status and a message to send to old enquiries.", priority: "normal", reporter: { role: "admin", ref: "a1" }, at: Date.now() - 0.6 * 864e5, forwardedBy: "a1", forwardedAt: Date.now() - 0.6 * 864e5, status: "open", claimedBy: null,
+      history: [{ at: Date.now() - 0.6 * 864e5, by: { role: "admin", ref: "a1" }, action: "Sent to Marketing" }] }
   ];
 
   /* ---------------- running costs (finance) ---------------- */
@@ -425,7 +435,7 @@ export function buildSeed() {
   }
 
   return {
-    v: 5, seededAt: Date.now(),
+    v: 6, seededAt: Date.now(),
     settings: { name: "Smart Up", branch: "Kakkanad", phone: "+91 88919 10919", year: { ...Y, accessUntil: Y.end, purgeOn: "" }, holidays },
     batches, staff, admins, students, parents, timetable: tt, overrides, attendance, attMeta, staffLog, logins,
     exams, papers, paperReq, materials, feedback, fbDone: [], assist, threads, notices, notifications,

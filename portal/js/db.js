@@ -10,7 +10,7 @@
 import { buildSeed, DEMO_ACCOUNTS, academicYear } from "./seed.js";
 import { uid, today, addDays, dow, eachDay, sha256, isURL, monthKey, fmtTime, fmtDate, toMin, nowHM, hashStr, avatar } from "./util.js";
 
-const KEY = "su-portal-db-v5", UKEY = "su-portal-users-v5", IKEY = "su-leads-inbox", SKEY = "su-portal-session", PKEY = "su-portal-presence", LKEY = "su-portal-lock";
+const KEY = "su-portal-db-v6", UKEY = "su-portal-users-v6", IKEY = "su-leads-inbox", SKEY = "su-portal-session", PKEY = "su-portal-presence", LKEY = "su-portal-lock";
 export let db = null;
 let users = [];
 export let me = null;
@@ -21,7 +21,7 @@ const bus = "BroadcastChannel" in self ? new BroadcastChannel("smartup-portal") 
 export async function init() {
   db = read(KEY);
   users = read(UKEY) || [];
-  if (!db || db.v !== 5 || !users.length) await reseed();
+  if (!db || db.v !== 6 || !users.length) await reseed();
   bus && (bus.onmessage = e => {
     if (e.data?.type === "change") { db = read(KEY) || db; users = read(UKEY) || users; emit(e.data, true); }
     if (e.data?.type === "lead") ingestLeads();
@@ -979,60 +979,70 @@ export function deleteLead(id) {
 export const TICKET_STATUS = { open: "Open", progress: "In progress", done: "Completed" };
 export const TICKET_SLA = 3 * 864e5;
 export const ticketOverdue = t => t.status !== "done" && Date.now() - (t.forwardedAt || t.at) > TICKET_SLA;
-export function ticketsForMe() {
+/** Teams that take requests from the admins. */
+export const REQ_DEPTS = { it: "IT support", finance: "Finance", marketing: "Marketing" };
+export const REQ_NOUN = { it: "IT ticket", finance: "finance request", marketing: "marketing request" };
+export const tdept = t => t.dept || "it";
+export function ticketsForMe(dept) {
   if (!me) return [];
-  if (me.role === "admin" || deptOf() === "it") return db.tickets;
-  return db.tickets.filter(t => t.reporter.role === me.role && t.reporter.ref === me.ref);
+  let list;
+  if (me.role === "admin") list = db.tickets;
+  else if (REQ_DEPTS[deptOf()]) list = db.tickets.filter(t => tdept(t) === deptOf());
+  else list = db.tickets.filter(t => t.reporter.role === me.role && t.reporter.ref === me.ref);
+  return dept ? list.filter(t => tdept(t) === dept) : list;
 }
-/** Admin sends a technical problem to the IT team (optionally straight from a staff request). */
-export function forwardToIT({ title, detail = "", priority = "normal", threadId = null, reporter = null }) {
+function needTicket(t) { if (!(me?.role === "admin" || deptOf() === tdept(t))) throw new Error("You don't have permission to do that."); }
+/** Admin sends a request to a team — IT support, Finance or Marketing (optionally straight from a staff request). */
+export function forwardToDept({ dept = "it", title, detail = "", priority = "normal", threadId = null, reporter = null, ai = null }) {
   need("admin");
-  if (!String(title || "").trim()) throw new Error("Describe the problem in the title.");
+  if (!REQ_DEPTS[dept]) throw new Error("Choose a team.");
+  if (!String(title || "").trim()) throw new Error("Describe the request in the title.");
   return tx("ticket", d => {
     const th = threadId ? d.threads.find(x => x.id === threadId) : null;
-    if (th?.ticketId && d.tickets.some(t => t.id === th.ticketId && t.status !== "done")) throw new Error("This request is already with IT support.");
-    const t = { id: uid("tk"), title: title.trim().slice(0, 140), detail: String(detail).slice(0, 1500), priority, reporter: reporter || th?.a || { role: "admin", ref: me.ref }, threadId, at: th?.msgs[0]?.at || Date.now(), forwardedBy: me.ref, forwardedAt: Date.now(), status: "open", claimedBy: null, history: [{ at: Date.now(), by: { role: "admin", ref: me.ref }, action: "Forwarded to IT support" }] };
+    if (th?.ticketId && d.tickets.some(t => t.id === th.ticketId && t.status !== "done")) throw new Error(`This request is already with ${REQ_DEPTS[tdept(d.tickets.find(t => t.id === th.ticketId))]}.`);
+    const t = { id: uid("tk"), dept, title: title.trim().slice(0, 140), detail: String(detail).slice(0, 1500), priority, reporter: reporter || th?.a || { role: "admin", ref: me.ref }, threadId, at: th?.msgs[0]?.at || Date.now(), forwardedBy: me.ref, forwardedAt: Date.now(), status: "open", claimedBy: null, ai: ai ? { dept: ai.dept, confidence: ai.confidence, followed: ai.dept === dept } : null, history: [{ at: Date.now(), by: { role: "admin", ref: me.ref }, action: `Sent to ${REQ_DEPTS[dept]}`, remark: ai ? `Smart Up AI suggested ${REQ_DEPTS[ai.dept] || ai.dept} (${Math.round(ai.confidence * 100)}%)` : "" }] };
     d.tickets.unshift(t);
-    if (th) { th.ticketId = t.id; th.msgs.push({ from: { role: "admin", ref: me.ref }, text: "Forwarded to the IT support team. You'll be notified when it's fixed.", at: Date.now() }); notify(d, th.a, `Your request "${th.subject}" was sent to IT support.`, "messages"); }
-    notifyDept(d, "it", `${priority === "urgent" ? "URGENT — " : ""}New IT ticket: ${t.title}`, "tickets", priority === "urgent" ? "urgent" : "info");
-    audit(d, "Forwarded to IT support", `${t.title}${priority === "urgent" ? " (urgent)" : ""}`);
+    if (th) { th.ticketId = t.id; th.msgs.push({ from: { role: "admin", ref: me.ref }, text: `Forwarded to the ${REQ_DEPTS[dept]} team. You'll be notified when it's done.`, at: Date.now() }); notify(d, th.a, `Your request "${th.subject}" was sent to ${REQ_DEPTS[dept]}.`, "messages"); }
+    notifyDept(d, dept, `${priority === "urgent" ? "URGENT — " : ""}New ${REQ_NOUN[dept]}: ${t.title}`, dept === "it" ? "tickets" : "requests", priority === "urgent" ? "urgent" : "info");
+    audit(d, `Sent to ${REQ_DEPTS[dept]}`, `${t.title}${priority === "urgent" ? " (urgent)" : ""}`);
     return t;
   });
 }
+export function forwardToIT(o) { return forwardToDept({ ...o, dept: "it" }); }
 export function claimTicket(id) {
-  needDept("it");
   tx("ticket", d => {
     const t = d.tickets.find(x => x.id === id);
+    needTicket(t);
     if (t.status === "done") throw new Error("Already completed.");
     if (t.claimedBy && t.claimedBy !== me.ref && me.role !== "admin") throw new Error(`${staff(t.claimedBy)?.name} is already working on this.`);
     if (me.role === "staff") t.claimedBy = me.ref;
     t.status = "progress"; t.claimedAt = Date.now();
     t.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Picked up" });
-    audit(d, "Picked up IT ticket", t.title);
+    audit(d, `Picked up ${REQ_NOUN[tdept(t)]}`, t.title);
   });
 }
 export function noteTicket(id, remark) {
-  needDept("it");
   if (!String(remark || "").trim()) throw new Error("Write an update.");
-  tx("ticket", d => { const t = d.tickets.find(x => x.id === id); t.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Update", remark: remark.trim().slice(0, 500) }); audit(d, "Updated IT ticket", `${t.title} · ${remark.trim().slice(0, 80)}`); });
+  tx("ticket", d => { const t = d.tickets.find(x => x.id === id); needTicket(t); t.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Update", remark: remark.trim().slice(0, 500) }); audit(d, `Updated ${REQ_NOUN[tdept(t)]}`, `${t.title} · ${remark.trim().slice(0, 80)}`); });
 }
 /** IT tickets are either being worked on or completed — there is no "pending". */
 export function completeTicket(id, resolution) {
-  needDept("it");
   resolution = String(resolution || "").trim();
   if (!resolution) throw new Error("Write what was done to fix it.");
   tx("ticket", d => {
     const t = d.tickets.find(x => x.id === id);
+    needTicket(t);
     if (t.status === "done") throw new Error("Already completed.");
     if (me.role === "staff" && t.claimedBy && t.claimedBy !== me.ref) throw new Error(`${staff(t.claimedBy)?.name} is working on this ticket.`);
     if (me.role === "staff") t.claimedBy ||= me.ref;
     t.status = "done"; t.doneAt = Date.now(); t.resolution = resolution.slice(0, 800); t.escalated = false;
     t.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Completed", remark: t.resolution });
     const th = t.threadId ? d.threads.find(x => x.id === t.threadId) : null;
-    if (th) { th.msgs.push({ from: { role: me.role, ref: me.ref }, text: `Fixed by IT support: ${t.resolution}`, at: Date.now() }); th.status = "resolved"; }
-    if (t.reporter.role !== "admin") notify(d, t.reporter, `Fixed: ${t.title}`, t.reporter.role === "staff" ? "messages" : "home");
-    notifyAdmins(d, `IT ticket completed: ${t.title}`, "tickets", "info");
-    audit(d, "Completed IT ticket", `${t.title} · ${t.resolution.slice(0, 90)}`);
+    const team = REQ_DEPTS[tdept(t)];
+    if (th) { th.msgs.push({ from: { role: me.role, ref: me.ref }, text: `${tdept(t) === "it" ? "Fixed" : "Done"} by ${team}: ${t.resolution}`, at: Date.now() }); th.status = "resolved"; }
+    if (t.reporter.role !== "admin") notify(d, t.reporter, `${tdept(t) === "it" ? "Fixed" : "Done"}: ${t.title}`, t.reporter.role === "staff" ? "messages" : "home");
+    notifyAdmins(d, `${team} completed: ${t.title}`, "tickets", "info");
+    audit(d, `Completed ${REQ_NOUN[tdept(t)]}`, `${t.title} · ${t.resolution.slice(0, 90)}`);
   });
 }
 
@@ -1149,8 +1159,8 @@ export function sweep() {
     d.tickets.filter(t => ticketOverdue(t) && !t.escalated).forEach(t => {
       t.escalated = true;
       t.history.push({ at: Date.now(), by: { role: "system", ref: null }, action: "Escalated to admin — not completed in 3 days" });
-      notifyAdmins(d, `IT ticket not completed in 3 days: ${t.title}`, "tickets", "urgent");
-      audit(d, "Escalated IT ticket", t.title);
+      notifyAdmins(d, `${REQ_DEPTS[tdept(t)]} — not completed in 3 days: ${t.title}`, "tickets", "urgent");
+      audit(d, `Escalated ${REQ_NOUN[tdept(t)]}`, t.title);
     });
   });
 }

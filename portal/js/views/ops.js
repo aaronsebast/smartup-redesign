@@ -195,63 +195,81 @@ export function openLead(id, after, justCalled = false) {
 }
 
 /* =====================================================================
-   IT SUPPORT TICKETS
+   TEAM REQUESTS — IT support tickets, finance and marketing requests
    ===================================================================== */
+const TEAM_ICON = { it: "tool", finance: "rupee", marketing: "megaphone" };
+const myTeam = () => (D.REQ_DEPTS[D.deptOf()] ? D.deptOf() : null);
+const canWork = t => !isAdmin() && myTeam() === D.tdept(t);
 export function ticketPill(t) {
   if (t.status !== "done" && D.ticketOverdue(t)) return pill("Escalated · 3+ days", "urgent");
   return pill(D.TICKET_STATUS[t.status], t.status === "done" ? "ok" : t.status === "progress" ? "info" : "warn");
 }
 export function ticketRow(t) {
-  const it = isAdmin() || D.deptOf() === "it";
+  const team = D.tdept(t), work = canWork(t);
   return `<li class="lead ${t.status !== "done" && D.ticketOverdue(t) ? "is-urgent" : ""}">
-    <div class="lead__main"><b>${t.priority === "urgent" ? pill("Urgent", "urgent") + " " : ""}${esc(t.title)}</b><small>${esc(t.detail.slice(0, 120))}</small>
-      <small class="muted">Reported by ${esc(who(t.reporter))} · sent to IT ${ago(t.forwardedAt)}${t.claimedBy ? ` · ${esc(D.staff(t.claimedBy)?.name)}` : ""}</small></div>
-    <div class="lead__meta">${ticketPill(t)}<small>${t.status === "done" ? "Fixed " + ago(t.doneAt) : t.claimedBy ? "Being worked on" : "Waiting for IT"}</small></div>
-    <div class="lead__act">${it && t.status === "open" && !isAdmin() ? `<button class="btn btn--ghost btn--sm" data-pick="${t.id}">Pick up</button>` : ""}${it && t.status !== "done" && !isAdmin() ? `<button class="btn btn--primary btn--sm" data-done="${t.id}">${icon("check")} Complete</button>` : ""}<button class="btn btn--ghost btn--sm" data-tk="${t.id}">Open</button></div></li>`;
+    <div class="lead__main"><b>${t.priority === "urgent" ? pill("Urgent", "urgent") + " " : ""}${isAdmin() ? `<span class="aichip aichip--${team}">${icon(TEAM_ICON[team])} ${esc(D.REQ_DEPTS[team])}</span> ` : ""}${esc(t.title)}</b><small>${esc(t.detail.slice(0, 120))}</small>
+      <small class="muted">Reported by ${esc(who(t.reporter))} · sent ${ago(t.forwardedAt)}${t.claimedBy ? ` · ${esc(D.staff(t.claimedBy)?.name)}` : ""}</small></div>
+    <div class="lead__meta">${ticketPill(t)}<small>${t.status === "done" ? (team === "it" ? "Fixed " : "Done ") + ago(t.doneAt) : t.claimedBy ? "Being worked on" : `Waiting for ${esc(D.REQ_DEPTS[team])}`}</small></div>
+    <div class="lead__act">${work && t.status === "open" ? `<button class="btn btn--ghost btn--sm" data-pick="${t.id}">Pick up</button>` : ""}${work && t.status !== "done" ? `<button class="btn btn--primary btn--sm" data-done="${t.id}">${icon("check")} Complete</button>` : ""}<button class="btn btn--ghost btn--sm" data-tk="${t.id}">Open</button></div></li>`;
 }
+const VIEW_TEXT = {
+  it: ["IT tickets", "Problems sent by the admin. Pick one up, fix it and mark it completed — tickets are either in progress or completed, never pending."],
+  finance: ["Finance requests", "Payslip corrections, reimbursements, refunds and other money matters the admin sent you. Pick one up and complete it with a note."],
+  marketing: ["Team requests", "Posters, campaigns, admission call-backs and other jobs the admin sent the marketing team. Pick one up and complete it with a note."]
+};
 export function ticketsView(el, params, ctx) {
   const admin = isAdmin();
+  const team = admin ? (D.REQ_DEPTS[params.dept] ? params.dept : "") : myTeam();
   let tab = params.tab || "active";
-  const all = D.ticketsForMe();
+  const all = D.ticketsForMe(team || undefined);
   const act = all.filter(t => t.status !== "done"), done = all.filter(t => t.status === "done");
   const esc8 = act.filter(D.ticketOverdue);
   const list = (tab === "active" ? act : done).slice().sort((a, b) => tab === "active" ? (D.ticketOverdue(b) - D.ticketOverdue(a)) || ((b.priority === "urgent") - (a.priority === "urgent")) || a.forwardedAt - b.forwardedAt : b.doneAt - a.doneAt);
-  el.innerHTML = `${head(admin ? "IT support" : "IT tickets", admin ? "Technical problems you've sent to the IT team. Anything not completed in 3 days comes back to you as urgent." : "Problems sent by the admin. Pick one up, fix it and mark it completed — tickets are either in progress or completed, never pending.", admin ? `<button class="btn btn--primary" data-new>${icon("plus")} New ticket for IT</button>` : "")}
-  <div class="stats">${stat("Open", act.filter(t => t.status === "open").length, "Not picked up yet", "warn", "inbox")}${stat("In progress", act.filter(t => t.status === "progress").length, "Being fixed", "info", "tool")}${stat("Escalated", esc8.length, "Over 3 days — admin alerted", esc8.length ? "bad" : "ok", "flag")}${stat("Completed (30 days)", done.filter(t => t.doneAt > Date.now() - 30 * 864e5).length, done.length ? `avg ${Math.round(done.reduce((a, t) => a + (t.doneAt - t.forwardedAt), 0) / done.length / 3600e3)} h to fix` : "", "ok", "check")}</div>
+  const [ttl, sub] = admin ? ["Team requests", "Everything you've sent to IT support, Finance and Marketing. Smart Up AI suggests the team for each staff request; anything not completed in 3 days comes back to you as urgent."] : VIEW_TEXT[team] || VIEW_TEXT.it;
+  const count = d => D.ticketsForMe(d).filter(t => t.status !== "done").length;
+  el.innerHTML = `${head(ttl, sub, admin ? `<button class="btn btn--primary" data-new>${icon("plus")} New request</button>` : "")}
+  ${admin ? `<div class="chips" role="group" aria-label="Team">${[["", "All teams", D.ticketsForMe().filter(t => t.status !== "done").length], ...Object.entries(D.REQ_DEPTS).map(([k, v]) => [k, v, count(k)])].map(([k, v, n]) => `<button type="button" class="chip ${team === k ? "is-on" : ""}" data-team="${k}">${k ? icon(TEAM_ICON[k]) : ""} ${esc(v)} <b>${n}</b></button>`).join("")}</div>` : ""}
+  <div class="stats">${stat("Open", act.filter(t => t.status === "open").length, "Not picked up yet", "warn", "inbox")}${stat("In progress", act.filter(t => t.status === "progress").length, "Being worked on", "info", team ? TEAM_ICON[team] : "tool")}${stat("Escalated", esc8.length, "Over 3 days — admin alerted", esc8.length ? "bad" : "ok", "flag")}${stat("Completed (30 days)", done.filter(t => t.doneAt > Date.now() - 30 * 864e5).length, done.length ? `avg ${Math.round(done.reduce((a, t) => a + (t.doneAt - t.forwardedAt), 0) / done.length / 3600e3)} h to finish` : "", "ok", "check")}</div>
   ${tabs([["active", "Active", act.length], ["done", "Completed", done.length]], tab)}
-  ${card("", list.length ? `<ul class="leads">${list.map(ticketRow).join("")}</ul>` : empty(tab === "active" ? "No open tickets. Everything is working." : "No completed tickets yet.", "tool"))}`;
-  const re = () => ticketsView(el, { tab }, ctx);
+  ${card("", list.length ? `<ul class="leads">${list.map(ticketRow).join("")}</ul>` : empty(tab === "active" ? "Nothing open. All caught up." : "Nothing completed yet.", team ? TEAM_ICON[team] : "tool"))}`;
+  const re = () => ticketsView(el, { tab, dept: team }, ctx);
   $$("[data-tab]", el).forEach(x => x.onclick = () => { tab = x.dataset.tab; re(); });
+  $$("[data-team]", el).forEach(x => x.onclick = () => ticketsView(el, { tab, dept: x.dataset.team }, ctx));
   $$("[data-tk]", el).forEach(b => b.onclick = () => openTicket(b.dataset.tk, re));
   $$("[data-pick]", el).forEach(b => b.onclick = () => { try { D.claimTicket(b.dataset.pick); toast("Picked up — it's yours."); re(); } catch (e) { toast(e.message, "err"); } });
   $$("[data-done]", el).forEach(b => b.onclick = () => completeModal(b.dataset.done, re));
-  $("[data-new]", el) && ($("[data-new]", el).onclick = () => forwardModal({}, re));
+  $("[data-new]", el) && ($("[data-new]", el).onclick = () => forwardModal({ dept: team || "it" }, re));
 }
+/** Send a request to a team. pre: { dept, title, detail, priority, threadId, ai } */
 export function forwardModal(pre, after) {
+  const ai = pre.ai;
   formModal({
-    title: "Send to IT support", kicker: pre.threadId ? "From a staff request" : "New ticket", submitLabel: "Send to IT team",
-    note: "Every IT staff member is notified. If it isn't completed within 3 days it comes back to the admins as urgent.",
-    fields: `${field("Problem", `<input name="title" required maxlength="140" value="${esc(pre.title || "")}">`)}${field("Details", `<textarea name="detail" maxlength="1500">${esc(pre.detail || "")}</textarea>`)}${field("Priority", sel("priority", [["normal", "Normal"], ["urgent", "Urgent"]], pre.priority || "normal"))}`,
-    submit(d) { D.forwardToIT({ ...d, threadId: pre.threadId || null }); toast("Sent to the IT team."); after?.(); }
+    title: "Send to a team", kicker: pre.threadId ? "From a staff request" : "New request", submitLabel: "Send",
+    note: "Everyone in that team is notified. If it isn't completed within 3 days it comes back to the admins as urgent.",
+    fields: `${ai && D.REQ_DEPTS[ai.dept] ? `<p class="aisug aisug--${ai.dept}" style="margin:0 0 12px"><span class="aisug__i">${icon("spark")}</span><span class="aisug__t"><b>Smart Up AI suggests ${esc(D.REQ_DEPTS[ai.dept])}</b><small>${esc(explainAi(ai))}</small></span></p>` : ""}
+      <div class="fld"><span class="fld__l">Team</span><div class="seg seg--3" role="radiogroup" aria-label="Team">${Object.entries(D.REQ_DEPTS).map(([k, v]) => `<label class="chk"><input type="radio" name="dept" value="${k}" ${(pre.dept || ai?.dept || "it") === k ? "checked" : ""}> ${esc(v)}${ai?.dept === k ? " ✦" : ""}</label>`).join("")}</div></div>
+      ${field("Title", `<input name="title" required maxlength="140" value="${esc(pre.title || "")}" placeholder="e.g. Projector in Room 2 not working">`)}${field("Details", `<textarea name="detail" maxlength="1500">${esc(pre.detail || "")}</textarea>`)}${field("Priority", sel("priority", [["normal", "Normal"], ["urgent", "Urgent"]], pre.priority || "normal"))}`,
+    submit(d) { const t = D.forwardToDept({ ...d, threadId: pre.threadId || null, ai: ai || null }); toast(`Sent to ${D.REQ_DEPTS[t.dept]}.`); after?.(); }
   });
 }
+const explainAi = c => `${Math.round(c.confidence * 100)}% sure${c.reasons?.length ? ` — mentions ${c.reasons.slice(0, 3).join(", ")}` : ""}${c.urgent ? " · sounds urgent" : ""}`;
 export function completeModal(id, after) {
-  const t = D.db.tickets.find(x => x.id === id);
+  const t = D.db.tickets.find(x => x.id === id), it = D.tdept(t) === "it";
   formModal({
-    title: "Mark as completed", kicker: t.title, submitLabel: "Complete ticket",
-    note: "The person who reported it and the admins are told it's fixed.",
-    fields: field("What was done to fix it? *", `<textarea name="resolution" required maxlength="800" placeholder="e.g. Replaced the HDMI cable and updated the display driver. Tested with the projector."></textarea>`),
+    title: "Mark as completed", kicker: t.title, submitLabel: "Complete",
+    note: "The person who raised it and the admins are told it's done.",
+    fields: field(it ? "What was done to fix it? *" : "What was done? *", `<textarea name="resolution" required maxlength="800" placeholder="${it ? "e.g. Replaced the HDMI cable and updated the display driver. Tested with the projector." : D.tdept(t) === "finance" ? "e.g. Loss of pay reversed — ₹1,400 added to the December payslip." : "e.g. Poster posted on Instagram and WhatsApp status; message sent to 42 old enquiries."}"></textarea>`),
     submit(d) { D.completeTicket(id, d.resolution); toast("Completed — reporter and admins notified."); after?.(); }
   });
 }
 export function openTicket(id, after) {
   const t = D.db.tickets.find(x => x.id === id);
-  const it = D.deptOf() === "it";
+  const work = canWork(t), team = D.REQ_DEPTS[D.tdept(t)];
   modal({
-    title: t.title, kicker: `${D.TICKET_STATUS[t.status]} · reported ${fmtStamp(t.at)}`, wide: true,
+    title: t.title, kicker: `${team} · ${D.TICKET_STATUS[t.status]} · raised ${fmtStamp(t.at)}`, wide: true,
     body: `<div class="lead__top">${t.priority === "urgent" ? pill("Urgent", "urgent") : ""} ${ticketPill(t)} ${t.claimedBy ? `<span class="muted small">Assigned to <b>${esc(D.staff(t.claimedBy)?.name)}</b></span>` : ""}</div>
-    <div class="grid g2" style="margin-top:12px"><div>${card("Problem", `<p>${esc(t.detail || "—")}</p><dl class="kv" style="margin-top:10px"><dt>Reported by</dt><dd>${esc(who(t.reporter))}</dd><dt>Sent to IT</dt><dd>${fmtStamp(t.forwardedAt)} by ${esc(D.admin(t.forwardedBy)?.name || "admin")}</dd>${t.resolution ? `<dt>Fix</dt><dd>${esc(t.resolution)}</dd>` : ""}</dl>`)}
-      ${it && t.status !== "done" ? card("Add an update", `<form class="form" id="tn"><textarea name="remark" maxlength="500" placeholder="e.g. Part ordered, arriving tomorrow" required></textarea><p class="form__err" hidden></p><div class="btns" style="margin-top:8px">${t.status === "open" ? `<button type="button" class="btn btn--ghost" data-pick>Pick up</button>` : ""}<button class="btn btn--ghost">Save update</button><button type="button" class="btn btn--primary" data-done>${icon("check")} Complete</button></div></form>`) : ""}</div>
+    <div class="grid g2" style="margin-top:12px"><div>${card("Request", `<p>${esc(t.detail || "—")}</p><dl class="kv" style="margin-top:10px"><dt>Raised by</dt><dd>${esc(who(t.reporter))}</dd><dt>Sent to ${esc(team)}</dt><dd>${fmtStamp(t.forwardedAt)} by ${esc(D.admin(t.forwardedBy)?.name || "admin")}</dd>${t.ai ? `<dt>Smart Up AI</dt><dd>Suggested ${esc(D.REQ_DEPTS[t.ai.dept] || "admin")} (${Math.round(t.ai.confidence * 100)}%) · ${t.ai.followed ? "followed" : "admin chose another team"}</dd>` : ""}${t.resolution ? `<dt>Result</dt><dd>${esc(t.resolution)}</dd>` : ""}</dl>`)}
+      ${work && t.status !== "done" ? card("Add an update", `<form class="form" id="tn"><textarea name="remark" maxlength="500" placeholder="e.g. Part ordered, arriving tomorrow" required></textarea><p class="form__err" hidden></p><div class="btns" style="margin-top:8px">${t.status === "open" ? `<button type="button" class="btn btn--ghost" data-pick>Pick up</button>` : ""}<button class="btn btn--ghost">Save update</button><button type="button" class="btn btn--primary" data-done>${icon("check")} Complete</button></div></form>`) : ""}</div>
       <div>${card("History", timeline(t.history))}</div></div>`,
     onMount(m, close) {
       const f = $("#tn", m);
