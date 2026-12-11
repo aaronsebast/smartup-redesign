@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sign in · Smart Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700;800&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/css/styles.css" />
+<style>
+  body { min-height:100vh; display:grid; grid-template-columns: 1.05fr 0.95fr; }
+  .auth-art { background: var(--grad-stage); color:#fff; padding: var(--space-10); display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden; }
+  .auth-art .hero__aurora { opacity:.5; }
+  .auth-art .brand { color:#fff; position:relative; z-index:2; }
+  .auth-art__mid { position:relative; z-index:2; }
+  .auth-art__mid h2 { font-size: var(--type-7); letter-spacing:-.03em; max-width:12ch; }
+  .auth-art__mid p { color: rgba(255,255,255,.75); font-size: var(--type-4); margin-top: var(--space-5); max-width:34ch; }
+  .auth-art__list { position:relative; z-index:2; display:grid; gap: var(--space-3); }
+  .auth-art__list div { display:flex; align-items:center; gap: var(--space-3); color: rgba(255,255,255,.85); font-size: var(--type-2); }
+  .auth-art__list svg { color: var(--color-highlight); }
+  .auth-panel { display:grid; place-items:center; padding: var(--space-8); }
+  .auth-box { width:100%; max-width: 420px; }
+  .auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; background: var(--color-surface-2); padding:6px; border-radius: var(--radius-full); border:1px solid var(--color-border); margin-bottom: var(--space-7); }
+  .auth-tabs button { border:0; background:transparent; padding:11px; border-radius: var(--radius-full); font-weight:600; color: var(--color-muted); transition: all var(--motion-fast); }
+  .auth-tabs button.is-active { background: var(--color-surface); color: var(--color-brand); box-shadow: var(--elev-1); }
+  .auth-box h1 { font-size: var(--type-6); } .auth-box > p { color: var(--color-muted); margin: var(--space-3) 0 var(--space-7); }
+  .otp { display:grid; grid-template-columns: repeat(6,1fr); gap: var(--space-3); margin-bottom: var(--space-5); }
+  .otp input { aspect-ratio:1; text-align:center; font-size: var(--type-5); font-weight:700; border:1.5px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-fg); }
+  .otp input:focus { outline:none; border-color: var(--color-brand); box-shadow:0 0 0 4px var(--tint-brand); }
+  .step { display:none; } .step.is-active { display:block; animation: fade .35s var(--ease);} @keyframes fade{from{opacity:0;transform:translateY(8px);}}
+  .muted-link { color: var(--color-brand); font-weight:600; background:none; border:0; cursor:pointer; }
+  .back-home { position:absolute; top: var(--space-6); right: var(--space-6); z-index:3; }
+  @media (max-width: 880px){ body{ grid-template-columns:1fr;} .auth-art{ display:none;} }
+</style>
+</head>
+<body>
+  <div class="auth-art">
+    <div class="hero__aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+    <a class="brand" href="index.html"><span class="brand__mark">S</span> Smart Up</a>
+    <div class="auth-art__mid">
+      <h2>Your learning space.</h2>
+      <p>Welcome back. Sign in to continue learning with Smart Up.</p>
+    </div>
+    <div class="auth-art__list">
+      <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg> Live classes, recordings &amp; homework</div>
+      <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg> Tests with performance analysis</div>
+      <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg> We’ll text you a one-time code — no password</div>
+    </div>
+  </div>
+
+  <div class="auth-panel">
+    <a class="btn btn--ghost btn--sm back-home" href="index.html">← Back to site</a>
+    <div class="auth-box">
+      <div class="auth-tabs">
+        <button class="is-active" data-tab="student">Student sign in</button>
+        <button data-tab="parent">Parent sign in</button>
+      </div>
+
+      <div class="step is-active" id="step-phone">
+        <h1>Welcome back</h1>
+        <p>Open your lessons, practice and homework in the student app. We’ll text you a one-time code — no password to remember.</p>
+        <div class="field">
+          <label>Mobile number <span class="req">*</span></label>
+          <input type="tel" id="phone" placeholder="+91 98XXX XXXXX" />
+          <div class="hint">For numbers outside India, include the country code.</div>
+        </div>
+        <button class="btn btn--lg" style="width:100%" id="sendOtp">Send one-time code</button>
+      </div>
+
+      <div class="step" id="step-otp">
+        <h1>Enter your code</h1>
+        <p>We sent a 6-digit code to <b id="phoneEcho">your number</b>. <button class="muted-link" id="changeNum">Change</button></p>
+        <div class="otp" id="otp">
+          <input maxlength="1" inputmode="numeric" /><input maxlength="1" inputmode="numeric" /><input maxlength="1" inputmode="numeric" />
+          <input maxlength="1" inputmode="numeric" /><input maxlength="1" inputmode="numeric" /><input maxlength="1" inputmode="numeric" />
+        </div>
+        <button class="btn btn--lg" style="width:100%" id="verify">Verify &amp; continue</button>
+        <p style="text-align:center;margin-top:var(--space-5);color:var(--color-muted);font-size:var(--type-1)">Didn’t get it? <button class="muted-link" id="resend">Resend code</button></p>
+      </div>
+
+      <p style="margin-top:var(--space-8);font-size:var(--type-0);color:var(--color-muted);text-align:center">
+        Design concept — demo only. No code is actually sent.<br/>
+        On the live app this would open your <a href="portal.html" style="color:var(--color-brand);font-weight:600">learning dashboard →</a>
+      </p>
+    </div>
+  </div>
+
+<script>
+(function(){
+  var root=document.documentElement; try{var t=localStorage.getItem("su-theme"); if(t)root.setAttribute("data-theme",t);}catch(e){}
+  var phone=document.getElementById("phone");
+  document.getElementById("sendOtp").addEventListener("click",function(){
+    document.getElementById("phoneEcho").textContent = phone.value || "your number";
+    document.getElementById("step-phone").classList.remove("is-active");
+    document.getElementById("step-otp").classList.add("is-active");
+    var f=document.querySelector("#otp input"); if(f)f.focus();
+  });
+  document.getElementById("changeNum").addEventListener("click",function(){
+    document.getElementById("step-otp").classList.remove("is-active");
+    document.getElementById("step-phone").classList.add("is-active");
+  });
+  var otp=document.querySelectorAll("#otp input");
+  otp.forEach(function(inp,i){
+    inp.addEventListener("input",function(){ if(inp.value && otp[i+1]) otp[i+1].focus(); });
+    inp.addEventListener("keydown",function(e){ if(e.key==="Backspace" && !inp.value && otp[i-1]) otp[i-1].focus(); });
+  });
+  document.getElementById("verify").addEventListener("click",function(){ window.location.href="portal.html"; });
+  document.querySelectorAll(".auth-tabs button").forEach(function(b){ b.addEventListener("click",function(){
+    document.querySelectorAll(".auth-tabs button").forEach(function(x){x.classList.remove("is-active");}); b.classList.add("is-active");
+  });});
+})();
+</script>
+</body>
+</html>
