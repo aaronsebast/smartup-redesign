@@ -1,5 +1,5 @@
 /* =====================================================================
-   Smart Up — shared behaviour: loader, smooth scroll, cursor, magnetic
+   Smart Up — shared behaviour: loader, smooth scroll, magnetic
    buttons, reveals, header, mega menu, drawer, theme, toast.
    Requires: gsap, ScrollTrigger, Lenis (all vendored, optional at runtime).
    ===================================================================== */
@@ -142,21 +142,6 @@
   $$("[data-close-drawer]").forEach(b => b.addEventListener("click", closeDrawer));
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
   if (drawer) $$("a", drawer).forEach(a => a.addEventListener("click", () => { if (!a.getAttribute("href").startsWith("#")) closeDrawer(); }));
-
-  /* ---------- custom cursor ---------- */
-  if (finePointer && !reduce) {
-    const c = document.createElement("div"); c.className = "cursor"; c.setAttribute("aria-hidden", "true");
-    const d = document.createElement("div"); d.className = "cursor-dot"; d.setAttribute("aria-hidden", "true");
-    document.body.append(c, d); doc.classList.add("has-cursor");
-    let x = innerWidth / 2, y = innerHeight / 2, cx = x, cy = y;
-    window.addEventListener("pointermove", e => { x = e.clientX; y = e.clientY; d.style.transform = `translate(${x}px,${y}px)`; }, { passive: true });
-    (function loop() { cx += (x - cx) * 0.18; cy += (y - cy) * 0.18; c.style.transform = `translate(${cx}px,${cy}px)`; requestAnimationFrame(loop); })();
-    const hov = "a, button, select, summary, label, [data-cursor]";
-    document.addEventListener("pointerover", e => { if (e.target.closest(hov)) c.classList.add("is-hover"); });
-    document.addEventListener("pointerout", e => { if (e.target.closest(hov)) c.classList.remove("is-hover"); });
-    document.addEventListener("mouseleave", () => { c.style.opacity = d.style.opacity = "0"; });
-    document.addEventListener("mouseenter", () => { c.style.opacity = d.style.opacity = ""; });
-  }
 
   /* ---------- magnetic buttons ---------- */
   SU.magnetic = function (root = document) {

@@ -1,0 +1,15 @@
+{
+  "name": "Smart Up Portal",
+  "short_name": "Smart Up",
+  "description": "Attendance, classes, results, study materials, fees and messages for Smart Up parents, students, staff and admin.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4fa",
+  "theme_color": "#3d1a72",
+  "icons": [
+    { "src": "../assets/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../assets/img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "../assets/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

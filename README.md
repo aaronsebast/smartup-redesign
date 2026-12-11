@@ -1,45 +1,70 @@
-# Smart Up — Website Redesign Concept
+# Smart Up — Website Redesign and Learning Portal
 
-A premium, animated redesign concept for **Smart Up** (K-12 tuition · Kerala State Board / SCERT & CBSE, Classes 7–12), plus an advanced learning-portal demo.
+A premium redesign concept for **Smart Up** (K-12 tuition · Kerala State Board / SCERT & CBSE, Classes 7–12), plus a full learning portal for parents, students, staff and admin.
 
-> **This is an independent redesign proposal**, built to pitch a new website. It is **not** the official Smart Up site and is not affiliated with Smart Up. All content mirrors the public live site for comparison purposes; the portal uses demo data only.
+> **This is an independent redesign proposal**, built to pitch a new website. It is **not** the official Smart Up site and is not affiliated with Smart Up. Website content mirrors the public site; the portal runs on demo data only (fictional names, numbers and marks).
 
-## What's inside
+- Website: `index.html` (home) · `syllabus.html` (chapter-wise syllabus)
+- Portal: [`portal/`](portal/) — a separate, bookmarkable web app (installable on phones). Old `login.html` / `portal.html` links redirect to it.
 
-| File | Purpose |
+## Portal demo accounts
+
+| Role | Username | Password |
+|------|----------|----------|
+| Parent | `parent1` | `parent123` |
+| Student | `student1` | `student123` |
+| Staff (teacher) | `staff1` | `staff123` |
+| Admin | `admin1` | `admin123` |
+
+Demo data lives in the browser (localStorage + IndexedDB). Open several tabs with different roles to watch changes arrive live. To start over, clear site data for the page.
+
+## What the portal does
+
+**Parent** — child overview, attendance calendar (P green · L yellow · A red · NJ grey = not yet joined), month schedule with live class-time changes and alerts, results with exam-wise rank and report card, answer scripts *on request only*, study materials and real textbooks, fees saved per academic year (1 Apr – 31 Mar) with invoices and receipts, messages to teachers or the office, notices, reviews/complaints, AI assistant.
+
+**Student** — one-month schedule, upcoming exams, anonymous feedback after each class, ask a teacher, notes and textbook chapters, results and attendance, urgent notices highlighted. No fee information.
+
+**Staff** — mark attendance (P/L/A, NJ for late joiners), change a class's end time (parents are notified), switch a class online/offline (online needs an `https://` meeting link), extra classes, exams with marks entry, ranking and answer-script upload, upload materials (photos/PDF) and urgent notices, create new student + parent dashboards (class & syllabus → materials appear automatically; admin approves before going live), invoices and payment entry (both need admin approval), plans and resources, monthly salary slips, contact admin with normal or urgent priority.
+
+**Admin** — command centre (urgent staff requests highlighted, who's online, staff check-in times), two-step approvals for every payment, staff invoice and new account, create/edit/delete people, classes and timetable (clash detection), attendance reports filtered by class/day/month/student, overall rankings, finance, notices, feedback, login history, time-stamped activity log of every change, system health from the AI operations agent, and academic-year control: schedule the year end, or close the year in two clicks (backup downloads, student/parent data removed, access closed).
+
+**Smart Up AI** — answers questions from the signed-in person's own data only (fees, next exam, attendance, teacher for a subject, chapter notes, tomorrow's classes, office contact, admin briefing), opens pages, drafts messages to staff, and reports problems. The operations agent (`sentinel.js`) watches for errors, missing meeting links, clashes, missing attendance, stale approvals and more, and reports them to admin.
+
+**Privacy rule:** every query is scoped to the signed-in user. A parent sees only their own children, a student only themselves, staff only their own classes; changing a URL or calling a function directly is refused.
+
+## Files
+
+| Path | Purpose |
 |------|---------|
-| `index.html` | Home page with all current site content. Includes a page loader, a Three.js 3D hero, a parallax 3D photo frame, a course finder for all 20 courses, a chapter lookup, pinned horizontal cards, a journey timeline, portals, FAQs and the enquiry form |
-| `syllabus.html` | Syllabus explorer: chapter-wise lists for Classes 7–12, Kerala SCERT and CBSE, with search, filters, shareable links and printing |
-| `login.html` | Sign-in for four roles: Student (OTP), Parent (large, simple UI with SMS code or username and password), Staff (password and SMS code) and Admin (password and authenticator code). Front end only |
-| `portal.html` | Interactive portal demo for students, parents, staff and admin (`?role=` supported) |
-| `assets/data/syllabus.js` | Syllabus data: every textbook, chapter and source label |
-| `assets/css/site.css` | Design system for the home, syllabus and sign-in pages |
-| `assets/css/styles.css` | Portal styles |
-| `assets/js/common.js` | Loader, Lenis smooth scroll, custom cursor, magnetic buttons, reveals, header, mega menu, drawer, theme, toasts |
-| `assets/js/hero3d.js` | Three.js hero scene (particles and floating solids that react to pointer and scroll) |
-| `assets/js/home.js` · `syllabus.js` · `login.js` · `portal.js` | Page logic |
-| `assets/vendor/` | GSAP 3 + ScrollTrigger, Lenis, Three.js, all vendored so there are no CDN calls for scripts |
+| `index.html` · `syllabus.html` | Website pages |
+| `assets/css/site.css` · `assets/js/*.js` · `assets/vendor/` | Website design system and behaviour (GSAP, Lenis, Three.js vendored) |
+| `assets/data/syllabus.js` | Every textbook and chapter, Classes 7–12, Kerala SCERT and CBSE |
+| `assets/img/smartup-logo.png` + icons | Smart Up owl logo, favicon and app icons |
+| `portal/index.html` · `portal/css/portal.css` | Portal shell and design system (light/dark, large text, responsive) |
+| `portal/js/db.js` | Data layer: sign-in, sessions, permissions, scoped queries, approvals, notifications, audit log, live sync between tabs |
+| `portal/js/seed.js` | Demo data (fictional) |
+| `portal/js/materials.js` | Links to the official Kerala Samagra and NCERT textbooks per class and subject |
+| `portal/js/views/*.js` | Parent, student, staff and admin pages |
+| `portal/js/assistant.js` · `sentinel.js` | Smart Up AI and the operations agent |
+| `portal/js/ui.js` · `util.js` · `files.js` | Components, charts, helpers, file storage |
+| `portal/manifest.webmanifest` · `portal/sw.js` | Install to home screen; network-first offline cache |
+
+## Security notes
+
+- The portal is a **front-end demonstration**. Demo passwords are stored only as salted SHA-256 hashes; sessions, lockout (5 tries → 5 minutes), idle sign-out for staff/admin, a strict Content-Security-Policy and permission checks on every action are all implemented in the browser.
+- **For production**, the same design must run against a real server: server-side authentication (secure HttpOnly cookies, rate limiting, second factor for staff/admin), a database with row-level security (for example Postgres/Supabase policies so a parent can only ever read their own child's rows), files in private storage with signed URLs, and the AI assistant calling a language model through the server with the same per-user data scoping.
+- No real Smart Up user data or credentials are in this repository.
 
 ## Syllabus sources (academic year 2026–27)
-- **Kerala SCERT, Classes 7–10.** Chapter lists were read from the contents pages of the official English-medium textbooks on the Kerala Samagra portal (samagra.kite.kerala.gov.in). Classes 7 and 9 are the 2024 revised editions, and Classes 8 and 10 are the 2025 revised editions.
-- **Kerala Higher Secondary.** Kerala prescribes NCERT books for most subjects. The Plus One Computer Science list comes from the 2026 SCERT book, and Plus Two Economics from the NCERT reprint published on Samagra. The rest are labelled "Confirm edition with Smart Up".
-- **CBSE.** Covers the new NCERT books (Curiosity, Ganita Prakash and Exploring Society for Classes 7–8, and Exploration, Ganita Manjari and Understanding Society for Class 9 in 2026–27), plus the rationalised NCERT editions for Classes 10–12. ncert.nic.in could not be reached from the build environment, so these lists were cross-checked against published sources. Each book carries a label for this.
-
-## Sign-in and security notes
-- No usernames, passwords or codes are stored anywhere in this repository, which is public. The sign-in pages only check formats and then open the portal demo.
-- Production plan: verify on the server; use SMS OTP for students and parents; use password plus a second factor for staff, and an authenticator app (TOTP) for admins; apply rate limiting and lockout on the server; use secure, HttpOnly cookies.
-- `login.html` sends a Content-Security-Policy and `no-referrer`.
+- **Kerala SCERT, Classes 7–10.** From the contents pages of the official English-medium textbooks on the Kerala Samagra portal (samagra.kite.kerala.gov.in). Classes 7 and 9: 2024 revised editions; Classes 8 and 10: 2025 revised editions.
+- **Kerala Higher Secondary.** NCERT books for most subjects; Plus One Computer Science from the 2026 SCERT book. Others are labelled "Confirm edition with Smart Up".
+- **CBSE.** New NCERT books (Curiosity, Ganita Prakash, Exploring Society for Classes 7–8; Exploration, Ganita Manjari, Understanding Society for Class 9) and rationalised NCERT editions for Classes 10–12.
 
 ## Tech
-- No build step. Plain HTML, CSS and JS with vendored libraries, so it works on any static host, including GitHub Pages.
-- Fonts: Rubik (Smart Up's brand font), Fraunces and Roboto Mono, from Google Fonts.
-- Light and dark themes and fully responsive. Respects `prefers-reduced-motion`, so all motion turns off. Keyboard accessible.
+- No build step: plain HTML, CSS and ES modules, so it runs on any static host, including GitHub Pages.
+- Fonts: Rubik, Fraunces and Roboto Mono (Google Fonts).
+- Light and dark themes, responsive, keyboard accessible, respects `prefers-reduced-motion`.
 - Licences: GSAP (standard "no charge" licence), Lenis (MIT), Three.js (MIT).
 
 ## Publish on GitHub Pages
-1. Push this folder to a GitHub repository.
-2. Repo **Settings → Pages**.
-3. Source: **Deploy from a branch** → Branch: `main` → Folder: `/ (root)` → **Save**.
-4. Your site goes live at `https://<user>.github.io/<repo>/` in ~1 minute.
-
-No framework, so Pages serves it as-is.
+Repo **Settings → Pages** → Deploy from a branch → `main` / `(root)`. The site goes live at `https://<user>.github.io/<repo>/`.

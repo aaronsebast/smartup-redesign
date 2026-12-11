@@ -11,7 +11,8 @@
 <meta property="og:image" content="assets/img/learning-study.webp" />
 <meta property="og:type" content="website" />
 <meta name="referrer" content="strict-origin-when-cross-origin" />
-<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="assets/img/favicon-32.png" type="image/png" sizes="32x32" />
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,400;1,9..144,500;1,9..144,600&family=Roboto+Mono:wght@400;500;600&family=Rubik:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -30,11 +31,6 @@
   <defs>
     <linearGradient id="lg-brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a45c4"/><stop offset="1" stop-color="#3d1a72"/></linearGradient>
   </defs>
-  <symbol id="logo" viewBox="0 0 40 40">
-    <rect width="40" height="40" rx="12" fill="url(#lg-brand)"/>
-    <path d="M27 13.2c-1.6-1.9-4-2.9-6.6-2.9-3.9 0-6.6 2.1-6.6 5.1 0 6.4 13.2 3.6 13.2 10 0 3.1-2.9 5.3-6.9 5.3-2.9 0-5.4-1.1-7.1-3.2" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
-    <circle cx="29.6" cy="9.6" r="3.1" fill="#ede60f"/>
-  </symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -64,11 +60,7 @@
 <!-- loader -->
 <div class="loader" aria-hidden="true">
   <div class="loader__inner">
-    <svg class="loader__mark" viewBox="0 0 120 120">
-      <circle class="arc" cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2"/>
-      <path class="arc" d="M82 38c-4.8-5.7-12-8.7-19.8-8.7-11.7 0-19.8 6.3-19.8 15.3 0 19.2 39.6 10.8 39.6 30 0 9.3-8.7 15.9-20.7 15.9-8.7 0-16.2-3.3-21.3-9.6" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
-      <circle class="arc" cx="89" cy="29" r="7" fill="none" stroke="#ede60f" stroke-width="6"/>
-    </svg>
+    <div class="loader__mark"><svg viewBox="0 0 120 120"><circle class="arc" cx="60" cy="60" r="56" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2"/><circle class="arc arc--sun" cx="60" cy="60" r="56" fill="none" stroke="#ede60f" stroke-width="2.5" stroke-linecap="round" transform="rotate(-90 60 60)"/></svg><img src="assets/img/smartup-logo.png" alt="" width="84" height="74"></div>
     <div class="loader__word"><span>S</span><span>m</span><span>a</span><span>r</span><span>t</span><span>&nbsp;</span><span>U</span><span>p</span></div>
     <div class="loader__bar"><i></i></div>
     <div class="loader__pct">000%</div>
@@ -82,7 +74,7 @@
   <div class="wrap">
     <div class="hdr__bar">
       <a class="brand" href="index.html" aria-label="Smart Up home">
-        <svg class="brand__logo" aria-hidden="true"><use href="#logo"/></svg>
+        <img class="brand__logo" src="assets/img/smartup-logo.png" alt="" width="40" height="35" decoding="async">
         <span>Smart Up</span>
       </a>
       <nav class="nav" aria-label="Main">
@@ -110,10 +102,10 @@
         <div class="nav__drop">
           <button type="button" aria-expanded="false" aria-haspopup="true">Portals <svg width="14" height="14"><use href="#i-chev"/></svg></button>
           <div class="mega" role="menu">
-            <a href="login.html?role=student" role="menuitem"><span class="ic"><svg width="20" height="20"><use href="#i-user"/></svg></span><span><b>Student sign in</b><span>Lessons, practice and homework</span></span></a>
-            <a href="login.html?role=parent" role="menuitem"><span class="ic"><svg width="20" height="20"><use href="#i-family"/></svg></span><span><b>Parent sign in</b><span>Simple sign-in, progress at a glance</span></span></a>
-            <a href="login.html?role=staff" role="menuitem"><span class="ic"><svg width="20" height="20"><use href="#i-staff"/></svg></span><span><b>Staff sign in</b><span>Classes, attendance and marks</span></span></a>
-            <a href="login.html?role=admin" role="menuitem"><span class="ic"><svg width="20" height="20"><use href="#i-shield"/></svg></span><span><b>Admin console</b><span>Two-step verification required</span></span></a>
+            <a href="portal/?role=student" role="menuitem"><span class="ic"><svg width="20" height="20"><use href="#i-user"/></svg></span><span><b>Student portal</b><span>Schedule, notes, exams and doubts</span></span></a>
+            <a href="portal/?role=parent" role="menuitem"><span class="ic"><svg width="20" height="20"><use href="#i-family"/></svg></span><span><b>Parent portal</b><span>Attendance, results, fees and alerts</span></span></a>
+            <a href="portal/?role=staff" role="menuitem"><span class="ic"><svg width="20" height="20"><use href="#i-staff"/></svg></span><span><b>Staff portal</b><span>Classes, attendance, marks and materials</span></span></a>
+            <a href="portal/?role=admin" role="menuitem"><span class="ic"><svg width="20" height="20"><use href="#i-shield"/></svg></span><span><b>Admin console</b><span>Approvals, people, finance and reports</span></span></a>
           </div>
         </div>
         <a href="#faqs">FAQs</a>
@@ -122,7 +114,7 @@
         <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme" aria-pressed="false">
           <svg class="ico-moon" width="20" height="20"><use href="#i-moon"/></svg><svg class="ico-sun" width="20" height="20"><use href="#i-sun"/></svg>
         </button>
-        <a class="btn btn--glass btn--sm hdr__signin" href="login.html">Sign in</a>
+        <a class="btn btn--glass btn--sm hdr__signin" href="portal/?role=parent"><svg width="16" height="16" aria-hidden="true"><use href="#i-family"/></svg> Parent portal</a>
         <a class="btn btn--sun btn--sm" href="#contact" data-magnetic="0.25">Get guidance</a>
         <button class="icon-btn menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg width="22" height="22"><use href="#i-menu"/></svg></button>
       </div>
@@ -135,7 +127,7 @@
   <div class="drawer__bg" data-close-drawer></div>
   <div class="drawer__panel" role="dialog" aria-modal="true" aria-label="Menu">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <a class="brand" href="index.html"><svg class="brand__logo" aria-hidden="true"><use href="#logo"/></svg><span>Smart Up</span></a>
+      <a class="brand" href="index.html"><img class="brand__logo" src="assets/img/smartup-logo.png" alt="" width="40" height="35" decoding="async"><span>Smart Up</span></a>
       <button class="icon-btn" type="button" data-close-drawer aria-label="Close menu"><svg width="22" height="22"><use href="#i-x"/></svg></button>
     </div>
     <a href="#courses">Courses <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
@@ -145,10 +137,10 @@
     <a href="#faqs">FAQs <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
     <a href="#contact">Get course guidance <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
     <p class="drawer__label">Sign in</p>
-    <a href="login.html?role=student">Student <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
-    <a href="login.html?role=parent">Parent <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
-    <a href="login.html?role=staff">Staff <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
-    <a href="login.html?role=admin">Admin <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
+    <a href="portal/?role=student">Student <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
+    <a href="portal/?role=parent">Parent <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
+    <a href="portal/?role=staff">Staff <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
+    <a href="portal/?role=admin">Admin <svg width="20" height="20"><use href="#i-arrow"/></svg></a>
     <a class="btn btn--lg" href="tel:+918891910919" style="margin-top:22px"><svg width="18" height="18"><use href="#i-phone"/></svg> Call +91 88919 10919</a>
   </div>
 </div>
@@ -171,6 +163,7 @@
         <div class="hero__cta" data-hero>
           <a class="btn btn--sun btn--lg" href="#contact" data-magnetic>Get course guidance <span class="arr"><svg width="16" height="16"><use href="#i-arrow"/></svg></span></a>
           <a class="btn btn--glass btn--lg" href="#courses" data-magnetic>Explore learning options</a>
+          <a class="btn btn--glass btn--lg hero__portal" href="portal/?role=parent" data-magnetic><svg width="18" height="18" aria-hidden="true"><use href="#i-family"/></svg> Parent portal</a>
         </div>
         <p class="hero__reassure" data-hero><svg width="18" height="18"><use href="#i-check"/></svg> A conversation to help you decide. No payment or enrolment required.</p>
       </div>
@@ -339,28 +332,28 @@
         <p data-r>One place for live classes, recordings, tests, homework and doubt-clearing — with parents and teachers in the loop.</p>
       </div>
       <div class="portals">
-        <a class="pcard pcard--student" href="login.html?role=student" data-r>
-          <span class="pcard__lock"><svg width="12" height="12"><use href="#i-lock"/></svg> OTP</span>
+        <a class="pcard pcard--student" href="portal/?role=student" data-r>
+          <span class="pcard__lock"><svg width="12" height="12"><use href="#i-lock"/></svg> SECURE</span>
           <span class="pcard__ic"><svg width="26" height="26"><use href="#i-user"/></svg></span>
-          <div><h3>Student</h3><p>Join live classes, watch recordings, take tests and track homework.</p><span class="pcard__go">Student sign in <svg width="16" height="16"><use href="#i-arrow"/></svg></span></div>
+          <div><h3>Student</h3><p>Month schedule, upcoming exams, notes and textbooks, class feedback and doubts for teachers.</p><span class="pcard__go">Student sign in <svg width="16" height="16"><use href="#i-arrow"/></svg></span></div>
         </a>
-        <a class="pcard pcard--parent" href="login.html?role=parent" data-r>
-          <span class="pcard__lock"><svg width="12" height="12"><use href="#i-lock"/></svg> EASY</span>
+        <a class="pcard pcard--parent" href="portal/?role=parent" data-r>
+          <span class="pcard__lock"><svg width="12" height="12"><use href="#i-lock"/></svg> LIVE</span>
           <span class="pcard__ic"><svg width="26" height="26"><use href="#i-family"/></svg></span>
-          <div><h3>Parent</h3><p>Attendance, test results, fees and teacher notes, with large, simple screens.</p><span class="pcard__go">Parent sign in <svg width="16" height="16"><use href="#i-arrow"/></svg></span></div>
+          <div><h3>Parent</h3><p>Attendance, results, answer scripts on request, fees by academic year and class-time alerts.</p><span class="pcard__go">Parent sign in <svg width="16" height="16"><use href="#i-arrow"/></svg></span></div>
         </a>
-        <a class="pcard pcard--staff" href="login.html?role=staff" data-r>
-          <span class="pcard__lock"><svg width="12" height="12"><use href="#i-lock"/></svg> 2-STEP</span>
+        <a class="pcard pcard--staff" href="portal/?role=staff" data-r>
+          <span class="pcard__lock"><svg width="12" height="12"><use href="#i-lock"/></svg> STAFF</span>
           <span class="pcard__ic"><svg width="26" height="26"><use href="#i-staff"/></svg></span>
-          <div><h3>Staff</h3><p>Timetable, attendance, marks entry, homework and doubt queues.</p><span class="pcard__go">Staff sign in <svg width="16" height="16"><use href="#i-arrow"/></svg></span></div>
+          <div><h3>Staff</h3><p>Attendance, schedule changes, marks and rankings, materials, invoices and salary.</p><span class="pcard__go">Staff sign in <svg width="16" height="16"><use href="#i-arrow"/></svg></span></div>
         </a>
-        <a class="pcard pcard--admin" href="login.html?role=admin" data-r>
-          <span class="pcard__lock"><svg width="12" height="12"><use href="#i-lock"/></svg> 2FA</span>
+        <a class="pcard pcard--admin" href="portal/?role=admin" data-r>
+          <span class="pcard__lock"><svg width="12" height="12"><use href="#i-lock"/></svg> ADMIN</span>
           <span class="pcard__ic"><svg width="26" height="26"><use href="#i-shield"/></svg></span>
-          <div><h3>Admin</h3><p>Admissions, batches, fees, staff, reports and access control.</p><span class="pcard__go">Admin console <svg width="16" height="16"><use href="#i-arrow"/></svg></span></div>
+          <div><h3>Admin</h3><p>Approvals, people, timetable, finance, login activity, audit log and academic year.</p><span class="pcard__go">Admin console <svg width="16" height="16"><use href="#i-arrow"/></svg></span></div>
         </a>
       </div>
-      <div class="finder__more"><a class="btn btn--ghost" href="portal.html">Open the interactive portal demo <span class="arr"><svg width="16" height="16"><use href="#i-arrow"/></svg></span></a></div>
+      <div class="finder__more"><a class="btn btn--ghost" href="portal/">Open the Smart Up portal <span class="arr"><svg width="16" height="16"><use href="#i-arrow"/></svg></span></a></div>
     </div>
   </section>
 
@@ -379,7 +372,7 @@
         <details class="qa" data-r><summary>Can my child clear doubts? <span class="qa__pm"><svg width="16" height="16"><use href="#i-plus"/></svg></span></summary><div class="qa__a">Yes — dedicated doubt-clearing sessions, so no question goes unanswered.</div></details>
         <details class="qa" data-r><summary>How do we get started? <span class="qa__pm"><svg width="16" height="16"><use href="#i-plus"/></svg></span></summary><div class="qa__a">Talk to an advisor, or explore the courses above and enrol in a few minutes.</div></details>
         <details class="qa" data-r><summary>Kerala changed its textbooks. Is the syllabus here up to date? <span class="qa__pm"><svg width="16" height="16"><use href="#i-plus"/></svg></span></summary><div class="qa__a">Yes. The chapter lists for Kerala Classes 7–10 come straight from the revised SCERT textbooks (2024 and 2025 editions). CBSE lists include the new NCERT books. Every book shows a label telling you which edition it is. <a class="link-u" href="syllabus.html">Open the syllabus explorer →</a></div></details>
-        <details class="qa" data-r><summary>How do parents sign in? <span class="qa__pm"><svg width="16" height="16"><use href="#i-plus"/></svg></span></summary><div class="qa__a">Parents sign in with their mobile number and a one-time code — no password to remember. The parent screen uses large text and buttons, and family members can help without sharing a password. <a class="link-u" href="login.html?role=parent">Parent sign in →</a></div></details>
+        <details class="qa" data-r><summary>How do parents sign in? <span class="qa__pm"><svg width="16" height="16"><use href="#i-plus"/></svg></span></summary><div class="qa__a">Parents sign in to the Smart Up portal with the username and password given at admission. They see only their own child’s attendance, results, fees and notices, get an alert when a class time changes, and can message teachers or the office. The portal works on any phone and can be added to the home screen. <a class="link-u" href="portal/?role=parent">Open the parent portal →</a></div></details>
       </div>
     </div>
   </section>
@@ -480,7 +473,7 @@
   <div class="wrap">
     <div class="ftr__grid">
       <div>
-        <a class="brand" href="index.html"><svg class="brand__logo" aria-hidden="true"><use href="#logo"/></svg><span>Smart Up</span></a>
+        <a class="brand" href="index.html"><img class="brand__logo" src="assets/img/smartup-logo.png" alt="" width="40" height="35" decoding="async"><span>Smart Up</span></a>
         <p>A place to learn. A way forward. Structured live tuition for Classes 7–12, Kerala State Board (SCERT) and CBSE.</p>
       </div>
       <div>
@@ -492,11 +485,11 @@
       </div>
       <div>
         <h4>Account</h4>
-        <a href="login.html?role=student">Student sign in</a>
-        <a href="login.html?role=parent">Parent sign in</a>
-        <a href="login.html?role=staff">Staff sign in</a>
-        <a href="login.html?role=admin">Admin</a>
-        <a href="portal.html">Portal demo</a>
+        <a href="portal/?role=student">Student sign in</a>
+        <a href="portal/?role=parent">Parent sign in</a>
+        <a href="portal/?role=staff">Staff sign in</a>
+        <a href="portal/?role=admin">Admin</a>
+        <a href="portal/">Smart Up portal</a>
       </div>
       <div>
         <h4>Get in touch</h4>
@@ -510,7 +503,6 @@
       <span>© <span data-year>2026</span> Smart Up. All rights reserved.</span>
       <span>Kerala State Board (SCERT) · CBSE · Classes 7–12</span>
     </div>
-    <p class="concept">Concept redesign prepared for Smart Up. All course descriptions, FAQs and contact details are taken from smartupedu.in.</p>
   </div>
 </footer>
 

@@ -1,0 +1,364 @@
+/* Smart Up portal — demo dataset for one academic year (1 April – 31 March).
+   Every person and record here is fictional. */
+import { today, addDays, dow, eachDay, seeded, avatar, monthKey, parseISO, addMonths, monthStart } from "./util.js";
+
+export function academicYear(ref = today()) {
+  const y = +ref.slice(0, 4), m = +ref.slice(5, 7);
+  const start = m >= 4 ? y : y - 1;
+  return { label: `${start}–${String(start + 1).slice(2)}`, start: `${start}-04-01`, end: `${start + 1}-03-31` };
+}
+
+const MEET = ["https://meet.google.com/qvx-bkpd-rta", "https://meet.google.com/hzt-mmsc-wpe", "https://meet.google.com/ycg-oqfn-kda"];
+
+export function buildSeed() {
+  const T = today();
+  const Y = academicYear(T);
+  const rnd = seeded(20262027);
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const at = (d, hm = "10:00") => new Date(`${d}T${hm}:00`).getTime();
+
+  /* ---------------- batches (classes) ---------------- */
+  const batches = [
+    { id: "b10k", name: "Class 10 · Kerala State", short: "10 Kerala", cls: 10, board: "kerala", stream: null, room: "Room 2", fee: 30000,
+      subjects: { Mathematics: ["Mathematics"], Physics: ["Physics"], Chemistry: ["Chemistry"], Biology: ["Biology"], "Social Science": ["Social Science I", "Social Science II"], English: [] } },
+    { id: "b9c", name: "Class 9 · CBSE", short: "9 CBSE", cls: 9, board: "cbse", stream: null, room: "Room 3", fee: 32000,
+      subjects: { Mathematics: ["Ganita Manjari"], Science: ["Exploration"], "Social Science": ["Understanding Society: India and Beyond"], English: [] } },
+    { id: "b11ks", name: "Plus One · Kerala State · Science", short: "+1 Kerala Sci", cls: 11, board: "kerala", stream: "sci", room: "Room 4", fee: 42000,
+      subjects: { Physics: ["Physics"], Chemistry: ["Chemistry"], Mathematics: ["Mathematics"], Biology: ["Biology (Botany & Zoology)"], "Computer Science": ["Computer Science"] } },
+    { id: "b8k", name: "Class 8 · Kerala State", short: "8 Kerala", cls: 8, board: "kerala", stream: null, room: "Room 1", fee: 24000,
+      subjects: { Mathematics: ["Mathematics"], "Basic Science": ["Basic Science"], "Social Science": ["Social Science"], English: [] } }
+  ];
+
+  /* ---------------- staff ---------------- */
+  const staff = [
+    { id: "t1", name: "Priya Raghavan", designation: "Senior Faculty", subjects: ["Mathematics"], phone: "+91 94470 11021", email: "priya.r@smartup.demo", joined: "2021-06-01", base: 38000, allowance: 4000, qual: "M.Sc. Mathematics, B.Ed." },
+    { id: "t2", name: "Arun Kumar S", designation: "Faculty", subjects: ["Physics", "Science", "Computer Science"], phone: "+91 94470 11022", email: "arun.k@smartup.demo", joined: "2022-04-11", base: 34000, allowance: 3000, qual: "M.Sc. Physics" },
+    { id: "t3", name: "Sreelakshmi V", designation: "Faculty", subjects: ["Chemistry", "Basic Science"], phone: "+91 94470 11023", email: "sree.v@smartup.demo", joined: "2023-06-05", base: 32000, allowance: 3000, qual: "M.Sc. Chemistry, B.Ed." },
+    { id: "t4", name: "Joseph Mathew", designation: "Faculty", subjects: ["Biology"], phone: "+91 94470 11024", email: "joseph.m@smartup.demo", joined: "2022-06-01", base: 33000, allowance: 3000, qual: "M.Sc. Zoology" },
+    { id: "t5", name: "Nisha Abraham", designation: "Faculty", subjects: ["Social Science"], phone: "+91 94470 11025", email: "nisha.a@smartup.demo", joined: "2024-04-08", base: 30000, allowance: 2500, qual: "M.A. History, B.Ed." },
+    { id: "t6", name: "Anjali Das", designation: "Faculty", subjects: ["English"], phone: "+91 94470 11026", email: "anjali.d@smartup.demo", joined: "2023-11-01", base: 30000, allowance: 2500, qual: "M.A. English" }
+  ].map((s, i) => ({ ...s, photo: avatar(s.name, [262, 205, 32, 140, 340, 12][i]), status: "active" }));
+
+  const admins = [{ id: "a1", name: "Thomas Kurian", designation: "Centre Administrator", email: "admin@smartup.demo", phone: "+91 88919 10919", photo: avatar("Thomas Kurian", 280) }];
+
+  /* ---------------- weekly timetable ---------------- */
+  const tt = [];
+  const add = (batchId, d, subject, staffId, start, end, mode = "offline", link = "") => {
+    const b = batches.find(x => x.id === batchId);
+    tt.push({ id: `tt_${batchId}_${d}_${start.replace(":", "")}`, batchId, dow: d, subject, staffId, start, end, mode, link, room: mode === "offline" ? b.room : "" });
+  };
+  // Class 10 Kerala
+  add("b10k", 1, "Mathematics", "t1", "16:00", "17:30"); add("b10k", 1, "Physics", "t2", "17:45", "19:15");
+  add("b10k", 2, "Chemistry", "t3", "16:00", "17:30"); add("b10k", 2, "Social Science", "t5", "17:45", "19:15");
+  add("b10k", 3, "Mathematics", "t1", "16:00", "17:30"); add("b10k", 3, "Biology", "t4", "17:45", "19:15");
+  add("b10k", 4, "Physics", "t2", "16:00", "17:30"); add("b10k", 4, "English", "t6", "17:45", "19:15", "online", MEET[0]);
+  add("b10k", 5, "Mathematics", "t1", "16:00", "17:30"); add("b10k", 5, "Chemistry", "t3", "17:45", "19:15");
+  add("b10k", 6, "Biology", "t4", "09:30", "11:00"); add("b10k", 6, "Social Science", "t5", "11:15", "12:45");
+  // Class 9 CBSE
+  add("b9c", 1, "English", "t6", "16:00", "17:30"); add("b9c", 1, "Mathematics", "t1", "17:45", "19:15");
+  add("b9c", 2, "Science", "t2", "16:00", "17:30"); add("b9c", 2, "Mathematics", "t1", "17:45", "19:15");
+  add("b9c", 3, "Social Science", "t5", "16:00", "17:30"); add("b9c", 3, "Science", "t2", "17:45", "19:15");
+  add("b9c", 4, "Mathematics", "t1", "16:00", "17:30"); add("b9c", 4, "Social Science", "t5", "17:45", "19:15");
+  add("b9c", 5, "English", "t6", "16:00", "17:30"); add("b9c", 5, "Science", "t2", "17:45", "19:15");
+  add("b9c", 6, "Mathematics", "t1", "09:30", "11:00", "online", MEET[1]); add("b9c", 6, "English", "t6", "11:15", "12:45");
+  // Plus One Kerala Science
+  add("b11ks", 1, "Chemistry", "t3", "16:30", "18:00"); add("b11ks", 1, "Biology", "t4", "18:15", "19:45");
+  add("b11ks", 2, "Biology", "t4", "16:30", "18:00"); add("b11ks", 2, "Physics", "t2", "18:15", "19:45");
+  add("b11ks", 3, "Chemistry", "t3", "16:30", "18:00"); add("b11ks", 3, "Mathematics", "t1", "18:15", "19:45");
+  add("b11ks", 4, "Biology", "t4", "16:30", "18:00"); add("b11ks", 4, "Computer Science", "t2", "18:15", "19:45", "online", MEET[2]);
+  add("b11ks", 5, "Biology", "t4", "16:30", "18:00");
+  add("b11ks", 6, "Physics", "t2", "09:30", "11:00"); add("b11ks", 6, "Chemistry", "t3", "11:15", "12:45");
+  // Class 8 Kerala
+  add("b8k", 1, "Social Science", "t5", "16:00", "17:30"); add("b8k", 1, "English", "t6", "17:45", "19:15");
+  add("b8k", 2, "Mathematics", "t1", "16:00", "17:30"); add("b8k", 2, "Basic Science", "t3", "17:45", "19:15");
+  add("b8k", 3, "English", "t6", "16:00", "17:30"); add("b8k", 3, "Social Science", "t5", "17:45", "19:15");
+  add("b8k", 4, "Basic Science", "t3", "16:00", "17:30"); add("b8k", 4, "Mathematics", "t1", "17:45", "19:15");
+  add("b8k", 5, "Social Science", "t5", "16:00", "17:30"); add("b8k", 5, "English", "t6", "17:45", "19:15");
+  add("b8k", 6, "Basic Science", "t3", "09:30", "11:00");
+
+  /* ---------------- holidays ---------------- */
+  const y0 = +Y.start.slice(0, 4);
+  const holidays = {
+    [`${y0}-04-14`]: "Vishu", [`${y0}-05-01`]: "May Day", [`${y0}-08-15`]: "Independence Day",
+    [`${y0}-08-25`]: "Onam break", [`${y0}-08-26`]: "Thiruvonam", [`${y0}-08-27`]: "Onam break",
+    [`${y0}-10-02`]: "Gandhi Jayanti", [`${y0}-11-01`]: "Kerala Piravi", [`${y0}-12-25`]: "Christmas",
+    [`${y0 + 1}-01-01`]: "New Year", [`${y0 + 1}-01-26`]: "Republic Day"
+  };
+  const classStart = addDays(Y.start, 5); // first classes the first Monday-ish after 1 April
+
+  /* ---------------- students & parents ---------------- */
+  const roster = {
+    b10k: ["Ananya Menon", "Aditya Nair", "Fathima Rasheed", "Joel Thomas", "Meera Krishnan", "Arjun Varghese", "Diya Joseph", "Rahul Pillai", "Sneha Babu", "Mohammed Shaan"],
+    b9c: ["Nikhil George", "Aisha Kareem", "Gautham Suresh", "Riya Philip", "Harikrishnan P", "Sara Mathew", "Aman Ali", "Devika Ramesh"],
+    b11ks: ["Abhinav Raj", "Lakshmi Priya", "Basil Joy", "Nandana S", "Irfan Hussain", "Gopika Anil", "Kevin Jose", "Theertha M"],
+    b8k: ["Adhil Muhammed", "Krishnendu R", "Alan Varghese", "Hiba Fathima", "Vaishnav K", "Ann Mariya", "Sidharth Menon"]
+  };
+  const parentNames = {
+    "Ananya Menon": "Rekha Menon", "Nikhil George": "Bindu George"
+  };
+  const students = [], parents = [];
+  let n = 1;
+  Object.entries(roster).forEach(([bid, names]) => names.forEach((name, i) => {
+    const id = n === 1 ? "s1" : bid === "b9c" && i === 0 ? "s2" : `s${n + 100}`;
+    const pid = id === "s1" ? "p1" : id === "s2" ? "p2" : `p${n + 100}`;
+    let joined = classStart;
+    if (name === "Sneha Babu") joined = addDays(classStart, 35);      // joined about a month late
+    if (name === "Alan Varghese") joined = addDays(classStart, 70);  // joined two months late
+    const last = name.split(" ").slice(-1)[0];
+    const pname = parentNames[name] || (rnd() > 0.5 ? "Mr. " : "Mrs. ") + (["Suresh", "Latha", "Joseph", "Shameer", "Divya", "Anil", "Mini", "Biju", "Sindhu", "Rajesh"][Math.floor(rnd() * 10)]) + " " + last;
+    students.push({
+      id, name, batchId: bid, parentId: pid, admNo: `SU-${String(y0).slice(2)}-${String(n).padStart(4, "0")}`,
+      dob: `${y0 - (bid === "b11ks" ? 16 : bid === "b10k" ? 15 : bid === "b9c" ? 14 : 13)}-${String(1 + Math.floor(rnd() * 12)).padStart(2, "0")}-${String(1 + Math.floor(rnd() * 27)).padStart(2, "0")}`,
+      school: pick(["St. Mary's HSS", "Govt. HSS Kakkanad", "Bhavan's Vidya Mandir", "Rajagiri Public School", "Govt. VHSS Thrikkakara", "Holy Family HSS"]),
+      joined, status: "active", ability: 0.45 + rnd() * 0.5, reliability: 0.8 + rnd() * 0.18, createdBy: "a1", approvedBy: "a1", createdAt: at(addDays(joined, -3))
+    });
+    parents.push({ id: pid, name: pname, phone: `+91 9${Math.floor(100000000 + rnd() * 899999999)}`, email: `${pname.split(" ").slice(-2).join(".").toLowerCase().replace(/[^a-z.]/g, "")}@mail.demo`, studentIds: [id], status: "active" });
+    n++;
+  }));
+  // a new admission waiting for admin approval
+  students.push({ id: "s900", name: "Riya Thomas", batchId: "b8k", parentId: "p900", admNo: "SU-PENDING", dob: `${y0 - 13}-02-11`, school: "Assumption HSS", joined: today(), status: "pending", ability: 0.7, reliability: 0.95, createdBy: "t1", createdAt: Date.now() - 3 * 3600e3 });
+  parents.push({ id: "p900", name: "Mrs. Jaya Thomas", phone: "+91 9846012345", email: "jaya.thomas@mail.demo", studentIds: ["s900"], status: "pending" });
+
+  /* ---------------- attendance (per class day) ---------------- */
+  const attendance = {}, attMeta = {};
+  const end = addDays(T, -1);
+  batches.forEach(b => {
+    attendance[b.id] = {};
+    const days = new Set(tt.filter(x => x.batchId === b.id).map(x => x.dow));
+    eachDay(classStart, end, d => {
+      if (!days.has(dow(d)) || holidays[d]) return;
+      const row = {};
+      students.filter(s => s.batchId === b.id && s.status === "active").forEach(s => {
+        if (d < s.joined) { row[s.id] = "NJ"; return; }
+        const r = rnd();
+        row[s.id] = r < s.reliability ? "P" : r < s.reliability + 0.05 ? "L" : "A";
+      });
+      attendance[b.id][d] = row;
+      const first = tt.find(x => x.batchId === b.id && x.dow === dow(d));
+      attMeta[`${b.id}|${d}`] = { by: first.staffId, at: at(d, "17:20") };
+    });
+  });
+
+  /* ---------------- staff check-ins ---------------- */
+  const staffLog = [];
+  eachDay(addDays(T, -45), T, d => {
+    if (holidays[d] || dow(d) === 0) return;
+    staff.forEach(s => {
+      if (!tt.some(x => x.staffId === s.id && x.dow === dow(d))) return;
+      if (d === T) { // today's check-ins for staff whose first class is close or under way
+        const first = tt.filter(x => x.staffId === s.id && x.dow === dow(d)).map(x => x.start).sort()[0];
+        const [h, m] = first.split(":").map(Number); const at25 = h * 60 + m - 25;
+        const now = new Date().getHours() * 60 + new Date().getMinutes();
+        if (now >= at25) staffLog.push({ staffId: s.id, date: d, in: `${String(Math.floor(at25 / 60)).padStart(2, "0")}:${String(at25 % 60).padStart(2, "0")}`, out: "" });
+        return;
+      }
+      const sat = dow(d) === 6;
+      const late = rnd() < 0.1;
+      staffLog.push({ staffId: s.id, date: d, in: sat ? (late ? "09:28" : "09:05") : (late ? "15:58" : "15:35"), out: sat ? "13:05" : "19:40" });
+    });
+  });
+
+  /* ---------------- exams & marks ---------------- */
+  const exams = [];
+  let ex = 1;
+  const unitMonths = [];
+  for (let m = 0; m < 12; m++) unitMonths.push(addMonths(Y.start, m));
+  batches.forEach(b => {
+    Object.keys(b.subjects).forEach((sub, si) => {
+      unitMonths.forEach((ms, mi) => {
+        const date = addDays(ms, 12 + si);
+        const isTerm = mi === 4 || mi === 8; // August (Onam) and December (Christmas)
+        const title = mi === 4 ? "Onam Term Exam" : mi === 8 ? "Christmas Term Exam" : `Unit Test ${mi + 1 - (mi > 4 ? 1 : 0)}`;
+        if (mi === 8) { // Christmas exams: upcoming in mid December
+          const cdate = addDays(ms, 16 + si);
+          exams.push({ id: `e${ex++}`, batchId: b.id, subject: sub, title, type: "term", date: cdate, start: "10:00", max: 100, status: cdate < T ? "completed" : "upcoming", marks: {}, by: tt.find(x => x.batchId === b.id && x.subject === sub)?.staffId || "t1" });
+          return;
+        }
+        if (date >= T || mi > 8) return;
+        const max = isTerm ? 100 : 50;
+        const marks = {};
+        students.filter(s => s.batchId === b.id && s.status === "active" && s.joined <= date).forEach(s => {
+          const v = Math.max(0.12, Math.min(0.99, s.ability + (rnd() - 0.5) * 0.3 + mi * 0.008));
+          marks[s.id] = Math.round(v * max);
+        });
+        exams.push({ id: `e${ex++}`, batchId: b.id, subject: sub, title, type: isTerm ? "term" : "unit", date, start: "16:00", max, status: "published", marks, by: tt.find(x => x.batchId === b.id && x.subject === sub)?.staffId || "t1", publishedAt: at(addDays(date, 3)) });
+      });
+    });
+  });
+  // exam papers already uploaded for the demo child's latest published exams
+  const papers = {};
+  exams.filter(e => e.batchId === "b10k" && e.status === "published").slice(-6).forEach(e => { papers[`${e.id}|s1`] = "demo"; });
+  const paperReq = [];
+  const lastMaths = exams.filter(e => e.batchId === "b10k" && e.subject === "Mathematics" && e.status === "published").slice(-1)[0];
+  const lastPhys = exams.filter(e => e.batchId === "b10k" && e.subject === "Physics" && e.status === "published").slice(-1)[0];
+  if (lastMaths) paperReq.push({ id: "pr1", examId: lastMaths.id, studentId: "s1", by: { role: "parent", ref: "p1" }, at: Date.now() - 86400e3 * 2, status: "approved", decidedBy: "t1", decidedAt: Date.now() - 86400e3 });
+  if (lastPhys) paperReq.push({ id: "pr2", examId: lastPhys.id, studentId: "s1", by: { role: "parent", ref: "p1" }, at: Date.now() - 3600e3 * 5, status: "pending" });
+
+  /* ---------------- invoices & payments ---------------- */
+  const invoices = [], approvals = [];
+  let inv = 1;
+  const modes = ["UPI", "UPI", "Cash", "Card", "Bank transfer"];
+  students.filter(s => s.status === "active").forEach(s => {
+    const b = batches.find(x => x.id === s.batchId);
+    const inst = Math.round(b.fee / 10);
+    for (let m = 0; m < 10; m++) {
+      const ms = addMonths(Y.start, m);
+      if (ms > T) break;
+      if (ms < monthStart(s.joined)) continue;
+      const due = addDays(ms, 14);
+      const id = `inv${inv}`;
+      const rec = { id, no: `SU/${Y.label.replace("–", "-")}/${String(inv).padStart(4, "0")}`, studentId: s.id, title: `Tuition fee · ${parseISO(ms).toLocaleString("en-IN", { month: "long" })} instalment`, items: [{ d: `${b.name} — monthly tuition (instalment ${m + 1} of 10)`, amt: inst }], total: inst, issued: ms, due, status: "unpaid", createdBy: "a1", createdAt: at(ms, "09:00") };
+      const overdueStudent = ["Rahul Pillai", "Gautham Suresh", "Kevin Jose"].includes(s.name);
+      const isCurrent = monthKey(ms) === monthKey(T);
+      if (!isCurrent && !(overdueStudent && m === Math.floor(((parseISO(T) - parseISO(Y.start)) / 86400000) / 30.5) - 1)) {
+        const pd = addDays(ms, Math.floor(rnd() * 12) + 1);
+        rec.status = "paid";
+        rec.payment = { mode: pick(modes), ref: "TXN" + Math.floor(1e9 + rnd() * 8e9), date: pd, amount: inst, by: pick(["t1", "a1"]), at: at(pd, "18:10") };
+        rec.approval = { by: "a1", at: at(addDays(pd, 1), "11:00") };
+      }
+      if (isCurrent && !overdueStudent && s.id !== "s1" && !["Aditya Nair", "Meera Krishnan"].includes(s.name) && rnd() < 0.55 && T > addDays(ms, 1)) {
+        const pd = addDays(ms, 1 + Math.floor(rnd() * Math.max(1, (parseISO(T) - parseISO(ms)) / 864e5 - 1)));
+        rec.status = "paid";
+        rec.payment = { mode: pick(modes), ref: "TXN" + Math.floor(1e9 + rnd() * 8e9), date: pd, amount: inst, by: pick(["t1", "a1"]), at: at(pd, "18:10") };
+        rec.approval = { by: "a1", at: at(pd, "19:30") };
+      }
+      if (isCurrent && ["Aditya Nair", "Meera Krishnan"].includes(s.name)) {
+        rec.status = "pending";
+        rec.payment = { mode: "UPI", ref: "UPI" + Math.floor(1e11 + rnd() * 8e11), date: addDays(T, -1), amount: inst, by: "t1", at: Date.now() - 3600e3 * 20 };
+        approvals.push({ id: `ap${inv}`, type: "payment", ref: id, by: { role: "staff", ref: "t1" }, at: rec.payment.at, status: "pending" });
+      }
+      invoices.push(rec); inv++;
+    }
+  });
+  approvals.push({ id: "ap_new1", type: "account", ref: "s900", by: { role: "staff", ref: "t1" }, at: Date.now() - 3 * 3600e3, status: "pending" });
+
+  /* ---------------- salary (payslips) ---------------- */
+  const payslips = [];
+  staff.forEach(s => {
+    for (let m = 0; m < 12; m++) {
+      const ms = addMonths(Y.start, m);
+      if (monthKey(ms) >= monthKey(T)) break;
+      const pf = Math.round(s.base * 0.12), pt = 200;
+      const lop = rnd() < 0.12 ? Math.round(s.base / 26) : 0;
+      payslips.push({ id: `ps_${s.id}_${monthKey(ms)}`, staffId: s.id, month: monthKey(ms), basic: s.base, allowance: s.allowance, bonus: m === 4 ? 3000 : 0, pf, pt, lop, net: s.base + s.allowance + (m === 4 ? 3000 : 0) - pf - pt - lop, status: "paid", paidOn: addDays(addMonths(ms, 1), 0) });
+    }
+  });
+
+  /* ---------------- schedule change for today (demo of live updates) ---------------- */
+  const overrides = {};
+  const todays = tt.filter(x => x.batchId === "b10k" && x.dow === dow(T));
+  if (todays[0] && !holidays[T]) {
+    const s0 = todays[0];
+    const mins = s0.end.split(":").map(Number).reduce((h, m) => h * 60 + m) + 15;
+    const newEnd = `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+    overrides[`${s0.id}|${T}`] = { end: newEnd, note: "Extended by 15 minutes for revision before the Christmas exam.", by: s0.staffId, at: Date.now() - 2 * 3600e3 };
+  }
+
+  /* ---------------- notices ---------------- */
+  const xmas = exams.filter(e => e.batchId === "b10k" && e.title === "Christmas Term Exam").sort((a, b) => a.date.localeCompare(b.date));
+  const notices = [
+    { id: "n1", title: "Christmas term exams begin " + (xmas[0] ? new Date(xmas[0].date).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "next week"), body: "The full timetable is in Exams. Bring your hall ticket and reach 15 minutes early. Revision classes continue as scheduled.", level: "urgent", batchIds: ["b10k"], roles: ["student", "parent"], by: { role: "staff", ref: "t1" }, at: Date.now() - 26 * 3600e3, until: addDays(T, 10) },
+    { id: "n2", title: "No classes on 25 December", body: "Smart Up will be closed for Christmas. Classes resume on 26 December as per the timetable.", level: "info", batchIds: ["all"], roles: ["student", "parent"], by: { role: "admin", ref: "a1" }, at: Date.now() - 3 * 86400e3, until: `${y0}-12-26` },
+    { id: "n3", title: "Plus One: practical record submission", body: "Submit Chemistry and Physics practical records by Friday.", level: "info", batchIds: ["b11ks"], roles: ["student", "parent"], by: { role: "staff", ref: "t3" }, at: Date.now() - 2 * 86400e3, until: addDays(T, 5) }
+  ];
+
+  /* ---------------- materials uploaded by staff ---------------- */
+  const materials = [
+    { id: "m1", batchId: "b10k", subject: "Mathematics", chapter: "Arithmetic Sequences", title: "Worked examples — sum of n terms", kind: "notes", by: "t1", at: Date.now() - 20 * 86400e3 },
+    { id: "m2", batchId: "b10k", subject: "Physics", chapter: "Sound Waves", title: "Board photo — wave properties summary", kind: "notes", by: "t2", at: Date.now() - 9 * 86400e3 },
+    { id: "m3", batchId: "b10k", subject: "Chemistry", chapter: "Electrochemistry", title: "Practice worksheet (20 questions)", kind: "notes", by: "t3", at: Date.now() - 4 * 86400e3 },
+    { id: "m4", batchId: "b10k", subject: "Mathematics", chapter: "Statistics", title: "Christmas exam revision sheet", kind: "notes", by: "t1", at: Date.now() - 86400e3 }
+  ];
+
+  /* ---------------- feedback, assistance, messages ---------------- */
+  const feedback = [];
+  const comments = ["Very clear explanation", "Please go a bit slower", "Loved the examples", "More practice problems please", "Board work was hard to read", "Great revision session", "", "", ""];
+  eachDay(addDays(T, -30), addDays(T, -1), d => {
+    if (holidays[d]) return;
+    tt.filter(x => x.dow === dow(d)).forEach(x => {
+      const k = Math.floor(rnd() * 3);
+      for (let i = 0; i < k; i++) {
+        const base = x.staffId === "t5" ? 3.4 : x.staffId === "t1" ? 4.5 : 4.1;
+        const r = () => Math.max(1, Math.min(5, Math.round(base + (rnd() - 0.5) * 2)));
+        feedback.push({ id: `fb${feedback.length + 1}`, sessionKey: `${x.id}|${d}`, batchId: x.batchId, subject: x.subject, staffId: x.staffId, date: d, ratings: { overall: r(), clarity: r(), pace: r() }, comment: pick(comments), at: at(d, "19:30") });
+      }
+    });
+  });
+  const assist = [
+    { id: "as1", studentId: "s1", staffId: "t1", subject: "Mathematics", text: "I didn't understand how to find the 20th term when the common difference is negative. Can you explain once more?", status: "answered", at: Date.now() - 3 * 86400e3, replies: [{ from: "staff", ref: "t1", text: "Use xₙ = x₁ + (n−1)d with d negative. I've uploaded worked examples in Study materials → Arithmetic Sequences. We'll do two more in Friday's class.", at: Date.now() - 2.8 * 86400e3 }] },
+    { id: "as2", studentId: "s1", staffId: "t2", subject: "Physics", text: "Could we have an extra doubt session on lenses before the exam?", status: "open", at: Date.now() - 5 * 3600e3, replies: [] }
+  ];
+  const threads = [
+    { id: "th1", kind: "parent-staff", a: { role: "parent", ref: "p1" }, b: { role: "staff", ref: "t1" }, subject: "Ananya — Maths revision plan", priority: "normal", status: "open", msgs: [
+      { from: { role: "parent", ref: "p1" }, text: "Hello ma'am, could you suggest how Ananya should prepare for the Christmas exam in Maths?", at: Date.now() - 2 * 86400e3 },
+      { from: { role: "staff", ref: "t1" }, text: "Hello! She should revise Arithmetic Sequences and Statistics first — the revision sheet is uploaded. Her last unit test was good; focus on speed.", at: Date.now() - 1.9 * 86400e3 }
+    ] },
+    { id: "th2", kind: "staff-admin", a: { role: "staff", ref: "t2" }, b: { role: "admin", ref: "a1" }, subject: "Projector in Room 2 not working", priority: "urgent", status: "open", msgs: [
+      { from: { role: "staff", ref: "t2" }, text: "The projector in Room 2 stopped working during class. I need it for tomorrow's Physics revision with Class 10. Please arrange a replacement.", at: Date.now() - 40 * 60e3 }
+    ] },
+    { id: "th3", kind: "staff-admin", a: { role: "staff", ref: "t5" }, b: { role: "admin", ref: "a1" }, subject: "Leave request — 19 December", priority: "normal", status: "open", msgs: [
+      { from: { role: "staff", ref: "t5" }, text: "Requesting one day of leave on 19 December for a family function. I will take a make-up class on Saturday.", at: Date.now() - 26 * 3600e3 }
+    ] }
+  ];
+  const complaints = [{ id: "c1", parentId: "p1", studentId: "s1", category: "Facilities", priority: "normal", text: "The waiting area for parents gets very crowded at 7:30 PM pick-up.", status: "resolved", at: Date.now() - 40 * 86400e3, response: "Thank you — we have added seating near the entrance and staggered class end times by 15 minutes.", respondedAt: Date.now() - 37 * 86400e3 }];
+  const reviews = [];
+  const plans = [];
+  staff.forEach(s => {
+    const mine = tt.filter(x => x.staffId === s.id);
+    const uniq = [...new Map(mine.map(x => [x.batchId + x.subject, x])).values()];
+    uniq.slice(0, 3).forEach((x, i) => plans.push({ id: `pl_${s.id}_${i}`, staffId: s.id, batchId: x.batchId, subject: x.subject, week: addDays(T, -dow(T) + 1 + (i === 2 ? 7 : 0)), chapter: "", objectives: i === 2 ? "Revision + previous year questions" : "Complete chapter exercises and class test", status: i === 0 ? "done" : "planned" }));
+  });
+  const resources = [
+    { id: "r1", title: "Staff handbook 2026–27", kind: "doc", body: "Working hours, leave policy, conduct, safeguarding and escalation contacts." },
+    { id: "r2", title: "Fee collection policy", kind: "doc", body: "Fees are recorded only against an invoice. Each payment entry needs the receipt or transaction reference and is final only after admin approval." },
+    { id: "r3", title: "Exam & evaluation guidelines", kind: "doc", body: "Unit tests: 50 marks, term exams: 100 marks. Publish marks within 5 working days. Upload answer scripts before publishing." },
+    { id: "r4", title: "Online class checklist", kind: "doc", body: "Share the meeting link in the portal (mandatory), start 5 minutes early, record the session, mark attendance after class." },
+    { id: "r5", title: "SCERT textbooks (official)", kind: "link", url: "https://samagra.kite.kerala.gov.in/" },
+    { id: "r6", title: "NCERT textbooks (official)", kind: "link", url: "https://ncert.nic.in/textbook.php" }
+  ];
+
+  /* ---------------- activity & login history ---------------- */
+  const logins = [];
+  [["staff", "t1"], ["staff", "t3"], ["staff", "t2"], ["parent", "p1"], ["student", "s1"], ["admin", "a1"], ["parent", "p2"], ["student", "s2"], ["staff", "t4"]].forEach(([role, ref], i) => {
+    logins.push({ at: Date.now() - (i + 1) * 47 * 60e3, role, ref, ok: true, device: i % 2 ? "Android · Chrome" : "Windows · Edge" });
+  });
+  logins.push({ at: Date.now() - 5 * 3600e3, role: "parent", ref: null, user: "parent9", ok: false, device: "Android · Chrome" });
+  const audit = [
+    { id: "au1", at: Date.now() - 3 * 3600e3, actor: { role: "staff", ref: "t1" }, action: "Created admission", detail: "Riya Thomas (Class 8 · Kerala State) — sent for admin approval" },
+    { id: "au2", at: Date.now() - 20 * 3600e3, actor: { role: "staff", ref: "t1" }, action: "Recorded payment", detail: "Aditya Nair — UPI — sent for admin approval" },
+    { id: "au3", at: Date.now() - 26 * 3600e3, actor: { role: "staff", ref: "t1" }, action: "Published notice", detail: "Christmas term exams (urgent) → Class 10 · Kerala State" },
+    { id: "au4", at: Date.now() - 2 * 3600e3, actor: { role: "staff", ref: "t1" }, action: "Changed class time", detail: "Class 10 · Kerala State, Mathematics today — end time extended by 15 min" }
+  ];
+  const notifications = [
+    { id: "nt1", to: { role: "parent", ref: "p1" }, text: "Today's Mathematics class now ends 15 minutes later.", at: Date.now() - 2 * 3600e3, read: false, link: "schedule" },
+    { id: "nt2", to: { role: "student", ref: "s1" }, text: "Today's Mathematics class now ends 15 minutes later.", at: Date.now() - 2 * 3600e3, read: false, link: "schedule" },
+    { id: "nt3", to: { role: "parent", ref: "p1" }, text: "Mathematics answer script is ready to view.", at: Date.now() - 86400e3, read: true, link: "papers" }
+  ];
+  const incidents = [{ id: "in1", at: Date.now() - 6 * 86400e3, level: "warning", source: "Sentinel", message: "Online class on Thursday had no meeting link for 10 minutes after a timetable edit.", fix: "Link added by Anjali Das. Online classes now require a link before saving.", status: "resolved" }];
+
+  return {
+    v: 4, seededAt: Date.now(),
+    settings: { name: "Smart Up", branch: "Kakkanad", phone: "+91 88919 10919", year: { ...Y, accessUntil: Y.end, purgeOn: "" }, holidays },
+    batches, staff, admins, students, parents, timetable: tt, overrides, attendance, attMeta, staffLog, logins,
+    exams, papers, paperReq, materials, feedback, fbDone: [], assist, threads, notices, notifications,
+    invoices, approvals, payslips, plans, resources, complaints, reviews, audit, incidents, archives: []
+  };
+}
+
+/* Demo sign-in accounts (passwords are hashed before they are stored). */
+export const DEMO_ACCOUNTS = [
+  { u: "parent1", p: "parent123", role: "parent", ref: "p1" },
+  { u: "parent2", p: "parent123", role: "parent", ref: "p2" },
+  { u: "student1", p: "student123", role: "student", ref: "s1" },
+  { u: "student2", p: "student123", role: "student", ref: "s2" },
+  { u: "staff1", p: "staff123", role: "staff", ref: "t1" },
+  { u: "staff2", p: "staff123", role: "staff", ref: "t2" },
+  { u: "staff3", p: "staff123", role: "staff", ref: "t3" },
+  { u: "staff4", p: "staff123", role: "staff", ref: "t4" },
+  { u: "staff5", p: "staff123", role: "staff", ref: "t5" },
+  { u: "staff6", p: "staff123", role: "staff", ref: "t6" },
+  { u: "admin1", p: "admin123", role: "admin", ref: "a1" },
+  // the admission created by staff that is still waiting for admin approval
+  { u: "riya.thomas", p: "student123", role: "student", ref: "s900", status: "pending" },
+  { u: "9846012345", p: "parent123", role: "parent", ref: "p900", status: "pending" }
+];
