@@ -100,19 +100,21 @@ async function enter() {
   if (u?.mustChange) setTimeout(() => toast("You're using a temporary password. Please change it in My profile.", "urgent", 7000), 800);
 }
 
+function signOut() { D.logout(); location.hash = ""; location.reload(); }
 function renderChrome() {
   const p = D.personOf(D.me);
   $("#side").innerHTML = `
     <a class="brand" href="#/${mod.home}" aria-label="Smart Up portal home"><img src="../assets/img/smartup-logo.png" alt="" width="40" height="35"><span><b>Smart Up</b><small>${esc(portalName())} portal</small></span></a>
     <nav class="nav" aria-label="Portal sections">${mod.nav.map(g => `${g.group ? `<div class="nav__g">${esc(g.group)}</div>` : ""}${g.items.map(it => `<a class="nav__a" href="#/${it.id}" data-nav="${it.id}">${icon(it.icon)}<span>${esc(it.label)}</span><b class="nav__n" data-badge="${it.id}" hidden></b></a>`).join("")}`).join("")}</nav>
-    <div class="side__foot"><div class="yr"><span class="dot"></span>AY ${esc(D.db.settings.year.label)}</div><a class="nav__a" href="../index.html">${icon("back")}<span>Back to website</span></a></div>`;
+    <div class="side__foot"><div class="yr"><span class="dot"></span>AY ${esc(D.db.settings.year.label)}</div><a class="nav__a" href="../index.html">${icon("back")}<span>Back to website</span></a><button type="button" class="nav__a nav__out" data-signout>${icon("logout")}<span>Sign out</span></button></div>`;
   $("#who").innerHTML = `${avatarImg(p, 34)}<span class="who__t"><b>${esc(p?.name || D.me.name)}</b><small>${D.me.role === "staff" ? esc(p?.designation || "Staff") : ROLE_NAME[D.me.role]}${D.me.role === "parent" ? " · " + D.myStudents().map(s => s.name.split(" ")[0]).join(", ") : ""}</small></span>`;
   $("#who").onclick = () => go("profile");
   $("#themeBtn").onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; localStorage.setItem("su-theme", root.dataset.theme); };
   $("#menuBtn").onclick = () => document.body.classList.toggle("nav-open");
   $("#scrim").onclick = () => document.body.classList.remove("nav-open");
   $("#bellBtn").onclick = openBell;
-  $("#logoutBtn").onclick = () => { D.logout(); location.hash = ""; location.reload(); };
+  $("#logoutBtn").onclick = signOut;
+  if (!document.body.dataset.signoutWired) { document.body.dataset.signoutWired = "1"; document.addEventListener("click", e => { if (e.target.closest("[data-signout]")) signOut(); }); }
   updateChrome();
 }
 

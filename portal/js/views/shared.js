@@ -315,7 +315,7 @@ export function profileView(el, extra = "") {
   const u = D.userOf(D.me.role, D.me.ref);
   const large = document.documentElement.classList.contains("large");
   const logins = D.db.logins.filter(l => l.role === D.me.role && l.ref === D.me.ref).slice(0, 6);
-  el.innerHTML = `${head("My profile", "Your details, security and display settings")}
+  el.innerHTML = `${head("My profile", "Your details, security and display settings", `<button class="btn btn--ghost" data-signout>${icon("logout")} Sign out</button>`)}
   <div class="grid g2">
     ${card("", `<div class="prof">${avatarImg(p, 76)}<div><h3>${esc(p.name)}</h3><p class="muted">${esc(p.designation || { parent: "Parent", student: "Student" }[D.me.role] || "")}</p><p class="muted small">Username <code>${esc(u.u)}</code></p></div></div>
       <dl class="kv" style="margin-top:16px">${p.phone ? `<dt>Phone</dt><dd>${esc(p.phone)}</dd>` : ""}${p.email ? `<dt>Email</dt><dd>${esc(p.email)}</dd>` : ""}${p.subjects ? `<dt>Subjects</dt><dd>${esc(p.subjects.join(", "))}</dd>` : ""}${p.qual ? `<dt>Qualification</dt><dd>${esc(p.qual)}</dd>` : ""}${p.joined ? `<dt>Joined</dt><dd>${fmtDate(p.joined)}</dd>` : ""}${p.batchId ? `<dt>Class</dt><dd>${esc(D.batch(p.batchId).name)}</dd><dt>Adm. no.</dt><dd>${esc(p.admNo)}</dd>` : ""}
