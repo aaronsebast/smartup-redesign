@@ -105,7 +105,7 @@
       if (!o.el.isConnected) { owls.splice(i, 1); continue; }
       var r = o.el.getBoundingClientRect();
       if (r.bottom < -50 || r.top > innerHeight + 50 || !r.width) { continue; }
-      o.el.classList.toggle("is-shy", shy);
+      o.el.classList.toggle("is-shy", shy || o.el.hasAttribute("data-sleep") || !!(o.el.parentNode && o.el.parentNode.closest && o.el.parentNode.closest("[data-owl-sleep]")));
       if (focusEl && !shy) {
         var fr = focusEl.getBoundingClientRect();
         var caret = Math.min(fr.width - 8, 12 + (focusEl.value ? focusEl.value.length : 0) * 7.5);

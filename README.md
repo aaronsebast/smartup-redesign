@@ -77,6 +77,19 @@ The router is a weighted phrase model (`portal/js/brain.js`) that runs in the br
 
 **Privacy rule:** every query is scoped to the signed-in user. A parent sees only their own children, a student only themselves, teachers only the classes the admin gave them, office departments no student data at all; changing a URL or calling a function directly is refused.
 
+## Second site — Smart Up Learning (`/learning/`)
+
+A separate, lighter site for the second Smart Up website (smartuplearning.in), live at `/learning/`. It has its own design and pages and shares only the owl logo script and the enquiry hand-off.
+
+- **The owl wakes up** on the first visit (eyes closed, then open and look around), a large owl in the hero with orbiting badges, aurora background, word-by-word headings, counters, tilt cards, a scroll-drawn timeline, an animated parent-portal preview, magnetic buttons, smooth scrolling, a WhatsApp button and a sticky "Book a free demo" bar on phones.
+- **Enquiries go straight to Marketing:** the "Request a call back" form writes into the same enquiry inbox as the main site. Smart Up AI scores it (hot / warm / cold) and shares real customers with the marketing team automatically, with the source "Smart Up Learning website".
+- **Content still to import:** the network of the build session did not allow smartuplearning.in, so the text uses only facts already on the main site. The pictures, videos, descriptions and links from smartuplearning.in still need to be brought in. Contact details (phone, WhatsApp, hours, Kakkanad) should be checked against that site.
+- It can move to its own repository by copying `learning/` plus `assets/js/owl.js`, `assets/vendor/` and `assets/img/smartup-logo.png`. For the enquiry hand-off to keep working without a server, it must stay on the same web address as the portal; in production both post to a server endpoint.
+
+## Living owl logo
+
+`assets/js/owl.js` turns every Smart Up logo image into an SVG owl whose eyes follow the pointer, blink, glance around when idle, watch the field you type in, close while a password is typed, and go cross-eyed up close. It runs on the website, syllabus page, portal (sign-in and every page) and the second site. Printed documents keep the plain logo; *reduce motion* keeps it still.
+
 ## Files
 
 | Path | Purpose |
@@ -98,6 +111,8 @@ The router is a weighted phrase model (`portal/js/brain.js`) that runs in the br
 | `portal/js/views/autopilot.js` · `approve.js` | AI autopilot page and feed; human approvals (admissions for admins, fee approvals for Finance) |
 | `portal/js/assistant.js` · `sentinel.js` | Smart Up AI and the operations agent |
 | `portal/js/ui.js` · `util.js` · `files.js` | Components, charts, helpers, file storage |
+| `learning/` | Second site (Smart Up Learning): `index.html`, `css/learning.css`, `js/learning.js` |
+| `assets/js/owl.js` | Living owl logo used on every page |
 | `portal/manifest.webmanifest` · `portal/sw.js` | Install to home screen; network-first offline cache |
 
 ## Security notes
