@@ -169,9 +169,9 @@ export function exitViewAs() {
   const prev = JSON.parse(sessionStorage.getItem(AKEY) || "null");
   if (!prev || !me?.actor) return null;
   const who = me.name;
+  tx("view-as", d => audit(d, "Returned to admin account", `after viewing as ${who}`)); // before switching, so open pages don't redraw with the wrong person
   sessionStorage.removeItem(AKEY);
   me = prev; sessionStorage.setItem(SKEY, JSON.stringify(prev));
-  tx("view-as", d => audit(d, "Returned to admin account", `after viewing as ${who}`));
   return me;
 }
 export function logout() {

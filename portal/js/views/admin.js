@@ -549,7 +549,7 @@ function findAccount() {
   });
 }
 /** Admin opens anyone's portal without their password (audited, banner on every page). */
-export function openAs(role, ref) { try { D.viewAs(role, ref); location.hash = ""; location.reload(); } catch (e) { toast(e.message, "err"); } }
+export function openAs(role, ref) { try { D.viewAs(role, ref); history.replaceState(null, "", location.pathname); location.reload(); } catch (e) { toast(e.message, "err"); } }
 function accountActions(role, ref, after) {
   const u = D.userOf(role, ref);
   return `<div class="btns" style="margin-top:14px">${u && u.status === "active" ? `<button class="btn btn--primary btn--sm" data-va>${icon("enter")} Open their portal</button>` : ""}${u ? `${u.status === "active" ? `<button class="btn btn--ghost btn--sm" data-dis>${icon("lock")} Disable sign-in</button>` : `<button class="btn btn--ghost btn--sm" data-ena>${icon("check")} Enable sign-in</button>`}<button class="btn btn--ghost btn--sm" data-rpw>${icon("refresh")} Reset password</button>` : ""}<button class="btn btn--ghost btn--sm" data-edt>${icon("edit")} Edit</button><button class="btn btn--danger btn--sm" data-rm>${icon("trash")} Delete</button></div>`;
