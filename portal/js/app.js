@@ -7,7 +7,7 @@ import { initSentinel } from "./sentinel.js";
 
 const ROLE_MOD = { parent: "./views/parent.js", student: "./views/student.js", staff: "./views/staff.js", admin: "./views/admin.js" };
 const ROLE_NAME = { parent: "Parent", student: "Student", staff: "Staff", admin: "Admin" };
-let mod = null, current = null, dirty = false, cleanup = null, seen = new Set(), timers = [];
+let mod = null, modFor = null, current = null, dirty = false, cleanup = null, seen = new Set(), timers = [];
 
 const root = document.documentElement;
 root.dataset.theme = localStorage.getItem("su-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -77,6 +77,7 @@ const portalName = () => { const d = D.deptOf(); return D.me.role === "staff" &&
 async function enter() {
   const dept = D.deptOf();
   mod = await import(D.me.role === "staff" && DEPT_MOD[dept] ? DEPT_MOD[dept] : ROLE_MOD[D.me.role]);
+  modFor = D.me.sid; // this page was built for this session; a switch (view as / back) reloads
   document.body.dataset.dept = D.me.role === "staff" ? dept : "";
   window.__suNav = mod.nav;
   $("#login").hidden = true;
@@ -182,7 +183,7 @@ function route() {
   scrollTo({ top: 0 });
 }
 function renderView(soft) {
-  if (!D.me || !current) return;
+  if (!D.me || !current || D.me.sid !== modFor) return;
   const el = $("#view");
   const y = scrollY;
   try { cleanup?.(); } catch { /* ignore */ }
