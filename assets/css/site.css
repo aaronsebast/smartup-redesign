@@ -668,3 +668,19 @@ html.no-scroll, html.no-scroll body { overflow: hidden !important; }
   .ftr a:hover svg, .social a:hover svg { animation: su-pop .4s ease; }
   .menu-btn:hover svg { animation: su-pop .4s ease; }
 }
+
+/* ---------- living owl (assets/js/owl.js) ---------- */
+.loader__mark .su-owl { position: relative; inset: auto; width: 84px; height: auto; filter: drop-shadow(0 10px 30px rgba(122,69,196,.45)); }
+.brand .su-owl.brand__logo { width: 38px; height: auto; }
+.frame__owl { position: absolute; z-index: 4; left: -34px; top: -30px; width: 104px; transform: translateZ(60px) rotate(-8deg); animation: owlBob 5s ease-in-out infinite; }
+.frame__owl .su-owl { width: 100%; height: auto; filter: drop-shadow(0 18px 30px rgba(20,8,48,.55)); cursor: pointer; }
+.frame__owl::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -16px; height: 12px; border-radius: 50%; background: rgba(10,4,30,.35); filter: blur(6px); animation: owlShadow 5s ease-in-out infinite; }
+@keyframes owlBob { 0%,100% { transform: translateZ(60px) rotate(-8deg) translateY(0) } 50% { transform: translateZ(60px) rotate(-4deg) translateY(-10px) } }
+@keyframes owlShadow { 0%,100% { transform: scale(1); opacity: .9 } 50% { transform: scale(.8); opacity: .5 } }
+.form { position: relative; }
+.form__owl { position: absolute; top: -30px; right: 26px; width: 64px; animation: owlPeek 4s ease-in-out infinite; }
+.form__owl .su-owl { width: 100%; height: auto; filter: drop-shadow(0 10px 18px rgba(70,30,140,.3)); }
+@keyframes owlPeek { 0%,100% { transform: translateY(0) rotate(4deg) } 50% { transform: translateY(-6px) rotate(-2deg) } }
+.ftr .su-owl, footer .su-owl { transition: transform .4s cubic-bezier(.3,1.6,.5,1); }
+@media (max-width: 720px) { .frame__owl { width: 78px; left: -10px; top: -26px; } .form__owl { width: 54px; right: 18px; top: -26px; } }
+@media (prefers-reduced-motion: reduce) { .frame__owl, .frame__owl::after, .form__owl { animation: none !important; } }
