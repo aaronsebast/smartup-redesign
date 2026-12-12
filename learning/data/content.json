@@ -1,0 +1,1573 @@
+{
+ "results": [
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2026-sslc-107",
+   "alt": "Smartup poster announcing 107 Full A+ in SSLC 2026",
+   "name": "107 students with Full A+",
+   "score": "",
+   "meta": "100% pass in SSLC 2026",
+   "kind": "summary"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "results-sslc-2026",
+   "alt": "Smartup SSLC 2026 results chart",
+   "name": "175 students with distinction and above",
+   "score": "",
+   "meta": "114 scored 90% and above · 34 with 9 A+ · 63 with 8 A+ · 72 with 7 A+ · 65 with 6 A+",
+   "kind": "summary"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus One",
+   "img": "result-2026-plus-one-toppers",
+   "alt": "Smartup Plus One 2026 toppers poster",
+   "name": "Plus One 2026 toppers",
+   "score": "",
+   "meta": "Students scoring 90% and above, as published by Smartup",
+   "kind": "summary"
+  },
+  {
+   "year": "2026",
+   "board": "CBSE",
+   "exam": "Class 10 (CBSE)",
+   "img": "results-aysha-palakki",
+   "alt": "Result poster for Aysha Palakki, 96% in CBSE Class 10",
+   "name": "Aysha Palakki",
+   "score": "96%",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "CBSE",
+   "exam": "Class 10 (CBSE)",
+   "img": "result-2026-cbse-shraavan-madhav",
+   "alt": "Result poster for S Shraavan Madhav, 91% in CBSE Class 10",
+   "name": "S Shraavan Madhav",
+   "score": "91%",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "CBSE",
+   "exam": "Class 10 (CBSE)",
+   "img": "result-2026-cbse-ashiq-mohammed",
+   "alt": "Result poster for Ashiq Mohammed, 89% in CBSE Class 10",
+   "name": "Ashiq Mohammed",
+   "score": "89%",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "CBSE",
+   "exam": "Class 10 (CBSE)",
+   "img": "result-2026-cbse-minnah-shamsu",
+   "alt": "Result poster for Minnah Shamsu, 86.8% in CBSE Class 10",
+   "name": "Minnah Shamsu",
+   "score": "86.8%",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "CBSE",
+   "exam": "Class 10 (CBSE)",
+   "img": "result-2026-cbse-muhammed-rayyan",
+   "alt": "Result poster for Muhammed Rayyan, 86% in CBSE Class 10",
+   "name": "Muhammed Rayyan",
+   "score": "86%",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "CBSE",
+   "exam": "Class 10 (CBSE)",
+   "img": "result-2026-cbse-salman-faris",
+   "alt": "Result poster for Salman Faris, 81% in CBSE Class 10",
+   "name": "Salman Faris",
+   "score": "81%",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "CBSE",
+   "exam": "Class 10 (CBSE)",
+   "img": "result-2026-cbse-indrajith-jayakrishnan",
+   "alt": "Result poster for Indrajith Jayakrishnan, 71.4% in CBSE Class 10",
+   "name": "Indrajith Jayakrishnan",
+   "score": "71.4%",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "CBSE",
+   "exam": "Class 10 (CBSE)",
+   "img": "result-2026-cbse-muhammed-safwan",
+   "alt": "Result poster for Muhammed Safwan, 69% in CBSE Class 10",
+   "name": "Muhammed Safwan",
+   "score": "69%",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "CBSE",
+   "exam": "Class 10 (CBSE)",
+   "img": "result-2026-cbse-muhammed-farzan",
+   "alt": "Result poster for Muhammed Farzan, 66.2% in CBSE Class 10",
+   "name": "Muhammed Farzan",
+   "score": "66.2%",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "results-archana",
+   "alt": "Result poster for Archana K.A, 1159 out of 1200 in Plus Two",
+   "name": "Archana K.A",
+   "score": "1159/1200",
+   "meta": "Full A+",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2026-plus-two-afna-navas",
+   "alt": "Result poster for Afna Navas, 1108 out of 1200 in Plus Two",
+   "name": "Afna Navas",
+   "score": "1108/1200",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2026-plus-two-ananya-j",
+   "alt": "Result poster for Ananya J, 1104 out of 1200 in Plus Two",
+   "name": "Ananya J",
+   "score": "1104/1200",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2026-plus-two-aiden-clarence",
+   "alt": "Result poster for Aiden Clarence, 1078 out of 1200 in Plus Two",
+   "name": "Aiden Clarence",
+   "score": "1078/1200",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2026-plus-two-fazlul-fariza",
+   "alt": "Result poster for Fazlul Fariza, 1064 out of 1200 in Plus Two",
+   "name": "Fazlul Fariza",
+   "score": "1064/1200",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2026-plus-two-nidha-noufal",
+   "alt": "Result poster for Nidha Noufal, 1058 out of 1200 in Plus Two",
+   "name": "Nidha Noufal",
+   "score": "1058/1200",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2026-plus-two-mohammed-harshad",
+   "alt": "Result poster for Mohammed Harshad, 1038 out of 1200 in Plus Two",
+   "name": "Mohammed Harshad",
+   "score": "1038/1200",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2026-plus-two-aadhil",
+   "alt": "Result poster for Aadhil, 1030 out of 1200 in Plus Two",
+   "name": "Aadhil",
+   "score": "1030/1200",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2026-plus-two-elvis-christy",
+   "alt": "Result poster for Elvis Christy, 1024 out of 1200 in Plus Two",
+   "name": "Elvis Christy",
+   "score": "1024/1200",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus One",
+   "img": "result-2026-plus-one-haneena-parveen",
+   "alt": "Result poster for Haneena Parveen, 516 out of 520 in Plus One",
+   "name": "Haneena Parveen",
+   "score": "516/520",
+   "meta": "Full A+",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus One",
+   "img": "result-2026-plus-one-alwin-wilson",
+   "alt": "Result poster for Alwin Wilson, 514 out of 520 in Plus One",
+   "name": "Alwin Wilson",
+   "score": "514/520",
+   "meta": "Full A+",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus One",
+   "img": "result-2026-plus-one-hiba-sajeer",
+   "alt": "Result poster for Hiba Sajeer, 506 out of 520 in Plus One",
+   "name": "Hiba Sajeer",
+   "score": "506/520",
+   "meta": "Full A+",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus One",
+   "img": "result-2026-plus-one-thwalib-nasar",
+   "alt": "Result poster for Thwalib Nasar, 500 out of 520 in Plus One",
+   "name": "Thwalib Nasar",
+   "score": "500/520",
+   "meta": "Full A+",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus One",
+   "img": "result-2026-plus-one-athulya",
+   "alt": "Result poster for Athulya, 495 out of 520 in Plus One",
+   "name": "Athulya",
+   "score": "495/520",
+   "meta": "Full A+",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus One",
+   "img": "result-2026-plus-one-muhammed-jahfar",
+   "alt": "Result poster for Muhammed Jahfar, 481 out of 520 in Plus One",
+   "name": "Muhammed Jahfar",
+   "score": "481/520",
+   "meta": "Full A+",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "Plus One",
+   "img": "result-2026-plus-one-aliya-pa",
+   "alt": "Result poster for Aliya P A, 92.5% in Plus One",
+   "name": "Aliya P A",
+   "score": "92.5%",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2026-sslc-shazma-binth-muqthar",
+   "alt": "Result poster for Shazma Binth Muqthar, Full A+ in SSLC 2026",
+   "name": "Shazma Binth Muqthar",
+   "score": "Full A+",
+   "meta": "Palluruthy",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2026-sslc-kailash",
+   "alt": "Result poster for Kailash, Full A+ in SSLC 2026",
+   "name": "Kailash",
+   "score": "Full A+",
+   "meta": "Chullickal",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2026-sslc-mohammed-aamir",
+   "alt": "Result poster for Mohammed Aamir, Full A+ in SSLC 2026",
+   "name": "Mohammed Aamir",
+   "score": "Full A+",
+   "meta": "Chullickal",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2026-sslc-abdulla-aa",
+   "alt": "Result poster for Abdulla A A, Full A+ in SSLC 2026",
+   "name": "Abdulla A A",
+   "score": "Full A+",
+   "meta": "Chullickal",
+   "kind": "poster"
+  },
+  {
+   "year": "2026",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2026-sslc-diya-k-vima",
+   "alt": "Result poster for Diya K Vima, Full A+ in SSLC 2026",
+   "name": "Diya K Vima",
+   "score": "Full A+",
+   "meta": "Chullickal",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2025-sslc-100",
+   "alt": "Smartup poster announcing 100+ Full A+ in SSLC 2025",
+   "name": "100+ students with Full A+",
+   "score": "",
+   "meta": "The fifth year in a row with 100+ Full A+ in SSLC",
+   "kind": "summary"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2025-sslc-hanna-fathima",
+   "alt": "Result poster for Hanna Fathima, Full A+ in SSLC 2025",
+   "name": "Hanna Fathima",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2025-sslc-haneena",
+   "alt": "Result poster for Haneena, Full A+ in SSLC 2025",
+   "name": "Haneena",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2025-sslc-anton-rayen",
+   "alt": "Result poster for Anton Rayen, Full A+ in SSLC 2025",
+   "name": "Anton Rayen",
+   "score": "Full A+",
+   "meta": "Moolamkuzhi",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2025-sslc-sreeranjini",
+   "alt": "Result poster for Sreeranjini, Full A+ in SSLC 2025",
+   "name": "Sreeranjini",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2025-sslc-darsana",
+   "alt": "Result poster for Darsana, Full A+ in SSLC 2025",
+   "name": "Darsana",
+   "score": "Full A+",
+   "meta": "Chullickal",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2025-sslc-farasha-firoz",
+   "alt": "Result poster for Farasha Firoz, Full A+ in SSLC 2025",
+   "name": "Farasha Firoz",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2025-sslc-irine-ann-mary",
+   "alt": "Result poster for Irine Ann Mary, nine A+ in SSLC 2025",
+   "name": "Irine Ann Mary",
+   "score": "9 A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2025-plus-two-angela-ann-fiya",
+   "alt": "Result poster for Angela and Ann Fiya, Full A+ in Plus Two 2025",
+   "name": "Angela and Ann Fiya",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2025-plus-two-aasia-azeez",
+   "alt": "Result poster for Aasia Azeez, Full A+ in Plus Two 2025",
+   "name": "Aasia Azeez",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2025-plus-two-afna-suneer",
+   "alt": "Result poster for Afna Suneer, Full A+ in Plus Two 2025",
+   "name": "Afna Suneer",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2025-plus-two-agnus-manuel",
+   "alt": "Result poster for Agnus Manuel, Full A+ in Plus Two 2025",
+   "name": "Agnus Manuel",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2025-plus-two-amaan-firoz",
+   "alt": "Result poster for Amaan Firoz, Full A+ in Plus Two 2025",
+   "name": "Amaan Firoz",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2025-plus-two-amna-raheem",
+   "alt": "Result poster for Amna Raheem, Full A+ in Plus Two 2025",
+   "name": "Amna Raheem",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2025-plus-two-serin-mayble",
+   "alt": "Result poster for Serin Mayble, Full A+ in Plus Two 2025",
+   "name": "Serin Mayble",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2025-plus-two-amal-antony",
+   "alt": "Result poster for Amal Antony, Full A+ in Plus Two 2025",
+   "name": "Amal Antony",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2025",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2025-plus-two-rugma-ramesh",
+   "alt": "Result poster for Rugma Ramesh, Full A+ in Plus Two 2025",
+   "name": "Rugma Ramesh",
+   "score": "Full A+",
+   "meta": "",
+   "kind": "poster"
+  },
+  {
+   "year": "2024",
+   "board": "State Board",
+   "exam": "Plus One",
+   "img": "result-2024-plus-one-siya-ps",
+   "alt": "Result poster for Siya P.S, 99% in Plus One 2024",
+   "name": "Siya P.S",
+   "score": "99%",
+   "meta": "Full A+ · Palluruthy",
+   "kind": "poster"
+  },
+  {
+   "year": "2024",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2024-sslc-aysha-mohammed-sunil",
+   "alt": "Result poster for Aysha Mohammed Sunil, Full A+ in SSLC 2024",
+   "name": "Aysha Mohammed Sunil",
+   "score": "Full A+",
+   "meta": "Chullickal",
+   "kind": "poster"
+  },
+  {
+   "year": "2024",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2024-sslc-devon-moses",
+   "alt": "Result poster for Devon Moses, Full A+ in SSLC 2024",
+   "name": "Devon Moses",
+   "score": "Full A+",
+   "meta": "Fort Kochi",
+   "kind": "poster"
+  },
+  {
+   "year": "2024",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2024-sslc-haleema-jihan",
+   "alt": "Result poster for Haleema Jihan, nine A+ in SSLC 2024",
+   "name": "Haleema Jihan",
+   "score": "9 A+",
+   "meta": "Chullickal",
+   "kind": "poster"
+  },
+  {
+   "year": "2024",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2024-sslc-muhammed-faris",
+   "alt": "Result poster for Muhammed Faris, seven A+ in SSLC 2024",
+   "name": "Muhammed Faris",
+   "score": "7 A+",
+   "meta": "Chullickal",
+   "kind": "poster"
+  },
+  {
+   "year": "2023",
+   "board": "State Board",
+   "exam": "SSLC",
+   "img": "result-2023-sslc-127",
+   "alt": "Smartup poster announcing 127 Full A+ in SSLC 2023",
+   "name": "127 students with Full A+",
+   "score": "",
+   "meta": "100% pass · 49 with 9 A+ · 45 with 8 A+ · 33 with 7 A+ · 42 with 6 A+",
+   "kind": "summary"
+  },
+  {
+   "year": "2023",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2023-plus-two-aleena-jackson",
+   "alt": "Result poster for Aleena Jackson, Full A+ in Plus Two 2023",
+   "name": "Aleena Jackson",
+   "score": "Full A+",
+   "meta": "Science · Chullickal",
+   "kind": "poster"
+  },
+  {
+   "year": "2023",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2023-plus-two-safri-shajahan",
+   "alt": "Result poster for Safri Shajahan, Full A+ in Plus Two 2023",
+   "name": "Safri Shajahan",
+   "score": "Full A+",
+   "meta": "Science · Palluruthy",
+   "kind": "poster"
+  },
+  {
+   "year": "2023",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2023-plus-two-fahmitha-salim",
+   "alt": "Result poster for Fahmitha Salim, Full A+ in Plus Two 2023",
+   "name": "Fahmitha Salim",
+   "score": "Full A+",
+   "meta": "Science · Chullickal",
+   "kind": "poster"
+  },
+  {
+   "year": "2023",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2023-plus-two-samuel-shibu",
+   "alt": "Result poster for Samuel Shibu, Full A+ in Plus Two 2023",
+   "name": "Samuel Shibu",
+   "score": "Full A+",
+   "meta": "Commerce",
+   "kind": "poster"
+  },
+  {
+   "year": "2023",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2023-plus-two-thansa-hr",
+   "alt": "Result poster for Thansa H R, Full A+ in Plus Two 2023",
+   "name": "Thansa H R",
+   "score": "Full A+",
+   "meta": "Science · Eraveli",
+   "kind": "poster"
+  },
+  {
+   "year": "2023",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2023-plus-two-maksoodha",
+   "alt": "Result poster for Maksoodha, Full A+ in Plus Two 2023",
+   "name": "Maksoodha",
+   "score": "Full A+",
+   "meta": "Science · Eraveli",
+   "kind": "poster"
+  },
+  {
+   "year": "2023",
+   "board": "State Board",
+   "exam": "Plus Two",
+   "img": "result-2023-plus-two-abdul-jezeem",
+   "alt": "Result poster for Abdul Jezeem, Full A+ in Plus Two 2023",
+   "name": "Abdul Jezeem",
+   "score": "Full A+",
+   "meta": "Commerce · Eraveli",
+   "kind": "poster"
+  },
+  {
+   "year": "2020",
+   "board": "State Board",
+   "exam": "Plus One",
+   "img": "timeline-2020-results",
+   "alt": "Result poster for Abhishek N, 97.1% in Plus One",
+   "name": "Abhishek N",
+   "score": "97.1%",
+   "meta": "",
+   "kind": "wide"
+  }
+ ],
+ "faculty": [
+  {
+   "group": "Academic team",
+   "name": "Aflah K. R.",
+   "img": "faculty-aflah-kr",
+   "role": "Academic Head",
+   "qual": "MSc, BEd",
+   "note": "Research published in an Elsevier journal"
+  },
+  {
+   "group": "Academic team",
+   "name": "Avinash Raj",
+   "img": "faculty-avinash-raj",
+   "role": "Academic team",
+   "qual": "MSc"
+  },
+  {
+   "group": "Academic team",
+   "name": "Sajith T S",
+   "img": "faculty-sajith-ts",
+   "role": "Academic team",
+   "qual": "MSc Electronics, MBA"
+  },
+  {
+   "group": "Academic team",
+   "name": "Abhishek K",
+   "img": "faculty-abhishek-k",
+   "role": "Academic team",
+   "qual": "BTech, Electronics and Communication"
+  },
+  {
+   "group": "Academic team",
+   "name": "Manjusha Madhu",
+   "img": "faculty-manjusha-madhu",
+   "role": "Academic team",
+   "qual": "BTech, Electronics and Communication"
+  },
+  {
+   "group": "Academic team",
+   "name": "Fathima Rahfa K",
+   "img": "faculty-fathima-rahfa-k",
+   "role": "Academic team",
+   "qual": "BPharm"
+  },
+  {
+   "group": "Academic team",
+   "name": "Farzana A Naushad",
+   "img": "faculty-farzana-a-naushad",
+   "role": "Academic team",
+   "qual": "Graduate"
+  },
+  {
+   "group": "Academic team",
+   "name": "Asif Ali",
+   "img": "faculty-asif-ali",
+   "role": "Academic team"
+  },
+  {
+   "group": "Academic team",
+   "name": "Saleh Lukman",
+   "img": "faculty-saleh-lukman",
+   "role": "Academic team"
+  },
+  {
+   "group": "Academic team",
+   "name": "Anzaf",
+   "img": "faculty-anzaf",
+   "role": "Academic team"
+  },
+  {
+   "group": "Academic team",
+   "name": "Nebil Navas",
+   "img": "faculty-nebil-navas",
+   "role": "Academic team"
+  },
+  {
+   "group": "Academic team",
+   "name": "Mohammed Shafi V K",
+   "img": "faculty-mohammed-shafi-vk",
+   "role": "Academic team"
+  },
+  {
+   "group": "Academic team",
+   "name": "Rahul V Rajeev",
+   "img": "faculty-rahul-v-rajeev",
+   "role": "Academic team"
+  },
+  {
+   "group": "Mathematics",
+   "name": "Liya Justin",
+   "img": "faculty-liya-justin",
+   "role": "Mathematics",
+   "qual": "MSc, MEd · KTET 2 & 3"
+  },
+  {
+   "group": "Mathematics",
+   "name": "Abdul Ahad A G",
+   "img": "faculty-abdul-ahad-ag",
+   "role": "Mathematics",
+   "qual": "BSc Mathematics"
+  },
+  {
+   "group": "Mathematics",
+   "name": "Anju S Venu",
+   "img": "faculty-anju-s-venu",
+   "role": "Mathematics",
+   "qual": "MSc Mathematics"
+  },
+  {
+   "group": "Mathematics",
+   "name": "Chaitanya Krishna",
+   "img": "faculty-chaitanya-krishna",
+   "role": "Mathematics",
+   "qual": "MSc, BEd (Mathematics)"
+  },
+  {
+   "group": "Physics",
+   "name": "Abhiram",
+   "img": "faculty-abhiram",
+   "role": "Physics",
+   "qual": "MSc, BEd"
+  },
+  {
+   "group": "Physics",
+   "name": "Akza",
+   "img": "faculty-akza",
+   "role": "Physics",
+   "qual": "MSc, BEd"
+  },
+  {
+   "group": "Physics",
+   "name": "Ayanarani K",
+   "img": "faculty-ayanarani-k",
+   "role": "Physics",
+   "qual": "MSc Physics"
+  },
+  {
+   "group": "Physics",
+   "name": "Ijas Ahammed",
+   "img": "faculty-ijas-ahammed",
+   "role": "Physics",
+   "qual": "BSc Physics, BEd"
+  },
+  {
+   "group": "Chemistry",
+   "name": "Anjali Anand",
+   "img": "faculty-anjali-anand",
+   "role": "Chemistry",
+   "qual": "MSc Chemistry, BEd · KTET 2 & 3"
+  },
+  {
+   "group": "Chemistry",
+   "name": "Jishnu T K",
+   "img": "faculty-jishnu-tk",
+   "role": "Chemistry",
+   "qual": "MSc Chemistry"
+  },
+  {
+   "group": "Chemistry",
+   "name": "Manjima Manoj",
+   "img": "faculty-manjima-manoj",
+   "role": "Chemistry",
+   "qual": "MSc Chemistry"
+  },
+  {
+   "group": "Chemistry",
+   "name": "Nair Akhila Suresh",
+   "img": "faculty-nair-akhila-suresh",
+   "role": "Chemistry",
+   "qual": "MSc Chemistry, BEd"
+  },
+  {
+   "group": "Chemistry",
+   "name": "Mohammed Bilal K S",
+   "img": "faculty-mohammed-bilal-ks",
+   "role": "Chemistry",
+   "qual": "BSc Chemistry"
+  },
+  {
+   "group": "Biology",
+   "name": "Hunais N K",
+   "img": "faculty-hunais-nk",
+   "role": "Botany",
+   "qual": "MSc Botany",
+   "note": "Aligarh Muslim University"
+  },
+  {
+   "group": "Biology",
+   "name": "Noorniza",
+   "img": "faculty-noorniza",
+   "role": "Biology",
+   "qual": "MSc Life Sciences"
+  },
+  {
+   "group": "Biology",
+   "name": "Akhinesh R Prakash",
+   "img": "faculty-akhinesh-r-prakash",
+   "role": "Medical entrance",
+   "note": "Three years of medical entrance coaching"
+  },
+  {
+   "group": "Commerce",
+   "name": "Salih P R",
+   "img": "faculty-salih-pr",
+   "role": "Commerce",
+   "qual": "BCom"
+  },
+  {
+   "group": "Commerce",
+   "name": "Ibrahim",
+   "img": "faculty-ibrahim",
+   "role": "Commerce",
+   "qual": "MCom (pursuing)"
+  },
+  {
+   "group": "Commerce",
+   "name": "Muhzeen P A",
+   "img": "faculty-muhzeen-pa",
+   "role": "Commerce",
+   "qual": "BBA"
+  },
+  {
+   "group": "Humanities",
+   "name": "Rohith Krishna A",
+   "img": "faculty-rohith-krishna-a",
+   "role": "Humanities",
+   "qual": "MA Applied Sociology",
+   "note": "University first rank holder"
+  },
+  {
+   "group": "Humanities",
+   "name": "Ranjith P S",
+   "img": "faculty-ranjith-ps",
+   "role": "Humanities",
+   "qual": "MA Archaeology"
+  },
+  {
+   "group": "Humanities",
+   "name": "Farhana Naushad",
+   "img": "faculty-farhana-naushad",
+   "role": "Academic team",
+   "qual": "MA"
+  }
+ ],
+ "timeline": [
+  {
+   "year": "2014",
+   "title": "Smartup is founded",
+   "story": "Smartup opens its first branch in Kochi with 63 students.",
+   "stat": "63 students",
+   "imgs": [
+    {
+     "img": "timeline-2014-branch",
+     "alt": "Students studying in Smartup's first branch, 2014"
+    },
+    {
+     "img": "timeline-2014-independence",
+     "alt": "Smartup students at an Independence Day parade, 2014"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2015",
+   "title": "Growing the first classroom",
+   "story": "Teachers' Day is celebrated as the student community grows past 130.",
+   "stat": "130+ students",
+   "imgs": [
+    {
+     "img": "timeline-2015-teachers-day",
+     "alt": "Students lighting candles on Teachers' Day, 2015"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2016",
+   "title": "Honoured for contribution to education",
+   "story": "Smartup receives an award for its educational and social work in Kochi, presented by Kerala Assembly Speaker P. Sreeramakrishnan.",
+   "stat": "2 centres",
+   "imgs": [
+    {
+     "img": "timeline-2016-award",
+     "alt": "Poster announcing Smartup's award from the Kerala Assembly Speaker, 2016"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2017",
+   "title": "A new branch at Chullickal",
+   "story": "A third centre opens as Smartup reaches 550+ students.",
+   "stat": "3 centres",
+   "imgs": [
+    {
+     "img": "timeline-2017-chullickal",
+     "alt": "Opening of the new Smartup branch at Chullickal, 2017"
+    },
+    {
+     "img": "timeline-2017-christmas",
+     "alt": "Christmas celebration at Smartup, 2017"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2018",
+   "title": "The first Coffee With Chairman",
+   "story": "Coffee With Chairman (CWC) begins: a mentoring session where students meet the chairman. Smartup grows to 7 centres.",
+   "stat": "1,600+ students",
+   "imgs": [
+    {
+     "img": "timeline-2018-cwc-1",
+     "alt": "A speaker on stage at the first Coffee With Chairman session, 2018"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2019",
+   "title": "Shoot the Drugs, and a festival online",
+   "story": "The first season of Shoot the Drugs brings sport and anti-drug awareness together, and an online arts festival keeps students creating.",
+   "stat": "15,000 students",
+   "imgs": [
+    {
+     "img": "timeline-2019-shoot-the-drugs",
+     "alt": "Students celebrating at Shoot the Drugs season 1, 2019"
+    },
+    {
+     "img": "timeline-2019-kalolsavam",
+     "alt": "Newspaper report on Smartup's online arts festival, 2019"
+    },
+    {
+     "img": "timeline-2019-results",
+     "alt": "Smartup board results poster, 2019"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2020",
+   "title": "Results that speak",
+   "story": "Board results stay strong, including Abhishek N's 97.1% in Plus One.",
+   "stat": "25,000+ students",
+   "imgs": [
+    {
+     "img": "timeline-2020-results",
+     "alt": "Result poster for Abhishek N, 97.1% in Plus One, 2020"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2021",
+   "title": "Interactive panel classes arrive",
+   "story": "Smartup launches the first interactive panel classes in West Kochi, inaugurated by K. J. Maxy MLA on 14 June 2021.",
+   "stat": "",
+   "imgs": [
+    {
+     "img": "timeline-2021-interactive-panel",
+     "alt": "Poster for the launch of interactive panel classes, June 2021"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2022",
+   "title": "Shoot the Drugs makes the news",
+   "story": "Kerala Kaumudi covers the Shoot the Drugs sports tournament.",
+   "stat": "",
+   "imgs": [
+    {
+     "img": "timeline-2022-kaumudi",
+     "alt": "Shoot the Drugs tournament winners with their trophy, as pictured in Kerala Kaumudi, 2022"
+    }
+   ],
+   "link": "https://keralakaumudi.com/news/news.php?id=919001&u=local-news-ernakulam"
+  },
+  {
+   "year": "2023",
+   "title": "Celebrating together",
+   "story": "Smartup students march together on Independence Day.",
+   "stat": "",
+   "imgs": [
+    {
+     "img": "timeline-2023-independence",
+     "alt": "Smartup students in an Independence Day rally, 2023"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2024",
+   "title": "Shoot the Drugs, season 6",
+   "story": "Shoot the Drugs returns for its sixth season, from 21 to 31 December.",
+   "stat": "",
+   "imgs": [
+    {
+     "img": "timeline-2024-shoot-the-drugs-6",
+     "alt": "Poster for Shoot the Drugs season 6"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2025",
+   "title": "Champions and journeys",
+   "story": "Another Shoot the Drugs season crowns its champions, and students travel together on a study tour.",
+   "stat": "",
+   "imgs": [
+    {
+     "img": "timeline-2025-shoot-the-drugs",
+     "alt": "Shoot the Drugs champions on the field, 2025"
+    },
+    {
+     "img": "timeline-2025-tour",
+     "alt": "Smartup students on a study tour, 2025"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "2026",
+   "title": "107 Full A+ and a new chapter",
+   "story": "107 students score Full A+ in SSLC 2026. Talent Eve celebrates achievers, Coffee With Chairman reaches its 18th edition, and Smartup opens a new office with a new brand.",
+   "stat": "9 centres",
+   "imgs": [
+    {
+     "img": "timeline-2026-talent-eve",
+     "alt": "Graduates celebrating on stage at Talent Eve, 2026"
+    },
+    {
+     "img": "timeline-2026-cwc-18",
+     "alt": "Coffee With Chairman, 18th edition, 2026"
+    },
+    {
+     "img": "timeline-2026-new-office",
+     "alt": "Opening of Smartup's new office, 2026"
+    }
+   ],
+   "link": ""
+  },
+  {
+   "year": "Next",
+   "title": "Vision 2030",
+   "story": "Mentoring students beyond Class 12, through higher education and into careers — and bringing 500+ Smartup-mentored professionals together on one stage in 2030.",
+   "stat": "",
+   "imgs": [],
+   "link": ""
+  }
+ ],
+ "life": [
+  {
+   "title": "Talent Eve 7.0",
+   "cat": "Talent Eve",
+   "meta": "Talent Eve · 2026",
+   "text": "Smartup's award night and arts festival: Crown Awards for achievers, performances from students and a graduation stage for every batch.",
+   "shots": [
+    {
+     "img": "life-talent-eve-stage",
+     "alt": "Graduating students in gowns on the Talent Eve stage"
+    },
+    {
+     "img": "life-talent-eve-award",
+     "alt": "A student receiving a Crown Award at Talent Eve"
+    },
+    {
+     "img": "life-talent-eve-crown",
+     "alt": "Crown Award presentation at Talent Eve"
+    },
+    {
+     "img": "life-talent-eve-dance",
+     "alt": "Students performing a dance at Talent Eve"
+    },
+    {
+     "img": "life-talent-eve-guitar",
+     "alt": "A student playing guitar on the Talent Eve stage"
+    },
+    {
+     "img": "life-talent-eve-band",
+     "alt": "A student band performing at Talent Eve"
+    }
+   ],
+   "yt": [
+    "W7a4CxsJHTA"
+   ]
+  },
+  {
+   "title": "Shoot the Drugs",
+   "cat": "Shoot the Drugs",
+   "meta": "Since 2019 · season 7 in 2025",
+   "text": "A football and throwball tournament for juniors and seniors that carries an anti-drug message to students and families.",
+   "shots": [
+    {
+     "img": "timeline-2025-shoot-the-drugs",
+     "alt": "Shoot the Drugs champions on the field"
+    },
+    {
+     "img": "life-std-march",
+     "alt": "Teams marching on the final day of Shoot the Drugs"
+    },
+    {
+     "img": "life-std-matchday",
+     "alt": "Shoot the Drugs matchday result poster"
+    },
+    {
+     "img": "timeline-2019-shoot-the-drugs",
+     "alt": "Students celebrating at Shoot the Drugs season 1, 2019"
+    }
+   ],
+   "yt": [
+    "_xb6qBGeQ4E"
+   ]
+  },
+  {
+   "title": "Coffee With Chairman",
+   "cat": "Coffee With Chairman",
+   "meta": "Since 2018 · 18 editions",
+   "text": "Mentoring sessions led by Chairman Mohamed Rayees, where students talk about goals, discipline and confidence.",
+   "shots": [
+    {
+     "img": "timeline-2026-cwc-18",
+     "alt": "Coffee With Chairman, 18th edition"
+    },
+    {
+     "img": "timeline-2018-cwc-1",
+     "alt": "The first Coffee With Chairman session, 2018"
+    }
+   ],
+   "yt": [
+    "5_wOmNJIBVM"
+   ]
+  },
+  {
+   "title": "JWALA 2025: an awakening against drug addiction",
+   "cat": "Workshops & academics",
+   "meta": "2025",
+   "text": "An awareness programme against drug addiction, led by Chairman Mohamed Rayees.",
+   "shots": [],
+   "yt": [
+    "-GbYk75Qupk"
+   ]
+  },
+  {
+   "title": "EDX: Kochi's first educational conclave",
+   "cat": "Workshops & academics",
+   "meta": "2024",
+   "text": "Smartup's educational conclave, held alongside Talent Eve.",
+   "shots": [
+    {
+     "img": "life-edx",
+     "alt": "EDX, Kochi's first educational conclave, poster"
+    }
+   ],
+   "yt": [
+    "SAEchdn17j8"
+   ]
+  },
+  {
+   "title": "Interactive panel classes",
+   "cat": "Workshops & academics",
+   "meta": "2021",
+   "text": "Smartup brought interactive panel classes to West Kochi.",
+   "shots": [
+    {
+     "img": "timeline-2021-interactive-panel",
+     "alt": "Poster for the launch of interactive panel classes, June 2021"
+    }
+   ],
+   "yt": []
+  },
+  {
+   "title": "Onam",
+   "cat": "Celebrations",
+   "meta": "2019",
+   "text": "Flower carpets, games and a festive day together.",
+   "shots": [
+    {
+     "img": "timeline-2019-onam",
+     "alt": "Onam flower carpet made by Smartup students"
+    }
+   ],
+   "yt": [
+    "zwUf7ZLEj9o"
+   ]
+  },
+  {
+   "title": "Independence Day",
+   "cat": "Celebrations",
+   "meta": "Every year",
+   "text": "Students march together on Independence Day.",
+   "shots": [
+    {
+     "img": "timeline-2023-independence",
+     "alt": "Smartup students in an Independence Day rally, 2023"
+    },
+    {
+     "img": "timeline-2014-independence",
+     "alt": "Smartup students at an Independence Day parade, 2014"
+    }
+   ],
+   "yt": []
+  },
+  {
+   "title": "Christmas and New Year",
+   "cat": "Celebrations",
+   "meta": "2017",
+   "text": "Music and celebration at the end of the year.",
+   "shots": [
+    {
+     "img": "timeline-2017-christmas",
+     "alt": "Christmas celebration at Smartup, 2017"
+    }
+   ],
+   "yt": []
+  },
+  {
+   "title": "Teachers' Day",
+   "cat": "Celebrations",
+   "meta": "2015",
+   "text": "Students thank their teachers.",
+   "shots": [
+    {
+     "img": "timeline-2015-teachers-day",
+     "alt": "Students lighting candles on Teachers' Day, 2015"
+    }
+   ],
+   "yt": []
+  },
+  {
+   "title": "Study tours and camps",
+   "cat": "Trips & camps",
+   "meta": "2019–2026",
+   "text": "Trips and camps where batches learn and travel together.",
+   "shots": [
+    {
+     "img": "timeline-2026-camp",
+     "alt": "Students at a Smartup camp, 2026"
+    },
+    {
+     "img": "timeline-2025-tour",
+     "alt": "Smartup students on a study tour, 2025"
+    },
+    {
+     "img": "timeline-2019-tour",
+     "alt": "Smartup students on a study tour, 2019"
+    }
+   ],
+   "yt": []
+  }
+ ],
+ "alumni": [
+  {
+   "name": "Mufeedha",
+   "meta": "Batch of 2020–21 · MBBS, final year, GMC Calicut",
+   "img": "alumni-mufeedha",
+   "alt": "Mufeedha in a white coat at her medical college"
+  },
+  {
+   "name": "Rusfidha",
+   "meta": "Batch of 2020 · BDS, final year, Annoor Dental College",
+   "img": "alumni-rusfidha",
+   "alt": "Rusfidha standing on a college veranda"
+  },
+  {
+   "name": "Dylan",
+   "meta": "Batch of 2020–21 · Marine engineer",
+   "img": "alumni-dylan",
+   "alt": "Dylan in his white marine officer uniform at the harbour"
+  },
+  {
+   "name": "Ameen",
+   "meta": "Batch of 2020–21 · Lecturer, Holy Grace Polytechnic College",
+   "img": "alumni-ameen",
+   "alt": "Ameen seated at his desk in an office"
+  },
+  {
+   "name": "Zamreen",
+   "meta": "Batch of 2018–19 · Freelance safety consultant",
+   "img": "alumni-zamreen",
+   "alt": "Zamreen standing in a garden courtyard"
+  }
+ ],
+ "videos": [
+  {
+   "id": "Fb2Qcs9kkVY",
+   "t": "Plus Two Economics — live class",
+   "cat": "Live classes",
+   "short": false
+  },
+  {
+   "id": "jf5HtSXHmt4",
+   "t": "Plus One Economics — live class",
+   "cat": "Live classes",
+   "short": false
+  },
+  {
+   "id": "mZa6x2qrC_0",
+   "t": "Plus Two Maths — SAY exam live class",
+   "cat": "Live classes",
+   "short": false
+  },
+  {
+   "id": "T8EmJ9Re3pc",
+   "t": "Plus Two Chemistry — question paper workout",
+   "cat": "Exam preparation",
+   "short": false
+  },
+  {
+   "id": "mOc4Q_RR2WI",
+   "t": "Plus One Physics — question paper workout",
+   "cat": "Exam preparation",
+   "short": false
+  },
+  {
+   "id": "XTPZG0OjQsg",
+   "t": "Class 10 State Maths — question paper workout",
+   "cat": "Exam preparation",
+   "short": false
+  },
+  {
+   "id": "m5kSWBaJWKM",
+   "t": "SSLC 2026 live",
+   "cat": "Exam preparation",
+   "short": false
+  },
+  {
+   "id": "Aypb_y7umfo",
+   "t": "Physics in a football kick: impulse",
+   "cat": "Short lessons",
+   "short": true,
+   "cover": "yt-cover-1"
+  },
+  {
+   "id": "c4ktcuFK8Ik",
+   "t": "How memory pathways reactivate",
+   "cat": "Short lessons",
+   "short": true,
+   "cover": "yt-cover-2"
+  },
+  {
+   "id": "IN6jKzWjz-0",
+   "t": "Does everything feel important while you study?",
+   "cat": "Short lessons",
+   "short": true,
+   "cover": "yt-cover-3"
+  },
+  {
+   "id": "aJ8xJ3GdIVw",
+   "t": "Learning combinations",
+   "cat": "Short lessons",
+   "short": true,
+   "cover": "yt-cover-4"
+  },
+  {
+   "id": "qY8-oiF6U8g",
+   "t": "Maths during a power cut",
+   "cat": "Short lessons",
+   "short": true,
+   "cover": "yt-cover-5"
+  },
+  {
+   "id": "6TnxqTfDG0A",
+   "t": "Toppers Talk, episode 1: Alfiya Jennath",
+   "cat": "Toppers Talk",
+   "short": false
+  },
+  {
+   "id": "5GslTzK3O6Q",
+   "t": "Toppers Talk, episode 2: Fiza Farshad",
+   "cat": "Toppers Talk",
+   "short": false
+  },
+  {
+   "id": "besmcr_hsBw",
+   "t": "Toppers Talk, episode 3: Hayden Mathew",
+   "cat": "Toppers Talk",
+   "short": false
+  },
+  {
+   "id": "A7BneqCcDCw",
+   "t": "Toppers Talk, episode 4: Amna Raheem",
+   "cat": "Toppers Talk",
+   "short": false
+  },
+  {
+   "id": "5_wOmNJIBVM",
+   "t": "Words from our Chairman",
+   "cat": "From the Chairman",
+   "short": false
+  },
+  {
+   "id": "4dgcjAnpKvQ",
+   "t": "What is Smartup's Vision 2030?",
+   "cat": "From the Chairman",
+   "short": false
+  },
+  {
+   "id": "l0FZLS4fKmo",
+   "t": "Vision 2026–2027",
+   "cat": "From the Chairman",
+   "short": false
+  },
+  {
+   "id": "_5vb0VMhKp4",
+   "t": "Introducing Smartup online classes",
+   "cat": "From the Chairman",
+   "short": false
+  },
+  {
+   "id": "W7a4CxsJHTA",
+   "t": "Talent Eve 7.0 highlights",
+   "cat": "Events",
+   "short": false
+  },
+  {
+   "id": "iXelMSWc0UI",
+   "t": "Crown Award: success stories",
+   "cat": "Events",
+   "short": false
+  },
+  {
+   "id": "_xb6qBGeQ4E",
+   "t": "Shoot the Drugs, season 6",
+   "cat": "Events",
+   "short": false
+  },
+  {
+   "id": "zwUf7ZLEj9o",
+   "t": "Onam celebration 2019",
+   "cat": "Events",
+   "short": false
+  }
+ ],
+ "parentVideos": [
+  {
+   "id": "l4oi_UBHYcU",
+   "t": "Parent and student feedback: Aadhidev, Class 8 CBSE",
+   "short": false
+  },
+  {
+   "id": "xwVKwCIg6ek",
+   "t": "Smartup through a parent's eyes",
+   "short": true,
+   "cover": "yt-cover-6"
+  },
+  {
+   "id": "HNCb1u9fAbQ",
+   "t": "Parent feedback on Smartup classes",
+   "short": true,
+   "cover": "yt-cover-7"
+  },
+  {
+   "id": "cUi0yBbeOmg",
+   "t": "How are the Smartup classes?",
+   "short": true,
+   "cover": "yt-cover-8"
+  },
+  {
+   "id": "fhqdKP_9anA",
+   "t": "From exam fear to exam confidence",
+   "short": true,
+   "cover": "yt-cover-9"
+  }
+ ]
+}
