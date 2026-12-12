@@ -86,6 +86,12 @@ async function enter() {
   document.title = `${portalName()} portal · Smart Up`;
   seen = new Set(D.myNotifications().map(n => n.id));
   renderChrome();
+  const va = $("#viewas");
+  if (D.me.actor) {
+    va.hidden = false; document.body.classList.add("is-viewas");
+    va.innerHTML = `<span class="viewas__i">${icon("eye")}</span><span class="viewas__t"><b>Viewing as ${esc(D.me.name)}</b><small>${esc(portalName())} portal · opened by ${esc(D.me.actor.name)} (admin) · everything you do here is recorded in the activity log</small></span><button class="btn btn--sm viewas__b" id="vaBack">${icon("back")} Back to admin</button>`;
+    $("#vaBack").onclick = () => { D.exitViewAs(); location.hash = "#/people"; location.reload(); };
+  } else { va.hidden = true; document.body.classList.remove("is-viewas"); }
   initAssistant({ go, role: D.me.role });
   if (!location.hash || location.hash === "#") history.replaceState(null, "", "#/" + mod.home);
   route();

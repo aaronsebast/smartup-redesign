@@ -1,5 +1,6 @@
 /* Staff (teacher) portal. Teachers work only with the classes they teach. */
 import * as D from "../db.js";
+import { heroize as _hero } from "../ui.js";
 import { $, $$, esc, fmtDate, fmtTime, fmtMonth, today, addDays, monthStart, addMonths, ago, money, pct, grade, fmtStamp, monthKey, dow, toMin, isURL } from "../util.js";
 import { icon, card, empty, pill, status, stat, tabs, table, wireTables, modal, formModal, field, sel, toast, avatarImg, confirm1, attDot, attBar, attLegend, hbars, columns, line, pickAndStore, openFile, printDoc, ATT_LABEL } from "../ui.js";
 import { head, sessRow, daysList, materialsView, messagesView, noticeList, profileView, stars, showPaper } from "./shared.js";
@@ -163,17 +164,35 @@ export function scriptsModal(e, after) {
   const studs = D.db.students.filter(s => s.batchId === e.batchId && s.status === "active" && s.joined <= e.date);
   const reqs = D.db.paperReq.filter(r => r.examId === e.id);
   const m = modal({
-    title: `Answer scripts · ${e.subject} · ${e.title}`, kicker: "Parents and students can view a script only after requesting it and your approval", wide: true,
+    title: `Answer papers & reviews · ${e.subject} · ${e.title}`, kicker: "Upload the answer paper and write a review — the child and parent see it with your suggestions", wide: true,
     body: `${reqs.length ? card("Requests", `<ul class="list">${reqs.map(r => `<li><div class="list__main"><b>${esc(D.student(r.studentId).name)}</b><small>${esc(D.nameOf(r.by))} (${r.by.role}) · ${ago(r.at)}</small></div>${r.status === "pending" ? `<div class="btns"><button class="btn btn--ok btn--sm" data-ok="${r.id}">Share</button><button class="btn btn--ghost btn--sm" data-no="${r.id}">Decline</button></div>` : status(r.status)}</li>`).join("")}</ul>`) + "<div style='height:12px'></div>" : ""}
-      ${table([{ l: "Student", r: s => `<b>${esc(s.name)}</b>` }, { l: "Marks", cls: "r", r: s => e.marks[s.id] !== undefined ? `${e.marks[s.id]}/${e.max}` : "—" }, { l: "Script", r: s => D.db.papers[`${e.id}|${s.id}`] ? `${pill("Uploaded", "ok")} <button class="link small" data-view="${s.id}">View</button>` : pill("Not uploaded") }, { l: "Upload scan / photo", r: s => `<label class="btn btn--ghost btn--sm">${icon("upload")} Choose<input type="file" accept="application/pdf,image/*" capture="environment" data-up="${s.id}" hidden></label>` }], studs, { dense: true })}`,
+      ${table([{ l: "Student", r: s => `<b>${esc(s.name)}</b>` }, { l: "Marks", cls: "r", r: s => e.marks[s.id] !== undefined ? `${e.marks[s.id]}/${e.max}` : "—" }, { l: "Script", r: s => D.db.papers[`${e.id}|${s.id}`] ? `${pill("Uploaded", "ok")} <button class="link small" data-view="${s.id}">View</button>` : pill("Not uploaded") }, { l: "Upload scan / photo", r: s => `<label class="btn btn--ghost btn--sm">${icon("upload")} Choose<input type="file" accept="application/pdf,image/*" capture="environment" data-up="${s.id}" hidden></label>` }, { l: "Review for the child", r: s => { const rv = D.reviewOf(e.id, s.id); return `<button class="btn btn--${rv ? "soft" : "primary"} btn--sm" data-rv="${s.id}">${icon(rv ? "check" : "chat")} ${rv ? "Edit review" : "Write review"}</button>`; } }], studs, { dense: true })}`,
     onMount(el, close) {
       $$("[data-up]", el).forEach(i => i.onchange = async () => { try { const f = await pickAndStore(i); D.attachPaper(e.id, i.dataset.up, f.id); toast("Answer script uploaded."); close(); scriptsModal(e, after); } catch (ex) { toast(ex.message, "err"); } });
       $$("[data-view]", el).forEach(b => b.onclick = () => showPaper(e, D.student(b.dataset.view)));
+      $$("[data-rv]", el).forEach(b => b.onclick = () => { close(); reviewModal(e, D.student(b.dataset.rv), () => scriptsModal(e, after)); });
       $$("[data-ok]", el).forEach(b => b.onclick = () => { try { D.decidePaper(b.dataset.ok, true); toast("Shared with the family."); close(); scriptsModal(e, after); } catch (ex) { toast(ex.message, "err"); } });
       $$("[data-no]", el).forEach(b => b.onclick = () => { D.decidePaper(b.dataset.no, false); toast("Request declined."); close(); scriptsModal(e, after); });
     }
   });
   return m;
+}
+/** Teacher writes a review of one child's exam paper: what went well, what to improve, suggestions. */
+export function reviewModal(e, s, after) {
+  const rv = D.reviewOf(e.id, s.id) || {};
+  const m = e.marks[s.id], p = m != null ? Math.round((m / e.max) * 100) : null;
+  const hasPaper = !!D.db.papers[`${e.id}|${s.id}`];
+  const tip = p == null ? "" : p >= 80 ? "Strong paper — praise the method and suggest stretch questions." : p >= 60 ? "Good effort — point out where marks were lost and one habit to fix." : "Be encouraging — pick the two most important gaps and give a simple plan.";
+  formModal({
+    title: `Review · ${s.name}`, kicker: `${e.subject} · ${e.title}${p != null ? ` · ${m}/${e.max} (${p}%)` : ""}`, submitLabel: rv.at ? "Update review" : "Send to child & parent", wide: true,
+    note: "The student and parent are notified. Keep it kind and specific.",
+    fields: `${tip ? `<p class="aisug aisug--academic" style="margin:0 0 12px"><span class="aisug__i">${icon("spark")}</span><span class="aisug__t"><b>Smart Up AI tip</b><small>${esc(tip)}</small></span></p>` : ""}
+      ${field("Overall remark", `<input name="remarks" maxlength="200" value="${esc(rv.remarks || "")}" placeholder="e.g. Good improvement since the last test">`)}
+      <div class="row">${field("What went well", `<textarea name="strengths" maxlength="800" placeholder="e.g. Clear diagrams, correct method">${esc(rv.strengths || "")}</textarea>`)}${field("To improve", `<textarea name="improve" maxlength="800" placeholder="e.g. Units missing in final answers">${esc(rv.improve || "")}</textarea>`)}</div>
+      ${field("Suggestions (what to do next)", `<textarea name="suggestions" maxlength="800" placeholder="e.g. Redo exercise 3.2 and time yourself">${esc(rv.suggestions || "")}</textarea>`)}
+      <label class="chk"><input type="checkbox" name="share" ${rv.share !== false ? "checked" : ""} ${hasPaper ? "" : "disabled"}> Share the answer paper with the child and parent${hasPaper ? "" : " (upload the paper first)"}</label>`,
+    submit(d) { D.saveReview(e.id, s.id, { ...d, share: !!d.share }); toast(`Review sent to ${s.name.split(" ")[0]} and the parent.`); after?.(); }
+  });
 }
 export function examModal(batchIds, after, subjectsOf = mySubjects) {
   formModal({
@@ -190,18 +209,18 @@ export function examModal(batchIds, after, subjectsOf = mySubjects) {
 export function paymentModal(inv, after) {
   const s = D.student(inv.studentId);
   formModal({
-    title: "Record a payment", kicker: `${inv.no} · ${s.name}`, submitLabel: "Send for admin approval",
+    title: "Record a payment", kicker: `${inv.no} · ${s.name}`, submitLabel: "Send to Finance for approval",
     note: `Fees can be updated <b>only against an invoice</b>. This payment is marked <b>Awaiting approval</b> until the administrator verifies it (second confirmation). The receipt is issued after approval.`,
     fields: `<dl class="kv"><dt>Invoice</dt><dd class="mono">${esc(inv.no)}</dd><dt>For</dt><dd>${esc(inv.title)}</dd><dt>Amount</dt><dd>${money(inv.total)}</dd><dt>Due</dt><dd>${fmtDate(inv.due)}</dd></dl>
       <div class="row">${field("Payment mode", sel("mode", ["UPI", "Cash", "Card", "Bank transfer", "Cheque"]))}${field("Date received", `<input type="date" name="date" value="${today()}" max="${today()}" required>`)}</div>
       ${field("Receipt no. / transaction reference", `<input name="ref" required minlength="4" maxlength="40" placeholder="e.g. UPI 412345678901">`)}
       <label class="chk"><input type="checkbox" name="ok" required><span>I have received ${money(inv.total)} and checked the reference.</span></label>`,
-    submit(d) { if (!d.ok) throw new Error("Please confirm you received the amount."); D.recordPayment(inv.id, d); toast("Payment recorded — waiting for admin approval."); after?.(); }
+    submit(d) { if (!d.ok) throw new Error("Please confirm you received the amount."); D.recordPayment(inv.id, d); toast("Payment recorded — sent to Finance for approval."); after?.(); }
   });
 }
 export function invoiceModal(studentList, after) {
   formModal({
-    title: "Create an invoice", submitLabel: D.me.role === "admin" ? "Issue invoice" : "Send for admin approval", wide: true,
+    title: "Create an invoice", submitLabel: D.me.role === "admin" ? "Issue invoice" : "Send to Finance for approval", wide: true,
     note: D.me.role === "admin" ? "The invoice is issued to the parent immediately." : "Invoices created by staff are issued after the administrator approves them.",
     fields: `<div class="row">${field("Student", sel("studentId", studentList.map(s => [s.id, `${s.name} · ${D.batch(s.batchId).short}`])))}${field("Title", `<input name="title" value="Tuition fee" required>`)}${field("Due date", `<input type="date" name="due" value="${addDays(today(), 14)}" required>`)}</div>
       ${[1, 2, 3].map(i => `<div class="row">${field(`Item ${i}`, `<input name="d${i}" ${i === 1 ? 'required value="Monthly tuition"' : 'placeholder="Optional — e.g. Study material kit"'}>`)}${field("Amount (₹)", `<input type="number" name="a${i}" min="0" step="1" ${i === 1 ? "required" : ""}>`)}</div>`).join("")}`,
@@ -367,7 +386,7 @@ export const views = {
         { l: "Date", r: e => `${fmtDate(e.date, { day: true, noYear: true })}<br><small class="muted">${fmtTime(e.start)}</small>` },
         { l: "Status", r: e => status(e.status === "upcoming" && e.date < today() ? "completed" : e.status) },
         { l: "Entered", cls: "r", r: e => `${Object.keys(e.marks).length}/${D.db.students.filter(s => s.batchId === e.batchId && s.status === "active" && s.joined <= e.date).length}` },
-        { l: "", r: e => `<div class="btns" style="justify-content:flex-end">${e.date <= today() ? `<button class="btn btn--soft btn--sm" data-marks="${e.id}">${icon("edit")} Marks</button>` : `<button class="btn btn--ghost btn--sm" data-resched="${e.id}">${icon("calendar")} Reschedule</button>`}${Object.keys(e.marks).length ? `<button class="btn btn--ghost btn--sm" data-rank="${e.id}">${icon("trend")} Ranking</button><button class="btn btn--ghost btn--sm" data-scripts="${e.id}">${icon("file")} Scripts</button>` : ""}</div>` }
+        { l: "", r: e => `<div class="btns" style="justify-content:flex-end">${e.date <= today() ? `<button class="btn btn--soft btn--sm" data-marks="${e.id}">${icon("edit")} Marks</button>` : `<button class="btn btn--ghost btn--sm" data-resched="${e.id}">${icon("calendar")} Reschedule</button>`}${Object.keys(e.marks).length ? `<button class="btn btn--ghost btn--sm" data-rank="${e.id}">${icon("trend")} Ranking</button><button class="btn btn--ghost btn--sm" data-scripts="${e.id}">${icon("chat")} Papers &amp; reviews</button>` : ""}</div>` }
       ], list, { searchable: true, empty: tab === "open" ? "No pending exams." : "Nothing published yet." }))}`;
       $("#fb", el).onchange = e => { bf = e.target.value; render(); };
       $$("[data-tab]", el).forEach(x => x.onclick = () => { tab = x.dataset.tab; render(); });
@@ -461,7 +480,7 @@ export const views = {
       const inv = D.invoicesFor(studs.map(s => s.id));
       const groups = { unpaid: inv.filter(i => i.status === "unpaid"), pending: inv.filter(i => i.status === "pending" || i.status === "draft"), paid: inv.filter(i => i.status === "paid") };
       el.innerHTML = `${head("Fees (invoices)", "Fees are updated only through invoices. Every payment you record needs the administrator's approval before it counts as paid.", `<button class="btn btn--primary" data-newinv>${icon("plus")} Create invoice</button>`)}
-      <div class="stats">${stat("Unpaid", groups.unpaid.length, money(groups.unpaid.reduce((a, i) => a + i.total, 0)), groups.unpaid.some(i => i.due < today()) ? "bad" : "warn", "wallet")}${stat("Awaiting admin approval", groups.pending.length, money(groups.pending.reduce((a, i) => a + i.total, 0)), "info", "clock")}${stat("Paid (verified)", groups.paid.length, money(groups.paid.reduce((a, i) => a + i.total, 0)), "ok", "check")}</div>
+      <div class="stats">${stat("Unpaid", groups.unpaid.length, money(groups.unpaid.reduce((a, i) => a + i.total, 0)), groups.unpaid.some(i => i.due < today()) ? "bad" : "warn", "wallet")}${stat("Awaiting Finance approval", groups.pending.length, money(groups.pending.reduce((a, i) => a + i.total, 0)), "info", "clock")}${stat("Paid (verified)", groups.paid.length, money(groups.paid.reduce((a, i) => a + i.total, 0)), "ok", "check")}</div>
       ${tabs([["unpaid", "Unpaid", groups.unpaid.length], ["pending", "Awaiting approval", groups.pending.length], ["paid", "Paid", groups.paid.length]], f)}
       ${card("", table([
         { l: "Invoice", r: i => `<b class="mono">${esc(i.no)}</b><br><small class="muted">${esc(i.title)}</small>` },
@@ -591,3 +610,15 @@ export function feedbackReport(el, fb, title, sub) {
   ${card("Recent comments (anonymous)", comments.length ? `<ul class="list">${comments.map(f => `<li><span class="stat__i">${icon("chat")}</span><div class="list__main"><b>“${esc(f.comment)}”</b><small>${esc(f.subject)} · ${esc(D.batch(f.batchId)?.short)} · ${fmtDate(f.date, { noYear: true })}</small></div>${stars(f.ratings.overall)}</li>`).join("")}</ul>` : empty("No comments yet."))}`;
   wireTables(el);
 }
+
+{ const h = views.home; views.home = (el, params, ctx) => {
+  h(el, params, ctx);
+  if (D.me.role !== "staff") return;
+  const me = D.me.ref, t = new Date().toISOString().slice(0, 10);
+  const cls = D.sessions({ staffId: me }, t, t).filter(x => !x.cancelled).length;
+  const qs = D.db.assist.filter(a => a.staffId === me && a.status === "open").length;
+  const recent = D.db.exams.filter(e => e.by === me && e.status === "published" && Date.now() - (e.publishedAt || 0) < 30 * 864e5);
+  const noRev = recent.reduce((a, e) => a + Object.keys(e.marks).filter(sid => !D.db.examReviews?.[`${e.id}|${sid}`]).length, 0);
+  const mine = D.db.tickets.filter(x => x.reporter.role === "staff" && x.reporter.ref === me && x.status !== "done");
+  _hero(el, `You have <b>${cls} class${cls === 1 ? "" : "es"}</b> today${qs ? `, <b>${qs}</b> student question${qs === 1 ? "" : "s"} waiting` : ""}${noRev ? ` and <b>${noRev}</b> recent paper${noRev === 1 ? "" : "s"} to review (Exams → Answer papers & reviews)` : ""}.${mine.length ? ` Your ${mine.length === 1 ? "request is" : mine.length + " requests are"} with ${[...new Set(mine.map(x => D.REQ_DEPTS[D.tdept(x)]))].join(" & ")}.` : ""} Need something? Ask Smart Up AI in plain words — it sends it to the right team.`);
+}; }

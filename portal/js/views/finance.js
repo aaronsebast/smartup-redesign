@@ -6,12 +6,15 @@ import { icon, card, empty, stat, pill, table, wireTables, formModal, field, sel
 import { plView, payrollPrepare, ticketsView } from "./ops.js";
 import { views as staffViews } from "./staff.js";
 import { head } from "./shared.js";
+import { approvalsView } from "./approve.js";
+import { heroize } from "../ui.js";
 
 export const home = "home";
 const drafts = () => D.db.payslips.filter(p => ["draft", "rejected"].includes(p.status));
 export const nav = [
   { items: [
     { id: "home", label: "Profit & loss", icon: "chart" },
+    { id: "approvals", label: "Fee approvals", icon: "shield", badge: () => D.approvalsForMe().filter(a => a.status === "pending").length, urgent: () => D.approvalsForMe().some(a => a.status === "pending") },
     { id: "payroll", label: "Payroll", icon: "briefcase", badge: () => drafts().length, urgent: () => drafts().some(p => p.status === "rejected") },
     { id: "expenses", label: "Income & expenses", icon: "wallet" },
     { id: "fees", label: "Fee collection", icon: "receipt" },
@@ -37,6 +40,7 @@ export const views = {
     $("[data-exp]", el).onclick = () => expenseModal(() => views.home(el));
   },
   payroll(el, params, ctx) { payrollPrepare(el, params, ctx); },
+  approvals(el, params, ctx) { approvalsView(el, params, ctx); },
   expenses(el, params, ctx) {
     const month = params.m || "";
     const months = [...new Set(D.db.expenses.map(e => monthKey(e.date)))].sort().reverse();
@@ -65,7 +69,7 @@ export const views = {
     });
     const overdue = inv.filter(i => i.status === "unpaid" && i.due < t).sort((a, b) => a.due.localeCompare(b.due));
     const months = []; for (let m = D.db.settings.year.start; m <= t; m = addMonths(m, 1)) months.push(monthKey(m));
-    el.innerHTML = `${head("Fee collection", "Approved fee payments by class and month. Payments are recorded by staff against invoices and become final only after admin approval.")}
+    el.innerHTML = `${head("Fee collection", "Approved fee payments by class and month. Payments are recorded by staff against invoices and become final only after Finance approves them (Fee approvals).")}
     <div class="stats">${stat("Collected this year", money(inv.filter(i => i.status === "paid").reduce((a, i) => a + i.total, 0)), "", "ok", "rupee")}${stat("Awaiting approval", money(inv.filter(i => i.status === "pending").reduce((a, i) => a + i.total, 0)), `${inv.filter(i => i.status === "pending").length} payments`, "info", "shield")}${stat("Overdue", money(overdue.reduce((a, i) => a + i.total, 0)), `${overdue.length} invoices`, overdue.length ? "bad" : "ok", "alert")}</div>
     <div class="grid g2">${card("By class", table([{ l: "Class", r: r => `<b>${esc(r.b.short)}</b>` }, { l: "Billed", cls: "r", r: r => money(r.billed) }, { l: "Collected", cls: "r", r: r => money(r.paid) }, { l: "Due", cls: "r", r: r => money(r.due) }, { l: "Rate", cls: "r", r: r => (r.billed ? Math.round((r.paid / r.billed) * 100) : 0) + "%" }], byClass, { dense: true, csv: "fees-by-class" }))}
     ${card("Collected by month", hbars(months.map(m => { const v = inv.filter(i => i.status === "paid" && i.payment && monthKey(i.payment.date) === m).reduce((a, i) => a + i.total, 0); return { label: fmtMonth(m + "-01").slice(0, 3), value: v, max: Math.max(1, ...months.map(mm => inv.filter(i => i.status === "paid" && i.payment && monthKey(i.payment.date) === mm).reduce((a, i) => a + i.total, 0))), note: money(v), tone: "ok" }; })))}</div>
@@ -85,3 +89,9 @@ function expenseModal(after, kind = "expense") {
     submit(d) { D.addExpense(d); toast(inc ? "Income saved." : "Expense saved."); after?.(); }
   });
 }
+
+{ const h = views.home; views.home = (el, params, ctx) => {
+  h(el, params, ctx);
+  const ap = D.approvalsForMe().filter(a => a.status === "pending").length, rq = D.ticketsForMe().filter(t => !["done", "returned"].includes(t.status)).length, dr = drafts().length;
+  heroize(el, `${ap ? `<b>${ap} fee approval${ap === 1 ? "" : "s"}</b> waiting for you` : "No fee approvals waiting"}${rq ? ` · <b>${rq}</b> finance request${rq === 1 ? "" : "s"} (sent by Smart Up AI or the admin)` : ""}${dr ? ` · ${dr} payslip draft${dr === 1 ? "" : "s"}` : ""}. Ask me to explain any payslip line.`);
+}; }

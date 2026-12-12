@@ -6,6 +6,7 @@ import { ticketsView, ticketRow, wireTickets } from "./ops.js";
 import { views as staffViews } from "./staff.js";
 import { runChecks, healthScore } from "../sentinel.js";
 import { head } from "./shared.js";
+import { heroize } from "../ui.js";
 
 export const home = "home";
 const active = () => D.ticketsForMe().filter(t => t.status !== "done");
@@ -50,3 +51,9 @@ export const views = {
   salary: (el, params, ctx) => staffViews.salary(el, params, ctx),
   profile: (el, params, ctx) => staffViews.profile(el, params, ctx)
 };
+
+{ const h = views.home; views.home = (el, params, ctx) => {
+  h(el, params, ctx);
+  const a = active(), urg = a.filter(t => t.priority === "urgent").length, ai = a.filter(t => t.ai?.auto).length, late = a.filter(D.ticketOverdue).length;
+  heroize(el, a.length ? `<b>${a.length} ticket${a.length === 1 ? "" : "s"}</b> open${urg ? `, <b>${urg} urgent</b>` : ""}${late ? ` · <b>${late}</b> past 3 days` : ""}. Smart Up AI sent ${ai} of them straight to you. Ask me “how to fix …” for step-by-step guides.` : "No open tickets — all fixed. Ask me “how to fix …” any time for step-by-step guides.");
+}; }

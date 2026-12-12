@@ -1,6 +1,8 @@
 /* Smart Up portal — demo dataset for one academic year (1 April – 31 March).
    Every person and record here is fictional. */
 import { today, addDays, dow, eachDay, seeded, avatar, monthKey, parseISO, addMonths, monthStart } from "./util.js";
+import { chaptersOf } from "./materials.js";
+import { scoreLead } from "./brain.js";
 
 export function academicYear(ref = today()) {
   const y = +ref.slice(0, 4), m = +ref.slice(5, 7);
@@ -134,7 +136,7 @@ export function buildSeed() {
       id, name, batchId: bid, parentId: pid, admNo: `SU-${String(y0).slice(2)}-${String(n).padStart(4, "0")}`,
       dob: `${y0 - (bid === "b12kc" ? 17 : bid === "b11ks" ? 16 : bid === "b10k" ? 15 : bid === "b9c" ? 14 : 13)}-${String(1 + Math.floor(rnd() * 12)).padStart(2, "0")}-${String(1 + Math.floor(rnd() * 27)).padStart(2, "0")}`,
       school: pick(["St. Mary's HSS", "Govt. HSS Kakkanad", "Bhavan's Vidya Mandir", "Rajagiri Public School", "Govt. VHSS Thrikkakara", "Holy Family HSS"]),
-      joined, status: "active", ability: 0.45 + rnd() * 0.5, reliability: 0.8 + rnd() * 0.18, createdBy: "a1", approvedBy: "a1", createdAt: at(addDays(joined, -3))
+      joined, status: "active", ability: name === "Ananya Menon" ? (rnd(), 0.74) : 0.45 + rnd() * 0.5, reliability: 0.8 + rnd() * 0.18, createdBy: "a1", approvedBy: "a1", createdAt: at(addDays(joined, -3))
     });
     parents.push({ id: pid, name: pname, phone: `+91 9${Math.floor(100000000 + rnd() * 899999999)}`, email: `${pname.split(" ").slice(-2).join(".").toLowerCase().replace(/[^a-z.]/g, "")}@mail.demo`, studentIds: [id], status: "active" });
     n++;
@@ -206,11 +208,16 @@ export function buildSeed() {
         if (date >= T || mi > 8) return;
         const max = isTerm ? 100 : 50;
         const marks = {};
+        const chs = chaptersOf(b, sub).map(c => c.name);
+        const unitNo = mi + 1 - (mi > 4 ? 1 : 0);
+        const covers = isTerm ? [] : chs.length ? chs.slice(Math.floor(((unitNo - 1) * chs.length) / 10), Math.max(Math.floor(((unitNo - 1) * chs.length) / 10) + 1, Math.floor((unitNo * chs.length) / 10))) : [`Unit ${unitNo}`];
+        const chSkill = {}; covers.forEach((c, ci) => { chSkill[c] = (rnd() - 0.5) * 0.35; });
         students.filter(s => s.batchId === b.id && s.status === "active" && s.joined <= date).forEach(s => {
-          const v = Math.max(0.12, Math.min(0.99, s.ability + (rnd() - 0.5) * 0.3 + mi * 0.008));
+          const sk = covers.length ? covers.reduce((a, c) => a + chSkill[c], 0) / covers.length : 0;
+          const v = Math.max(0.12, Math.min(0.99, s.ability + sk * 0.6 + (rnd() - 0.5) * 0.24 + mi * 0.008));
           marks[s.id] = Math.round(v * max);
         });
-        exams.push({ id: `e${ex++}`, batchId: b.id, subject: sub, title, type: isTerm ? "term" : "unit", date, start: "16:00", max, status: "published", marks, by: tt.find(x => x.batchId === b.id && x.subject === sub)?.staffId || "t1", publishedAt: at(addDays(date, 3)) });
+        exams.push({ id: `e${ex++}`, batchId: b.id, subject: sub, title: isTerm || !chs.length ? title : `${title} · ${covers[0]}`, chapters: covers, type: isTerm ? "term" : "unit", date, start: "16:00", max, status: "published", marks, by: tt.find(x => x.batchId === b.id && x.subject === sub)?.staffId || "t1", publishedAt: at(addDays(date, 3)) });
       });
     });
   });
@@ -388,6 +395,8 @@ export function buildSeed() {
     const L = { id: `ld${i + 1}`, at: atL, lastAt: atL, source: i < 6 ? "Website enquiry form" : pick(sources), name, phone: `+91 90000 ${String(10000 + i * 137).slice(0, 5)}`, email: rnd() < 0.4 ? name.toLowerCase().replace(/[^a-z]+/g, ".") + "@mail.demo" : "",
       interest: pick(interests), question: pick(questions), studentName: rnd() < 0.5 ? pick(["Arya", "Nevin", "Diya", "Adwaith", "Sana", "Alan", "Gowri", "Ishaan"]) + " " + name.split(" ").slice(-1)[0] : "", school: "",
       status: "pending", shared: false, claimedBy: null, calls: 0, history: [{ at: atL, by: { role: "system", ref: null }, action: "Enquiry received", remark: "" }] };
+    L.ai = { ...scoreLead(L), at: atL };
+    if (i < 3 && L.ai.customer) { L.shared = true; L.sharedAt = atL + 60e3; L.sharedBy = "ai"; L.lastAt = L.sharedAt; L.history.push({ at: L.sharedAt, by: { role: "ai", ref: null }, action: "Sent to marketing by Smart Up AI", remark: `${L.ai.temp.toUpperCase()} lead (${L.ai.score}/100)${L.ai.why.length ? " — " + L.ai.why.join(", ") : ""}. ${L.ai.tip}` }); }
     if (i >= 3) { L.shared = true; L.sharedAt = atL + 3600e3; L.sharedBy = "a1"; L.history.push({ at: L.sharedAt, by: { role: "admin", ref: "a1" }, action: "Sent to marketing team", remark: "" }); L.lastAt = L.sharedAt; }
     if (i >= 10) {
       const who = mk[i % 4]; const t1 = atL + (2 + rnd() * 20) * 3600e3;
@@ -399,7 +408,26 @@ export function buildSeed() {
       if (i < 14) L.lastAt = Date.now() - (0.3 + rnd()) * 864e5; // recently followed up, not overdue
     }
     return L;
-  }).sort((a, b) => b.at - a.at);
+  });
+  { // one enquiry that isn't a customer: the AI keeps it with the admins
+    const atV = Date.now() - 2.2 * 3600e3;
+    const V = { id: "ld_vendor", at: atV, lastAt: atV, source: "Website enquiry form", name: "BrightAds Digital", phone: "+91 90000 55501", email: "hello@brightads.demo", interest: "Help me choose", question: "We offer SEO, Instagram ads and website design for coaching centres. Can we schedule a call?", studentName: "", school: "", status: "pending", shared: false, claimedBy: null, calls: 0, history: [{ at: atV, by: { role: "system", ref: null }, action: "Enquiry received", remark: "" }] };
+    V.ai = { ...scoreLead(V), at: atV }; V.history.push({ at: atV + 30e3, by: { role: "ai", ref: null }, action: "Kept for the admins", remark: V.ai.why.join(", ") });
+    leads.push(V);
+  }
+  leads.sort((a, b) => b.at - a.at);
+
+  /* ---------------- teacher reviews of exams ---------------- */
+  const examReviews = {};
+  const REV = [
+    ["Neat working and correct method in most questions.", "Lost marks on units and the last step of long answers.", "Re-do the textbook exercise questions of this chapter, timing yourself — 20 minutes for the long answers. Write units in every final answer."],
+    ["Good understanding of the concepts; diagrams are clear.", "Two definitions were incomplete and one numerical was left out.", "Make a one-page summary of definitions and revise it before every class. Attempt every question — partial marks count."],
+    ["Strong start — first section fully correct.", "Careless mistakes in calculation under time pressure.", "Practise 10 mixed problems daily for a week and check each answer once before moving on."]
+  ];
+  students.filter(st => st.status === "active").slice(0, 12).forEach((st, si) => {
+    const mine = exams.filter(e => e.batchId === st.batchId && e.status === "published" && e.marks[st.id] != null).sort((a, b) => b.date.localeCompare(a.date)).slice(0, si < 3 ? 3 : 1);
+    mine.forEach((e, k) => { const [a, b2, c] = REV[(si + k) % REV.length]; papers[`${e.id}|${st.id}`] ||= "demo"; examReviews[`${e.id}|${st.id}`] = { examId: e.id, studentId: st.id, remarks: `${Math.round((e.marks[st.id] / e.max) * 100)}% — ${a}`, strengths: a, improve: b2, suggestions: c, share: true, by: e.by, at: Date.now() - (k + 1) * 2.5 * 864e5, seen: k > 0 }; });
+  });
 
   /* ---------------- IT support tickets ---------------- */
   const tickets = [
@@ -413,6 +441,30 @@ export function buildSeed() {
     { id: "tk5", dept: "marketing", title: "Prepare Christmas crash-course poster and WhatsApp message", detail: "10-day Christmas revision crash course for Classes 10 and 12 (Kerala & CBSE). Need a poster for Instagram/WhatsApp status and a message to send to old enquiries.", priority: "normal", reporter: { role: "admin", ref: "a1" }, at: Date.now() - 0.6 * 864e5, forwardedBy: "a1", forwardedAt: Date.now() - 0.6 * 864e5, status: "open", claimedBy: null,
       history: [{ at: Date.now() - 0.6 * 864e5, by: { role: "admin", ref: "a1" }, action: "Sent to Marketing" }] }
   ];
+  /* Smart Up AI autopilot: staff requests it was sure about went straight to the right team */
+  const NAMES = { it: "IT support", finance: "Finance", marketing: "Marketing" };
+  const autoRoute = (thId, tkId, dept, conf, reasons, title, extra = {}) => {
+    const th = threads.find(x => x.id === thId), at0 = th.msgs[0].at;
+    th.ai = { dept, confidence: conf, urgent: th.priority === "urgent", reasons };
+    th.ticketId = tkId;
+    th.msgs.push({ from: { role: "ai", ref: null }, text: `Smart Up AI read this and sent it to the ${NAMES[dept]} team. They have been notified; you'll hear back when it's done. (Wrong team? The team can press "Report an error" and an admin will look at it.)`, at: at0 + 20e3 });
+    tickets.unshift({ id: tkId, dept, title, detail: th.msgs[0].text, priority: th.priority, reporter: th.a, threadId: thId, at: at0, forwardedBy: "ai", forwardedAt: at0 + 20e3, status: "open", claimedBy: null,
+      ai: { dept, confidence: conf, followed: true, auto: true, reasons },
+      history: [{ at: at0 + 20e3, by: { role: "ai", ref: null }, action: `Sent to ${NAMES[dept]} automatically`, remark: `Smart Up AI is ${Math.round(conf * 100)}% sure — mentions ${reasons.join(", ")}` }], ...extra });
+  };
+  autoRoute("th2", "tk6", "it", 0.98, ["projector", "not working", "stopped working"], "Projector in Room 2 not working");
+  autoRoute("th4", "tk7", "finance", 0.97, ["payslip", "loss of pay", "salary"], "November payslip — loss of pay looks wrong");
+  autoRoute("th5", "tk8", "marketing", 0.96, ["admission", "demo class", "call her"], "Parent asking about admission for younger son");
+  { // the AI got one wrong — Marketing pressed "Report an error", so it is back with the admins
+    const atR = Date.now() - 7 * 3600e3;
+    threads.push({ id: "th6", kind: "staff-admin", a: { role: "staff", ref: "t7" }, b: { role: "admin", ref: "a1" }, subject: "Poster printing bill — please reimburse", priority: "normal", status: "open", ticketId: "tk9", ai: { dept: "marketing", confidence: 0.74, urgent: false, reasons: ["poster", "printing"] }, msgs: [
+      { from: { role: "staff", ref: "t7" }, text: "I paid ₹850 at the print shop for the Onam crash-course posters (bill attached at the office). Please reimburse.", at: atR },
+      { from: { role: "ai", ref: null }, text: "Smart Up AI read this and sent it to the Marketing team. They have been notified; you'll hear back when it's done. (Wrong team? The team can press \"Report an error\" and an admin will look at it.)", at: atR + 20e3 }] });
+    tickets.unshift({ id: "tk9", dept: "marketing", title: "Poster printing bill — please reimburse", detail: "I paid ₹850 at the print shop for the Onam crash-course posters (bill attached at the office). Please reimburse.", priority: "normal", reporter: { role: "staff", ref: "t7" }, threadId: "th6", at: atR, forwardedBy: "ai", forwardedAt: atR + 20e3, status: "returned", claimedBy: null,
+      ai: { dept: "marketing", confidence: 0.74, followed: true, auto: true, reasons: ["poster", "printing"] },
+      returned: { by: { role: "staff", ref: mk[0] }, at: atR + 2 * 3600e3, reason: "This is a reimbursement — Finance should pay it, not Marketing.", from: "marketing" },
+      history: [{ at: atR + 20e3, by: { role: "ai", ref: null }, action: "Sent to Marketing automatically", remark: "Smart Up AI is 74% sure — mentions poster, printing" }, { at: atR + 2 * 3600e3, by: { role: "staff", ref: mk[0] }, action: "Reported an error — sent back to the admins", remark: "This is a reimbursement — Finance should pay it, not Marketing." }] });
+  }
 
   /* ---------------- running costs (finance) ---------------- */
   const expenses = [];
@@ -435,11 +487,11 @@ export function buildSeed() {
   }
 
   return {
-    v: 6, seededAt: Date.now(),
-    settings: { name: "Smart Up", branch: "Kakkanad", phone: "+91 88919 10919", year: { ...Y, accessUntil: Y.end, purgeOn: "" }, holidays },
+    v: 7, seededAt: Date.now(),
+    settings: { name: "Smart Up", branch: "Kakkanad", phone: "+91 88919 10919", year: { ...Y, accessUntil: Y.end, purgeOn: "" }, holidays, autopilot: true },
     batches, staff, admins, students, parents, timetable: tt, overrides, attendance, attMeta, staffLog, logins,
     exams, papers, paperReq, materials, feedback, fbDone: [], assist, threads, notices, notifications,
-    invoices, approvals, payslips, plans, resources, complaints, reviews, audit, incidents, archives: [],
+    invoices, approvals, payslips, plans, resources, complaints, reviews, examReviews, audit, incidents, archives: [],
     leads, tickets, expenses
   };
 }

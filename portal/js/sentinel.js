@@ -62,7 +62,7 @@ export function runChecks() {
   // 7. data consistency
   const bad = [];
   db.students.forEach(s => { if (!D.batch(s.batchId)) bad.push(`${s.name}: class missing`); if (!D.parent(s.parentId)) bad.push(`${s.name}: parent record missing`); });
-  db.invoices.forEach(i => { if (!D.student(i.studentId)) bad.push(`${i.no}: student missing`); if (i.status === "paid" && !i.approval) bad.push(`${i.no}: paid without admin approval`); if (i.total !== i.items.reduce((a, x) => a + x.amt, 0)) bad.push(`${i.no}: total doesn't match items`); });
+  db.invoices.forEach(i => { if (!D.student(i.studentId)) bad.push(`${i.no}: student missing`); if (i.status === "paid" && !i.approval) bad.push(`${i.no}: paid without approval`); if (i.total !== i.items.reduce((a, x) => a + x.amt, 0)) bad.push(`${i.no}: total doesn't match items`); });
   db.timetable.forEach(x => { if (!D.staff(x.staffId)) bad.push(`${x.subject} (${x.batchId}): teacher missing`); });
   if (bad.length) add({ id: "data", level: "bad", area: "Data integrity", title: `${bad.length} data problem${bad.length > 1 ? "s" : ""} found`, detail: bad.slice(0, 5).join("; ") });
   else add({ id: "data", level: "ok", area: "Data integrity", title: "All records are consistent (students, parents, invoices, timetable)" });

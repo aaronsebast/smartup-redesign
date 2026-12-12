@@ -32,6 +32,10 @@ const P = {
   plus: "M12 5v14M5 12h14",
   x: "M18 6 6 18M6 6l12 12",
   spark: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
+  target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z",
+  bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
+  enter: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3",
+  flagx: "M4 21V4h11l-1.5 4L15 12H4M19 3l-4 4M15 3l4 4",
   menu: "M3 6h18M3 12h18M3 18h18",
   sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
   moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
@@ -281,8 +285,8 @@ export function line(series, { max = 100, h = 200, unit = "%" } = {}) {
 }
 /** Ring/donut with a centre value */
 export function ring(p, label = "", tone = "brand", size = 120) {
-  const r = 42, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, p));
-  return `<div class="ring" style="--s:${size}px"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" class="ring__bg"/><circle cx="50" cy="50" r="${r}" class="ring__fg t-${tone}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v / 100)}"/></svg><div class="ring__c"><b>${Math.round(v)}%</b>${label ? `<span>${esc(label)}</span>` : ""}</div></div>`;
+  const none = p == null, r = 42, c = 2 * Math.PI * r, v = none ? 0 : Math.max(0, Math.min(100, p));
+  return `<div class="ring" style="--s:${size}px"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" class="ring__bg"/><circle cx="50" cy="50" r="${r}" class="ring__fg t-${tone}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v / 100)}"/></svg><div class="ring__c"><b>${none ? "—" : Math.round(v) + "%"}</b>${label ? `<span>${esc(label)}</span>` : ""}</div></div>`;
 }
 export function spark(values, tone = "brand") {
   if (values.length < 2) return "";
@@ -383,4 +387,14 @@ function cellText(td) {
   const parts = [...c.querySelectorAll("small, .muted")].map(e => { const x = e.innerText || e.textContent; e.remove(); return x.trim(); }).filter(Boolean);
   const main = (c.innerText || c.textContent || "").replace(/\s+/g, " ").trim();
   return [main, ...parts].filter(Boolean).join(" · ");
+}
+
+/** Turn a page's first header into the calm purple hero with a one-line Smart Up AI summary. */
+export function heroize(el, aiHtml = "") {
+  const hero = el.querySelector(".hero");
+  if (hero) { if (aiHtml && !hero.querySelector(".hero__ai")) (hero.querySelector("h2")?.parentElement || hero).insertAdjacentHTML("beforeend", `<p class="hero__ai">${icon("spark")} <span>${aiHtml}</span></p>`); return; }
+  const ph = el.querySelector(".ph");
+  if (!ph) return;
+  ph.classList.add("hero", "hero--ph");
+  if (aiHtml) (ph.firstElementChild || ph).insertAdjacentHTML("beforeend", `<p class="hero__ai">${icon("spark")} <span>${aiHtml}</span></p>`);
 }

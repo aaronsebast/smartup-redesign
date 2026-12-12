@@ -8,9 +8,10 @@
    row-level security; nothing here is trusted on its own.
    ===================================================================== */
 import { buildSeed, DEMO_ACCOUNTS, academicYear } from "./seed.js";
+import { classify, scoreLead } from "./brain.js";
 import { uid, today, addDays, dow, eachDay, sha256, isURL, monthKey, fmtTime, fmtDate, toMin, nowHM, hashStr, avatar } from "./util.js";
 
-const KEY = "su-portal-db-v6", UKEY = "su-portal-users-v6", IKEY = "su-leads-inbox", SKEY = "su-portal-session", PKEY = "su-portal-presence", LKEY = "su-portal-lock";
+const AKEY = "su-portal-actor", KEY = "su-portal-db-v7", UKEY = "su-portal-users-v7", IKEY = "su-leads-inbox", SKEY = "su-portal-session", PKEY = "su-portal-presence", LKEY = "su-portal-lock";
 export let db = null;
 let users = [];
 export let me = null;
@@ -21,7 +22,7 @@ const bus = "BroadcastChannel" in self ? new BroadcastChannel("smartup-portal") 
 export async function init() {
   db = read(KEY);
   users = read(UKEY) || [];
-  if (!db || db.v !== 6 || !users.length) await reseed();
+  if (!db || db.v !== 7 || !users.length) await reseed();
   bus && (bus.onmessage = e => {
     if (e.data?.type === "change") { db = read(KEY) || db; users = read(UKEY) || users; emit(e.data, true); }
     if (e.data?.type === "lead") ingestLeads();
@@ -67,7 +68,7 @@ function need(...roles) {
   if (!roles.includes(me.role)) throw new Error("You don't have permission to do that.");
 }
 function audit(d, action, detail) {
-  d.audit.unshift({ id: uid("au"), at: Date.now(), actor: me ? { role: me.role, ref: me.ref } : { role: "system", ref: null }, action, detail });
+  d.audit.unshift({ id: uid("au"), at: Date.now(), actor: me ? { role: me.role, ref: me.ref } : { role: "system", ref: null }, ...(me?.actor ? { via: { role: "admin", ref: me.actor.ref } } : {}), action, detail: me?.actor ? `${detail} · done by ${me.actor.name} (admin, viewing as ${me.name})` : detail });
   if (d.audit.length > 1500) d.audit.length = 1500;
 }
 function notify(d, to, text, link = "home", level = "info") {
@@ -97,6 +98,7 @@ export function personOf(r) {
 export function nameOf(r) {
   if (!r) return "System";
   if (r.role === "system") return "System";
+  if (r.role === "ai") return "Smart Up AI";
   const p = personOf(r);
   return p ? p.name : r.user || "Unknown";
 }
@@ -149,7 +151,31 @@ export async function login(username, password, remember) {
   heartbeat();
   return me;
 }
+/** Admin opens any account without its password (audited; a banner shows on every page). */
+export function viewAs(role, ref) {
+  need("admin");
+  if (me.actor) throw new Error("Return to your admin account first.");
+  const u = users.find(x => x.role === role && x.ref === ref);
+  if (!u) throw new Error("This person doesn't have a portal account.");
+  if (u.status !== "active") throw new Error("This account isn't active yet — approve it first.");
+  const person = personOf({ role, ref });
+  tx("view-as", d => audit(d, "Opened an account (view as)", `${person?.name || u.u} (${role})`));
+  sessionStorage.setItem(AKEY, JSON.stringify(me));
+  me = { u: u.u, role, ref, name: person?.name || u.u, sid: uid("sid"), exp: Date.now() + 2 * 3600e3, at: Date.now(), actor: { ref: me.ref, name: me.name, u: me.u } };
+  sessionStorage.setItem(SKEY, JSON.stringify(me));
+  return me;
+}
+export function exitViewAs() {
+  const prev = JSON.parse(sessionStorage.getItem(AKEY) || "null");
+  if (!prev || !me?.actor) return null;
+  const who = me.name;
+  sessionStorage.removeItem(AKEY);
+  me = prev; sessionStorage.setItem(SKEY, JSON.stringify(prev));
+  tx("view-as", d => audit(d, "Returned to admin account", `after viewing as ${who}`));
+  return me;
+}
 export function logout() {
+  if (me?.actor) { exitViewAs(); return; }
   if (me) {
     const p = read(PKEY) || {}; delete p[me.sid]; write(PKEY, p);
     if (me.role === "staff") tx("logout", d => { const l = d.staffLog.find(x => x.staffId === me.ref && x.date === today()); if (l) l.out = nowHM(); });
@@ -173,7 +199,7 @@ export async function changePassword(oldP, newP) {
 
 /* presence: each open portal tab reports every 20 s */
 export function heartbeat() {
-  if (!me) return;
+  if (!me || me.actor) return;
   const p = read(PKEY) || {};
   const now = Date.now();
   p[me.sid] = { role: me.role, ref: me.ref, name: me.name, at: now };
@@ -456,9 +482,39 @@ export function decidePaper(reqId, approve) {
     audit(d, approve ? "Shared answer script" : "Declined script request", `${student(x.studentId).name} · ${e.subject} · ${e.title}`);
   });
 }
+export function saveReview(examId, studentId, f) {
+  need("staff", "admin");
+  const e = db.exams.find(x => x.id === examId);
+  if (!e || !staffTeaches(e.batchId)) throw new Error("You don't teach this class.");
+  const clean = v => String(v || "").trim().slice(0, 800);
+  if (!clean(f.remarks) && !clean(f.improve) && !clean(f.suggestions)) throw new Error("Write at least one remark or suggestion.");
+  const s = student(studentId);
+  tx("review", d => {
+    d.examReviews ||= {};
+    const prev = d.examReviews[`${examId}|${studentId}`];
+    d.examReviews[`${examId}|${studentId}`] = { examId, studentId, remarks: clean(f.remarks), strengths: clean(f.strengths), improve: clean(f.improve), suggestions: clean(f.suggestions), share: !!f.share, by: me.ref, at: Date.now(), seen: false };
+    notify(d, { role: "student", ref: studentId }, `${prev ? "Updated review" : "New review"} from your ${e.subject} teacher: ${e.title}.`, "reviews");
+    notify(d, { role: "parent", ref: s.parentId }, `${e.subject} teacher reviewed ${s.name.split(" ")[0]}'s ${e.title}.`, "reviews");
+    audit(d, prev ? "Updated exam review" : "Wrote exam review", `${s.name} · ${e.subject} · ${e.title}`);
+  });
+}
+export function reviewOf(examId, studentId) {
+  if (!(me.role === "staff" || me.role === "admin" || canSeeStudent(studentId))) return null;
+  return db.examReviews?.[`${examId}|${studentId}`] || null;
+}
+export function reviewsFor(studentId) {
+  if (!(me.role === "staff" || me.role === "admin" || canSeeStudent(studentId))) return [];
+  return Object.values(db.examReviews || {}).filter(r => r.studentId === studentId).sort((a, b) => b.at - a.at);
+}
+export function markReviewSeen(examId, studentId) {
+  if (me.role !== "student" && me.role !== "parent") return;
+  const r = db.examReviews?.[`${examId}|${studentId}`];
+  if (r && !r.seen) tx("review", d => { d.examReviews[`${examId}|${studentId}`].seen = true; });
+}
 export function paperAccess(examId, studentId) {
   if (me.role === "staff" || me.role === "admin") return db.papers[`${examId}|${studentId}`] ? "ok" : "none";
   if (!canSeeStudent(studentId)) return "denied";
+  if (db.examReviews?.[`${examId}|${studentId}`]?.share && db.papers[`${examId}|${studentId}`]) return "ok";
   const r = db.paperReq.filter(x => x.examId === examId && x.studentId === studentId).slice(-1)[0];
   if (!r) return "request";
   if (r.status === "approved") return db.papers[`${examId}|${studentId}`] ? "ok" : "pending";
@@ -482,8 +538,8 @@ export function createInvoice({ studentId, title, items, due }) {
     const rec = { id, no: nextInvoiceNo(d), studentId, title: title || "Tuition fee", items: items.map(x => ({ d: x.d, amt: +x.amt })), total, issued: today(), due, status: me.role === "admin" ? "unpaid" : "draft", createdBy: me.ref, createdAt: Date.now() };
     d.invoices.push(rec);
     if (me.role === "admin") notify(d, { role: "parent", ref: s.parentId }, `New invoice ${rec.no}: ₹${total.toLocaleString("en-IN")} due ${fmtDate(due, { noYear: true })}.`, "fees");
-    else d.approvals.push({ id: uid("ap"), type: "invoice", ref: id, by: { role: me.role, ref: me.ref }, at: Date.now(), status: "pending" });
-    audit(d, "Created invoice", `${rec.no} · ${s.name} · ₹${total.toLocaleString("en-IN")}${me.role === "staff" ? " (waiting for admin approval)" : ""}`);
+    else { d.approvals.push({ id: uid("ap"), type: "invoice", ref: id, by: { role: me.role, ref: me.ref }, at: Date.now(), status: "pending" }); notifyDept(d, "finance", `New invoice ${rec.no} (${s.name}, ₹${total.toLocaleString("en-IN")}) needs your approval.`, "approvals"); }
+    audit(d, "Created invoice", `${rec.no} · ${s.name} · ₹${total.toLocaleString("en-IN")}${me.role === "staff" ? " (waiting for finance approval)" : ""}`);
     return rec;
   });
 }
@@ -500,8 +556,8 @@ export function recordPayment(invoiceId, { mode, ref, date }) {
     x.payment = { mode, ref: ref.trim(), date, amount: x.total, by: me.ref, role: me.role, at: Date.now() };
     x.status = "pending";
     d.approvals.push({ id: uid("ap"), type: "payment", ref: invoiceId, by: { role: me.role, ref: me.ref }, at: Date.now(), status: "pending" });
-    notifyAdmins(d, `Payment for ${x.no} (${s.name}, ₹${x.total.toLocaleString("en-IN")}) needs your approval.`, "approvals", "urgent");
-    audit(d, "Recorded payment", `${x.no} · ${s.name} · ${mode} · ${ref} — waiting for admin approval`);
+    notifyDept(d, "finance", `Payment for ${x.no} (${s.name}, ₹${x.total.toLocaleString("en-IN")}) needs your approval.`, "approvals", "urgent");
+    audit(d, "Recorded payment", `${x.no} · ${s.name} · ${mode} · ${ref} — waiting for finance approval`);
   });
 }
 
@@ -536,10 +592,19 @@ export async function createAdmission(f) {
 }
 
 /* ---------------- approvals (admin = final authority) ---------------- */
+/** Who approves what: new admissions → admins; fee payments and staff invoices → Finance. */
+export const APPROVER = { account: "admin", payment: "finance", invoice: "finance" };
+export function approvalsForMe() {
+  if (!me) return [];
+  if (me.role === "admin") return db.approvals.filter(a => APPROVER[a.type] === "admin");
+  if (deptOf() === "finance") return db.approvals.filter(a => APPROVER[a.type] === "finance");
+  return [];
+}
 export function decide(approvalId, approve, note = "") {
-  need("admin");
   const a = db.approvals.find(x => x.id === approvalId);
   if (!a || a.status !== "pending") throw new Error("This request was already handled.");
+  if (APPROVER[a.type] === "admin") need("admin");
+  else if (!(me?.role === "staff" && deptOf() === "finance")) throw new Error("Fee payments and invoices are approved by the Finance team now.");
   if (a.type === "account") {
     users.forEach(u => {
       const s = student(a.ref);
@@ -554,7 +619,7 @@ export function decide(approvalId, approve, note = "") {
       const inv = d.invoices.find(i => i.id === x.ref);
       const s = d.students.find(y => y.id === inv.studentId);
       if (approve) {
-        inv.status = "paid"; inv.approval = { by: me.ref, at: Date.now() };
+        inv.status = "paid"; inv.approval = { by: me.ref, role: me.role, at: Date.now() };
         notify(d, { role: "parent", ref: s.parentId }, `Payment received for ${inv.no} (₹${inv.total.toLocaleString("en-IN")}). Thank you! Your receipt is ready.`, "fees");
       } else {
         inv.status = "unpaid"; inv.rejected = { by: me.ref, at: Date.now(), note, payment: inv.payment }; delete inv.payment;
@@ -668,6 +733,8 @@ export function replyAssist(id, text, close) {
 export function threadsForMe() {
   return db.threads.filter(t => me.role === "admin" ? (t.kind !== "parent-staff" || t.a.role === "admin" || t.b.role === "admin") : [t.a, t.b].some(p => p.role === me.role && p.ref === me.ref)).sort((a, b) => b.msgs.slice(-1)[0].at - a.msgs.slice(-1)[0].at);
 }
+export const AUTO_MIN = 0.7; // the AI acts on its own only when it is at least this sure
+export function setAutopilot(on) { need("admin"); tx("settings", d => { d.settings.autopilot = !!on; audit(d, on ? "Turned AI autopilot on" : "Turned AI autopilot off", ""); }); }
 export function newThread(to, subject, text, priority = "normal") {
   need("parent", "staff", "admin", "student");
   if (me.role === "parent" && to.role === "staff") {
@@ -681,6 +748,15 @@ export function newThread(to, subject, text, priority = "normal") {
     const kind = parentSide ? (adminSide ? "parent-admin" : "parent-staff") : "staff-admin";
     const t = { id: uid("th"), kind, a: { role: me.role, ref: me.ref }, b: to, subject: subject || "Message", priority, status: "open", msgs: [{ from: { role: me.role, ref: me.ref }, text: text.trim(), at: Date.now() }] };
     d.threads.unshift(t);
+    if (kind === "staff-admin" && me.role === "staff") {
+      const c = classify(t.subject, text);
+      t.ai = { dept: c.dept, confidence: c.confidence, urgent: c.urgent, reasons: c.reasons.slice(0, 4) };
+      if (REQ_DEPTS[c.dept] && c.confidence >= AUTO_MIN && d.settings.autopilot !== false) {
+        makeTicket(d, { dept: c.dept, title: c.title || t.subject, detail: text.trim(), priority: c.urgent || priority === "urgent" ? "urgent" : "normal", th: t, ai: c, auto: true });
+        notifyAdmins(d, `Smart Up AI sent "${t.subject}" from ${me.name} to ${REQ_DEPTS[c.dept]}.`, "autopilot", "info");
+        return t;
+      }
+    }
     notify(d, to, `${priority === "urgent" ? "URGENT — " : ""}New message from ${me.name}: ${t.subject}`, "messages", priority === "urgent" ? "urgent" : "info");
     audit(d, priority === "urgent" ? "Sent urgent request" : "Sent message", `${t.subject} → ${nameOf(to)}`);
     return t;
@@ -901,9 +977,38 @@ export function ingestLeads() {
       if (!l || !l.id || d.leads.some(x => x.id === l.id)) return;
       const at = Math.min(+l.at || Date.now(), Date.now());
       d.leads.unshift({ id: clean(l.id), at, lastAt: at, source: clean(l.source || "Website enquiry form"), name: clean(l.name).slice(0, 80), phone: clean(l.phone).slice(0, 16), email: clean(l.email).slice(0, 120), interest: clean(l.interest).slice(0, 80), question: clean(l.question), studentName: clean(l.studentName).slice(0, 80), school: clean(l.school).slice(0, 120), status: "pending", shared: false, claimedBy: null, calls: 0, history: [{ at, by: { role: "system", ref: null }, action: "Enquiry received", remark: "" }] });
-      notifyAdmins(d, `New enquiry: ${clean(l.name).slice(0, 60)} · ${clean(l.interest).slice(0, 60)} · ${clean(l.phone).slice(0, 16)}`, "enquiries", "info");
+      autoLead(d, d.leads[0]);
       audit(d, "New website enquiry", `${clean(l.name).slice(0, 60)} · ${clean(l.interest).slice(0, 60)}`);
     });
+  });
+}
+/** Smart Up AI reads every new enquiry: real admission leads go straight to Marketing with a score and a tip. */
+function autoLead(d, l) {
+  const a = scoreLead(l);
+  l.ai = { score: a.score, temp: a.temp, customer: a.customer, why: a.why, tip: a.tip, at: Date.now() };
+  l.history ||= [];
+  if (a.customer && d.settings.autopilot !== false) {
+    l.shared = true; l.sharedAt = Date.now(); l.sharedBy = "ai"; l.lastAt = Date.now();
+    l.history.push({ at: Date.now(), by: { role: "ai", ref: null }, action: "Sent to marketing by Smart Up AI", remark: `${a.temp.toUpperCase()} lead (${a.score}/100)${a.why.length ? " — " + a.why.join(", ") : ""}. ${a.tip}` });
+    notifyDept(d, "marketing", `${a.temp === "hot" ? "🔥 Hot lead" : "New enquiry"} from Smart Up AI: ${l.name} · ${l.interest} — ${a.tip}`, "leads", a.temp === "hot" ? "urgent" : "info");
+    notifyAdmins(d, `New enquiry: ${l.name} · ${l.interest} — Smart Up AI sent it to Marketing (${a.temp}).`, "enquiries", "info");
+  } else {
+    l.history.push({ at: Date.now(), by: { role: "ai", ref: null }, action: "Kept for the admins", remark: a.why.join(", ") });
+    notifyAdmins(d, `New enquiry needs your decision: ${l.name} — ${a.why[0] || "unclear"}`, "enquiries", "urgent");
+  }
+}
+/** Marketing: "Report an error" on an enquiry (not a real lead / wrong place) → back to the admins. */
+export function reportLeadError(id, reason) {
+  needDept("marketing");
+  reason = String(reason || "").trim();
+  if (!reason) throw new Error("Write what's wrong (e.g. this is a job application, not an enquiry).");
+  tx("lead", d => {
+    const l = d.leads.find(x => x.id === id);
+    if (!l?.shared) throw new Error("This enquiry is not with marketing.");
+    l.shared = false; l.claimedBy = null; l.returned = { by: me.ref, at: Date.now(), reason: reason.slice(0, 300) }; l.lastAt = Date.now();
+    l.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Reported an error — sent back to the admins", remark: l.returned.reason });
+    notifyAdmins(d, `Marketing reported an error on enquiry "${l.name}": ${l.returned.reason}`, "enquiries", "urgent");
+    audit(d, "Reported an error (enquiry)", `${l.name} · ${l.returned.reason}`);
   });
 }
 export function leadsForMe() {
@@ -926,7 +1031,7 @@ export function shareLeads(ids) {
   need("admin");
   const n = tx("lead", d => {
     let c = 0;
-    ids.forEach(id => { const l = d.leads.find(x => x.id === id); if (l && !l.shared) { l.shared = true; l.sharedAt = Date.now(); l.sharedBy = me.ref; l.lastAt = Date.now(); l.history.push({ at: Date.now(), by: { role: "admin", ref: me.ref }, action: "Sent to marketing team" }); c++; } });
+    ids.forEach(id => { const l = d.leads.find(x => x.id === id); if (l && !l.shared) { delete l.returned; l.shared = true; l.sharedAt = Date.now(); l.sharedBy = me.ref; l.lastAt = Date.now(); l.history.push({ at: Date.now(), by: { role: "admin", ref: me.ref }, action: "Sent to marketing team" }); c++; } });
     if (c) { notifyDept(d, "marketing", `${c} new enquir${c === 1 ? "y" : "ies"} to call — shared by ${me.name}.`, "leads", "info"); audit(d, "Sent enquiries to marketing", `${c} enquiries`); }
     return c;
   });
@@ -976,9 +1081,9 @@ export function deleteLead(id) {
 }
 
 /* ---------------- IT support tickets ---------------- */
-export const TICKET_STATUS = { open: "Open", progress: "In progress", done: "Completed" };
+export const TICKET_STATUS = { open: "Open", progress: "In progress", done: "Completed", returned: "Back with admin" };
 export const TICKET_SLA = 3 * 864e5;
-export const ticketOverdue = t => t.status !== "done" && Date.now() - (t.forwardedAt || t.at) > TICKET_SLA;
+export const ticketOverdue = t => t.status !== "done" && t.status !== "returned" && Date.now() - (t.forwardedAt || t.at) > TICKET_SLA;
 /** Teams that take requests from the admins. */
 export const REQ_DEPTS = { it: "IT support", finance: "Finance", marketing: "Marketing" };
 export const REQ_NOUN = { it: "IT ticket", finance: "finance request", marketing: "marketing request" };
@@ -993,19 +1098,57 @@ export function ticketsForMe(dept) {
 }
 function needTicket(t) { if (!(me?.role === "admin" || deptOf() === tdept(t))) throw new Error("You don't have permission to do that."); }
 /** Admin sends a request to a team — IT support, Finance or Marketing (optionally straight from a staff request). */
+function makeTicket(d, { dept, title, detail = "", priority = "normal", th = null, reporter = null, ai = null, auto = false }) {
+  const by = auto ? { role: "ai", ref: null } : { role: "admin", ref: me.ref };
+  const t = { id: uid("tk"), dept, title: String(title).trim().slice(0, 140), detail: String(detail).slice(0, 1500), priority, reporter: reporter || th?.a || { role: "admin", ref: me.ref }, threadId: th?.id || null, at: th?.msgs[0]?.at || Date.now(), forwardedBy: auto ? "ai" : me.ref, forwardedAt: Date.now(), status: "open", claimedBy: null,
+    ai: ai ? { dept: ai.dept, confidence: ai.confidence, followed: ai.dept === dept, auto, reasons: (ai.reasons || []).slice(0, 4) } : null,
+    history: [{ at: Date.now(), by, action: `Sent to ${REQ_DEPTS[dept]}${auto ? " automatically" : ""}`, remark: ai ? `${auto ? "Smart Up AI is" : "Smart Up AI suggested " + (REQ_DEPTS[ai.dept] || ai.dept) + ","} ${Math.round(ai.confidence * 100)}% sure${ai.reasons?.length ? " — mentions " + ai.reasons.slice(0, 3).join(", ") : ""}` : "" }] };
+  d.tickets.unshift(t);
+  if (th) { th.ticketId = t.id; th.msgs.push({ from: by, text: auto ? `Smart Up AI read this and sent it to the ${REQ_DEPTS[dept]} team. They have been notified; you'll hear back when it's done. (Wrong team? The team can press "Report an error" and an admin will look at it.)` : `Forwarded to the ${REQ_DEPTS[dept]} team. You'll be notified when it's done.`, at: Date.now() }); notify(d, th.a, `Your request "${th.subject}" was sent to ${REQ_DEPTS[dept]}${auto ? " by Smart Up AI" : ""}.`, "messages"); }
+  notifyDept(d, dept, `${priority === "urgent" ? "URGENT — " : ""}New ${REQ_NOUN[dept]}${auto ? " (sent by Smart Up AI)" : ""}: ${t.title}`, dept === "it" ? "tickets" : "requests", priority === "urgent" ? "urgent" : "info");
+  audit(d, `Sent to ${REQ_DEPTS[dept]}${auto ? " (AI autopilot)" : ""}`, `${t.title}${priority === "urgent" ? " (urgent)" : ""}`);
+  return t;
+}
+/** Admin sends a request to a team — IT support, Finance or Marketing (optionally straight from a staff request). */
 export function forwardToDept({ dept = "it", title, detail = "", priority = "normal", threadId = null, reporter = null, ai = null }) {
   need("admin");
   if (!REQ_DEPTS[dept]) throw new Error("Choose a team.");
   if (!String(title || "").trim()) throw new Error("Describe the request in the title.");
   return tx("ticket", d => {
     const th = threadId ? d.threads.find(x => x.id === threadId) : null;
-    if (th?.ticketId && d.tickets.some(t => t.id === th.ticketId && t.status !== "done")) throw new Error(`This request is already with ${REQ_DEPTS[tdept(d.tickets.find(t => t.id === th.ticketId))]}.`);
-    const t = { id: uid("tk"), dept, title: title.trim().slice(0, 140), detail: String(detail).slice(0, 1500), priority, reporter: reporter || th?.a || { role: "admin", ref: me.ref }, threadId, at: th?.msgs[0]?.at || Date.now(), forwardedBy: me.ref, forwardedAt: Date.now(), status: "open", claimedBy: null, ai: ai ? { dept: ai.dept, confidence: ai.confidence, followed: ai.dept === dept } : null, history: [{ at: Date.now(), by: { role: "admin", ref: me.ref }, action: `Sent to ${REQ_DEPTS[dept]}`, remark: ai ? `Smart Up AI suggested ${REQ_DEPTS[ai.dept] || ai.dept} (${Math.round(ai.confidence * 100)}%)` : "" }] };
-    d.tickets.unshift(t);
-    if (th) { th.ticketId = t.id; th.msgs.push({ from: { role: "admin", ref: me.ref }, text: `Forwarded to the ${REQ_DEPTS[dept]} team. You'll be notified when it's done.`, at: Date.now() }); notify(d, th.a, `Your request "${th.subject}" was sent to ${REQ_DEPTS[dept]}.`, "messages"); }
-    notifyDept(d, dept, `${priority === "urgent" ? "URGENT — " : ""}New ${REQ_NOUN[dept]}: ${t.title}`, dept === "it" ? "tickets" : "requests", priority === "urgent" ? "urgent" : "info");
-    audit(d, `Sent to ${REQ_DEPTS[dept]}`, `${t.title}${priority === "urgent" ? " (urgent)" : ""}`);
-    return t;
+    if (th?.ticketId && d.tickets.some(t => t.id === th.ticketId && !["done", "returned"].includes(t.status))) throw new Error(`This request is already with ${REQ_DEPTS[tdept(d.tickets.find(t => t.id === th.ticketId))]}.`);
+    return makeTicket(d, { dept, title, detail, priority, th, reporter, ai });
+  });
+}
+/** Wrong team? Any team member presses "Report an error" — the request goes back to the admins to decide. */
+export function reportError(id, reason) {
+  reason = String(reason || "").trim();
+  if (!reason) throw new Error("Write what's wrong (e.g. this is a marketing job, not finance).");
+  tx("ticket", d => {
+    const t = d.tickets.find(x => x.id === id);
+    needTicket(t);
+    if (t.status === "done") throw new Error("Already completed.");
+    const team = REQ_DEPTS[tdept(t)];
+    t.status = "returned"; t.returned = { by: { role: me.role, ref: me.ref }, at: Date.now(), reason: reason.slice(0, 400), from: tdept(t) }; t.claimedBy = null;
+    t.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Reported an error — sent back to the admins", remark: t.returned.reason });
+    notifyAdmins(d, `${team} reported an error: "${t.title}" — ${t.returned.reason}. Please decide where it goes.`, "tickets", "urgent");
+    audit(d, "Reported an error", `${t.title} · ${team} · ${t.returned.reason}`);
+  });
+}
+/** Admin decision after "Report an error": send to the right team (or keep it and complete it). */
+export function rerouteTicket(id, dept, note = "") {
+  need("admin");
+  if (!REQ_DEPTS[dept]) throw new Error("Choose a team.");
+  tx("ticket", d => {
+    const t = d.tickets.find(x => x.id === id);
+    const from = REQ_DEPTS[tdept(t)];
+    t.dept = dept; t.status = "open"; t.claimedBy = null; t.forwardedAt = Date.now(); t.forwardedBy = me.ref; t.escalated = false;
+    if (t.ai) t.ai.followed = t.ai.dept === dept;
+    t.history.push({ at: Date.now(), by: { role: "admin", ref: me.ref }, action: `Re-routed from ${from} to ${REQ_DEPTS[dept]}`, remark: note });
+    const th = t.threadId ? d.threads.find(x => x.id === t.threadId) : null;
+    if (th) th.msgs.push({ from: { role: "admin", ref: me.ref }, text: `Moved to the ${REQ_DEPTS[dept]} team.`, at: Date.now() });
+    notifyDept(d, dept, `New ${REQ_NOUN[dept]} (re-routed by ${me.name}): ${t.title}`, dept === "it" ? "tickets" : "requests", t.priority === "urgent" ? "urgent" : "info");
+    audit(d, "Re-routed request", `${t.title} · ${from} → ${REQ_DEPTS[dept]}`);
   });
 }
 export function forwardToIT(o) { return forwardToDept({ ...o, dept: "it" }); }
@@ -1015,6 +1158,7 @@ export function claimTicket(id) {
     needTicket(t);
     if (t.status === "done") throw new Error("Already completed.");
     if (t.claimedBy && t.claimedBy !== me.ref && me.role !== "admin") throw new Error(`${staff(t.claimedBy)?.name} is already working on this.`);
+    if (t.status === "returned") throw new Error("This request is back with the admins.");
     if (me.role === "staff") t.claimedBy = me.ref;
     t.status = "progress"; t.claimedAt = Date.now();
     t.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Picked up" });

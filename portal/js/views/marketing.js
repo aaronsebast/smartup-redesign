@@ -1,5 +1,6 @@
 /* Marketing department: call the enquiries the admin shares, record every outcome. */
 import * as D from "../db.js";
+import { heroize as _hero } from "../ui.js";
 import { $, $$, esc, fmtDate, today, ago, addDays } from "../util.js";
 import { icon, card, empty, stat, avatarImg, hbars } from "../ui.js";
 import { leadsView, leadRow, wireLeads, ticketsView } from "./ops.js";
@@ -54,3 +55,10 @@ export const views = {
   salary: (el, params, ctx) => staffViews.salary(el, params, ctx),
   profile: (el, params, ctx) => staffViews.profile(el, params, ctx)
 };
+
+{ const h = views.home; views.home = (el, params, ctx) => {
+  h(el, params, ctx);
+  const L = D.leadsForMe().filter(l => l.status !== "completed"), hot = L.filter(l => l.ai?.temp === "hot" && !l.claimedBy).length, pool = L.filter(l => !l.claimedBy).length, mine = L.filter(l => l.claimedBy === D.me.ref).length;
+  const rq = D.ticketsForMe().filter(t => !["done", "returned"].includes(t.status)).length;
+  _hero(el, `${hot ? `<b>${hot} hot lead${hot === 1 ? "" : "s"}</b> to call first · ` : ""}${pool} in the team pool · ${mine} with you${rq ? ` · ${rq} team request${rq === 1 ? "" : "s"}` : ""}. New website enquiries arrive here automatically, scored by Smart Up AI.`);
+}; }

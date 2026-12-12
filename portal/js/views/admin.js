@@ -10,11 +10,13 @@ import { clearFiles } from "../files.js";
 import { countChapters } from "../materials.js";
 import { workbook } from "../report.js";
 import { classify, explain, teamShort, TEAM } from "../brain.js";
+import { approvalsView, apRow, wireAp } from "./approve.js";
+import { autopilotView, feed, wireFeed, decisions, returned, aiTickets } from "./autopilot.js";
 import { leadsView, leadRow, wireLeads, ticketsView, ticketRow, wireTickets, forwardModal, payrollApprovals, plView } from "./ops.js";
 
 export const home = "home";
-const pendingAp = () => D.db.approvals.filter(a => a.status === "pending");
-const urgentThreads = () => D.threadsForMe().filter(t => t.priority === "urgent" && t.status !== "resolved");
+const pendingAp = () => D.approvalsForMe().filter(a => a.status === "pending");
+const urgentThreads = () => D.threadsForMe().filter(t => t.priority === "urgent" && t.status !== "resolved" && !t.ticketId);
 const active = () => D.db.students.filter(s => s.status === "active");
 const ROLE = { parent: "Parent", student: "Student", staff: "Staff", admin: "Admin", system: "System", unknown: "Unknown" };
 const odLeads = () => D.db.leads.filter(D.leadOverdue);
@@ -61,9 +63,10 @@ const subjectsAll = () => [...new Set(D.db.batches.flatMap(b => Object.keys(b.su
 export const nav = [
   { items: [
     { id: "home", label: "Command centre", icon: "grid" },
-    { id: "approvals", label: "Approvals", icon: "shield", badge: () => pendingAp().length, urgent: () => pendingAp().length > 0 },
+    { id: "autopilot", label: "AI autopilot", icon: "spark", badge: () => decisions(), urgent: () => decisions() > 0 },
+    { id: "approvals", label: "New admissions", icon: "shield", badge: () => pendingAp().length, urgent: () => pendingAp().length > 0 },
     { id: "payroll", label: "Payslip approvals", icon: "briefcase", badge: () => payWaiting().length, urgent: () => payWaiting().length > 0 },
-    { id: "messages", label: "Staff requests", icon: "inbox", badge: () => D.threadsForMe().filter(t => t.status !== "resolved" && t.kind === "staff-admin").length, urgent: () => urgentThreads().length > 0 }
+    { id: "messages", label: "Staff requests", icon: "inbox", badge: () => D.threadsForMe().filter(t => t.status !== "resolved" && t.kind === "staff-admin" && !t.ticketId).length, urgent: () => urgentThreads().length > 0 }
   ] },
   { group: "People & classes", items: [
     { id: "people", label: "People", icon: "users" },
@@ -89,120 +92,75 @@ export const nav = [
 
 export function urgent() {
   const out = urgentThreads().map(t => ({ title: `URGENT from ${D.nameOf(t.a)}: ${t.subject}`, text: t.msgs.at(-1).text, go: `messages?t=${t.id}` }));
-  const l = odLeads(); if (l.length) out.push({ title: `${l.length} enquir${l.length > 1 ? "ies" : "y"} pending for 3+ days`, text: l.slice(0, 3).map(x => x.name).join(", "), go: "enquiries?status=urgent" });
-  const t = odTickets(); if (t.length) out.push({ title: `${t.length} team request${t.length > 1 ? "s" : ""} not completed in 3 days`, text: t.map(x => x.title).join(" · "), go: "tickets" });
-  const p = payWaiting(); if (p.length) out.push({ title: `${p.length} payslips waiting for your approval`, text: `Net ${money(p.reduce((a, x) => a + x.net, 0))}`, go: "payroll" });
+  const r = returned(); if (r.length) out.push({ title: `${r.length} error report${r.length > 1 ? "s" : ""} from the teams`, text: r.map(x => x.title).join(" · "), go: "autopilot" });
   return out;
-}
-
-/* ---------------- approvals with double confirmation ---------------- */
-function approvalSummary(a) {
-  if (a.type === "payment" || a.type === "invoice") {
-    const i = D.db.invoices.find(x => x.id === a.ref), s = D.student(i.studentId);
-    return `<dl class="kv"><dt>Invoice</dt><dd class="mono">${esc(i.no)}</dd><dt>Student</dt><dd>${esc(s.name)} · ${esc(D.batch(s.batchId).short)}</dd><dt>Parent</dt><dd>${esc(D.parent(s.parentId)?.name)}</dd><dt>For</dt><dd>${esc(i.title)}</dd><dt>Amount</dt><dd><b>${money(i.total)}</b></dd>${a.type === "payment" ? `<dt>Mode</dt><dd>${esc(i.payment.mode)}</dd><dt>Reference</dt><dd class="mono">${esc(i.payment.ref)}</dd><dt>Received on</dt><dd>${fmtDate(i.payment.date)}</dd>` : `<dt>Due</dt><dd>${fmtDate(i.due)}</dd>`}<dt>Recorded by</dt><dd>${esc(D.nameOf(a.by))} · ${fmtStamp(a.at)}</dd></dl>`;
-  }
-  const s = D.student(a.ref), p = D.parent(s?.parentId), B = D.batch(s?.batchId);
-  return `<dl class="kv"><dt>Student</dt><dd>${esc(s.name)}</dd><dt>Class</dt><dd>${esc(B.name)}</dd><dt>Joining</dt><dd>${fmtDate(s.joined)}</dd><dt>School</dt><dd>${esc(s.school || "—")}</dd><dt>Parent</dt><dd>${esc(p?.name)} · ${esc(p?.phone)}</dd><dt>Materials</dt><dd>${countChapters(B)} chapters auto-assigned</dd><dt>Created by</dt><dd>${esc(D.nameOf(a.by))} · ${fmtStamp(a.at)}</dd></dl>`;
-}
-async function approve(a, after) {
-  const label = { payment: "Approve payment", invoice: "Issue invoice", account: "Activate accounts" }[a.type];
-  const ok = await confirm2({
-    title: label, kicker: "Final approval · step 2 of 2 is required",
-    summary: approvalSummary(a),
-    step2: `<b>${a.type === "payment" ? "This marks the invoice as PAID and issues a receipt to the parent." : a.type === "invoice" ? "The invoice will be sent to the parent." : "The student and parent dashboards go live immediately."}</b>`,
-    check: a.type === "payment" ? "I have matched this amount and reference with the bank statement / cash register." : a.type === "invoice" ? "The amount and items are correct." : "I have verified the student's and parent's details.",
-    okLabel: label
-  });
-  if (!ok) return;
-  try { D.decide(a.id, true); toast("Approved."); after?.(); } catch (e) { toast(e.message, "err"); }
-}
-function reject(a, after) {
-  formModal({
-    title: "Reject request", kicker: a.type, submitLabel: "Reject", note: "The staff member is told why, so they can correct and resubmit.",
-    fields: `${approvalSummary(a)}${field("Reason", `<input name="note" required maxlength="160" placeholder="e.g. Reference not found in bank statement">`)}`,
-    submit(d) { if (!d.note.trim()) throw new Error("Give a reason."); D.decide(a.id, false, d.note.trim()); toast("Rejected — staff notified."); after?.(); }
-  });
-}
-function apRow(a) {
-  const i = a.type !== "account" ? D.db.invoices.find(x => x.id === a.ref) : null;
-  const s = i ? D.student(i.studentId) : D.student(a.ref);
-  const age = Date.now() - a.at;
-  return `<li><span class="stat__i" style="${a.type === "payment" ? "background:var(--ok-50);color:var(--ok)" : a.type === "account" ? "background:var(--info-50);color:var(--info)" : ""}">${icon(a.type === "payment" ? "receipt" : a.type === "account" ? "user" : "file")}</span>
-    <div class="list__main"><b>${{ payment: "Payment", invoice: "New invoice", account: "New admission" }[a.type]} · ${esc(s?.name || "")}${i ? ` · ${money(i.total)}` : ""}</b><small>${i ? esc(i.no) + " · " : esc(D.batch(s?.batchId)?.short || "") + " · "}by ${esc(D.nameOf(a.by))} · ${ago(a.at)}${age > 864e5 ? ` ${pill("Over 24 h", "warn")}` : ""}</small></div>
-    <div class="list__end"><button class="btn btn--ghost btn--sm" data-rej="${a.id}">Reject</button><button class="btn btn--primary btn--sm" data-apr="${a.id}">${icon("check")} Review & approve</button></div></li>`;
-}
-function wireAp(el, after) {
-  $$("[data-apr]", el).forEach(b => b.onclick = () => approve(D.db.approvals.find(a => a.id === b.dataset.apr), after));
-  $$("[data-rej]", el).forEach(b => b.onclick = () => reject(D.db.approvals.find(a => a.id === b.dataset.rej), after));
 }
 
 /* =============================== views =============================== */
 export const views = {
   home(el, params, ctx) {
-    const t = today();
-    const on = D.online();
-    const st = active();
-    const todayAtt = D.db.batches.map(b => ({ b, row: D.db.attendance[b.id]?.[t] })).filter(x => x.row);
-    const tc = { P: 0, L: 0, A: 0, NJ: 0 }; todayAtt.forEach(x => Object.values(x.row).forEach(v => tc[v]++));
-    const yAtt = (() => { let p = 0, c = 0; st.forEach(s => { const a = D.attStats(D.attendanceOf(s.id, addDays(t, -30), t)); p += a.P + a.L; c += a.counted; }); return c ? Math.round((p / c) * 100) : 0; })();
-    const inv = D.db.invoices;
-    const collected = inv.filter(i => i.status === "paid" && monthKey(i.payment.date) === monthKey(t)).reduce((a, i) => a + i.total, 0);
-    const overdue = inv.filter(i => i.status === "unpaid" && i.due < t);
-    const checks = runChecks(); const score = healthScore(checks);
-    const sessionsToday = D.sessions({}, t, t);
-    const staffToday = D.db.staff.map(s => ({ s, log: D.db.staffLog.find(l => l.staffId === s.id && l.date === t), classes: sessionsToday.filter(x => x.staffId === s.id && !x.cancelled), online: on.some(o => o.role === "staff" && o.ref === s.id) }));
-    const ut = urgentThreads();
-    const y = D.db.settings.year;
+    const t = today(), h = new Date().getHours();
+    const st = active(), on = D.online();
+    const todayAtt = D.db.batches.map(b => D.db.attendance[b.id]?.[t]).filter(Boolean);
+    const tc = { P: 0, L: 0, A: 0, NJ: 0 }; todayAtt.forEach(row => Object.values(row).forEach(v => tc[v]++));
+    const attPct = tc.P + tc.L + tc.A ? Math.round(((tc.P + tc.L) / (tc.P + tc.L + tc.A)) * 100) : null;
+    const months = Array.from({ length: 6 }, (_, i) => monthKey(addMonths(monthStart(t), i - 5)));
+    const paid = D.db.invoices.filter(i => i.status === "paid" && i.payment);
+    const feeM = months.map(m => ({ m, v: paid.filter(i => monthKey(i.payment.date) === m).reduce((a, i) => a + i.total, 0) }));
+    const checks = runChecks(), score = healthScore(checks);
+    const sessionsToday = D.sessions({}, t, t).filter(x => !x.cancelled);
+    const nowHM = new Date().toTimeString().slice(0, 5);
+    const nextCls = sessionsToday.find(x => x.end > nowHM);
+    const y = D.db.settings.year, yearDue = y.purgeOn && y.purgeOn <= t;
+    const aiDay = aiTickets().filter(x => Date.now() - x.forwardedAt < 864e5).length + D.db.leads.filter(l => l.sharedBy === "ai" && Date.now() - l.sharedAt < 864e5).length;
+    const needs = [
+      { n: pendingAp().length, label: "New admissions", sub: "to approve", icon: "user", go: "approvals" },
+      { n: payWaiting().length, label: "Payslips", sub: payWaiting().length ? money(payWaiting().reduce((a, x) => a + x.net, 0)) : "to approve", icon: "briefcase", go: "payroll" },
+      { n: decisions(), label: "AI decisions", sub: "errors & unsure", icon: "spark", go: "autopilot" },
+      ...(yearDue ? [{ n: 1, label: "Year end", sub: "is due", icon: "archive", go: "year" }] : [])
+    ];
+    const needN = needs.reduce((a, x) => a + x.n, 0);
+    const teams = ["it", "finance", "marketing"].map(d => { const l = D.db.tickets.filter(x => x.dept === d && !["done", "returned"].includes(x.status)); return { d, open: l.filter(x => x.status === "open").length, prog: l.filter(x => x.status === "progress").length, late: l.filter(D.ticketOverdue).length, done: D.db.tickets.filter(x => x.dept === d && x.status === "done" && Date.now() - x.doneAt < 7 * 864e5).length }; });
+    const leadsOpen = D.db.leads.filter(l => l.status !== "completed"), hot = leadsOpen.filter(l => l.ai?.temp === "hot").length;
+    const maxFee = Math.max(1, ...feeM.map(x => x.v));
     el.innerHTML = `
-    ${y.purgeOn && y.purgeOn <= t ? `<div class="card card--urgent"><div class="card__b btns"><b style="flex:1">${icon("archive")} The scheduled end of academic year ${esc(y.label)} is due (${fmtDate(y.purgeOn)}).</b><a class="btn btn--danger btn--sm" href="#/year">Review & close year</a></div></div>` : ""}
-    ${odLeads().length || odTickets().length ? `<div class="card card--urgent"><div class="card__h"><h3 style="color:var(--bad)">${icon("flag")} Waiting more than 3 days</h3>${pill(odLeads().length + odTickets().length + " urgent", "urgent")}</div><div class="card__b"><ul class="leads">${odLeads().slice(0, 4).map(leadRow).join("")}${odTickets().map(ticketRow).join("")}</ul>${odLeads().length > 4 ? `<a class="link small" href="#/enquiries?status=urgent">All ${odLeads().length} urgent enquiries</a>` : ""}</div></div>` : ""}
-    ${payWaiting().length ? `<div class="card card--accent"><div class="card__b btns"><span style="flex:1">${icon("briefcase")} <b>Payroll:</b> ${payWaiting().length} payslips (${money(payWaiting().reduce((a, x) => a + x.net, 0))}) are waiting for your approval.</span><a class="btn btn--primary btn--sm" href="#/payroll">Review payslips</a></div></div>` : ""}
-    ${ut.length ? `<div class="card card--urgent"><div class="card__h"><h3 style="color:var(--bad)">${icon("flag")} Urgent requests from staff</h3>${pill(ut.length + " open", "urgent")}</div><div class="card__b"><ul class="list">${ut.map(x => `<li>${avatarImg(D.personOf(x.a), 38)}<div class="list__main"><b>${esc(x.subject)}</b><small>${esc(D.nameOf(x.a))} · ${ago(x.msgs.at(-1).at)} — “${esc(x.msgs.at(-1).text.slice(0, 120))}”</small></div><a class="btn btn--danger btn--sm" href="#/messages?t=${x.id}">Respond</a></li>`).join("")}</ul></div></div>` : ""}
-    ${triageCard()}
-    <div class="ph"><div><h2>Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, <em>${esc(D.personOf(D.me).name.split(" ")[0])}</em></h2><p>${fmtDate(t, { day: true, long: true })} · Academic year ${esc(y.label)} · everything updates live</p></div>
-      <div class="ph__a"><button class="btn btn--ghost" data-notice>${icon("bell")} Notice</button><button class="btn btn--ghost" data-adm>${icon("plus")} Admission</button><button class="btn btn--primary" data-go="approvals">${icon("shield")} Approvals (${pendingAp().length})</button></div></div>
-    <div class="stats">
-      ${stat("Online now", on.length, `${on.filter(o => o.role === "staff").length} staff · ${on.filter(o => o.role === "parent").length} parents · ${on.filter(o => o.role === "student").length} students`, "ok", "activity")}
-      ${stat("Students", st.length, `${D.db.batches.length} classes · ${D.db.students.filter(s => s.status === "pending").length} pending`, "", "users")}
-      ${stat("Today's attendance", todayAtt.length ? pct(tc.P + tc.L, tc.P + tc.L + tc.A) + "%" : "—", todayAtt.length ? `${tc.A} absent · ${tc.L} late` : "Not marked yet", tc.A > 3 ? "warn" : "ok", "checks")}
-      ${stat("30-day attendance", yAtt + "%", "All classes", yAtt >= 85 ? "ok" : "warn", "trend")}
-      ${stat("Collected this month", money(collected), `${overdue.length} overdue invoices`, overdue.length ? "warn" : "ok", "wallet")}
-      ${stat("Enquiries", D.db.leads.filter(l => l.status !== "completed").length, `${newLeads().length} not shared · ${odLeads().length} urgent`, odLeads().length ? "bad" : "info", "phone")}
-      ${stat("System health", score + "/100", `${checks.filter(c => c.level === "bad").length} critical · ${checks.filter(c => c.level === "warn").length} warnings`, score >= 85 ? "ok" : score >= 60 ? "warn" : "bad", "pulse")}
+    <section class="hero">
+      <div class="hero__t">
+        <span class="hero__k">${fmtDate(t, { day: true, long: true })} · AY ${esc(y.label)}</span>
+        <h2>Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}, <em>${esc(D.personOf(D.me).name.split(" ")[0])}</em></h2>
+        <p class="hero__ai">${icon("spark")} <span>${needN ? `<b>${needN} thing${needN > 1 ? "s" : ""} need${needN > 1 ? "" : "s"} you.</b>` : "<b>All calm — nothing needs you right now.</b>"} Smart Up AI handled <b>${aiDay}</b> request${aiDay === 1 ? "" : "s"} today; ${on.length} ${on.length === 1 ? "person is" : "people are"} online.</span></p>
+      </div>
+      <div class="hero__a"><button class="btn btn--glass" data-adm>${icon("plus")} Admission</button><button class="btn btn--glass" data-notice>${icon("bell")} Notice</button><button class="btn btn--light" data-find>${icon("enter")} Open any account</button></div>
+    </section>
+
+    <div class="needs ${needN ? "" : "is-clear"}">${needs.map((x, i) => `<button class="need ${x.n ? "is-on" : ""}" data-go="${x.go}" style="--d:${i * 60}ms"><span class="need__i">${icon(x.icon)}</span><span class="need__t"><b>${x.label}</b><small>${x.sub}</small></span><span class="need__n">${x.n || icon("check")}</span></button>`).join("")}</div>
+
+    <div class="bento">
+      <div class="kpi"><div class="kpi__h"><span>${icon("users")} Students</span><a href="#/people" aria-label="People">${icon("chevron")}</a></div><b class="kpi__v">${st.length}</b><small>${D.db.batches.length} classes · ${D.db.students.filter(x => x.status === "pending").length} waiting</small>${columnsMini(D.db.batches.map(b => ({ l: b.short, v: st.filter(x => x.batchId === b.id).length })))}</div>
+      <div class="kpi"><div class="kpi__h"><span>${icon("checks")} Attendance today</span><a href="#/attendance" aria-label="Attendance">${icon("chevron")}</a></div><div class="kpi__row">${ring(attPct, attPct == null ? "not marked" : "present", attPct == null ? "brand" : attPct >= 85 ? "ok" : "warn", 92)}<small>${attPct == null ? "Classes haven't marked yet" : `${tc.A} absent · ${tc.L} late`}</small></div></div>
+      <div class="kpi"><div class="kpi__h"><span>${icon("wallet")} Fees collected</span><a href="#/finance" aria-label="Fees">${icon("chevron")}</a></div><b class="kpi__v">${money(feeM.at(-1).v)}</b><small>this month · approved by Finance</small><div class="mbars">${feeM.map((x, i) => `<i style="--h:${(x.v / maxFee) * 100}%;--d:${i * 60}ms" title="${esc(fmtMonth(x.m + "-01"))}: ${money(x.v)}"></i>`).join("")}</div></div>
+      <div class="kpi"><div class="kpi__h"><span>${icon("pulse")} System health</span><a href="#/health" aria-label="Health">${icon("chevron")}</a></div><div class="kpi__row">${ring(score, "health", score >= 85 ? "ok" : score >= 60 ? "warn" : "bad", 92)}<small>${checks.filter(c => c.level === "bad").length} critical · ${checks.filter(c => c.level === "warn").length} warnings</small></div></div>
     </div>
+
     <div class="grid g-main">
       <div class="grid" style="align-content:start">
-        ${card(`${icon("shield")} Waiting for your approval`, pendingAp().length ? `<ul class="list">${pendingAp().map(apRow).join("")}</ul>` : empty("Nothing waiting. Great!", "check"), { action: `<a class="link small" href="#/approvals">All approvals</a>` })}
-        ${card(`${icon("calendar")} Today's classes`, sessionsToday.length ? sessionsToday.map(s => sessRow(s, { showBatch: true, edit: true })).join("") : empty("No classes today."), { sub: `${sessionsToday.filter(s => s.changed).length} changed today` })}
+        ${card(`${icon("spark")} AI autopilot`, feed(5), { sub: "Sent to the right team automatically", action: `<a class="link small" href="#/autopilot">See all</a>` })}
+        ${card(`${icon("calendar")} Today`, `<div class="today"><div><b>${sessionsToday.length}</b><small>classes</small></div><div><b>${sessionsToday.filter(x => x.changed).length}</b><small>changed</small></div><div><b>${on.filter(o => o.role === "staff").length}</b><small>staff online</small></div><div><b>${on.filter(o => o.role !== "staff" && o.role !== "admin").length}</b><small>families online</small></div></div>${nextCls ? `<p class="today__next">${icon("clock")} Next: <b>${esc(nextCls.subject)}</b> · ${esc(D.batch(nextCls.batchId).short)} · ${fmtTime(nextCls.start)} with ${esc(D.staff(nextCls.staffId)?.name || "")}</p>` : ""}`, { action: `<a class="link small" href="#/classes">Timetable</a>` })}
       </div>
       <div class="grid" style="align-content:start">
-        ${card(`${icon("users")} Staff today`, `<ul class="list">${staffToday.map(x => `<li>${avatarImg(x.s, 36)}<div class="list__main"><b>${esc(x.s.name)} ${x.online ? `<span class="pill pill--ok" style="height:18px">online</span>` : ""}</b><small>${(x.s.dept || "teaching") === "teaching" ? `${x.classes.length} class${x.classes.length === 1 ? "" : "es"}` : esc(D.DEPTS[x.s.dept])}${x.log ? ` · in ${fmtTime(x.log.in)}${x.log.out ? ", out " + fmtTime(x.log.out) : ""}` : x.classes.length || (x.s.dept && x.s.dept !== "teaching") ? " · not checked in" : ""}</small></div></li>`).join("")}</ul>`, { action: `<a class="link small" href="#/logins">Logins</a>` })}
-        ${card(`${icon("pulse")} AI operations agent`, `<div style="display:flex;gap:16px;align-items:center">${ring(score, "health", score >= 85 ? "ok" : score >= 60 ? "warn" : "bad", 96)}<ul class="list" style="flex:1">${checks.filter(c => c.level !== "ok").slice(0, 4).map(c => `<li><span class="hdot ${c.level === "info" ? "ok" : c.level}"></span><div class="list__main"><small style="color:var(--text)">${esc(c.title)}</small></div></li>`).join("") || "<li>All checks passed.</li>"}</ul></div>`, { action: `<a class="link small" href="#/health">Details</a>` })}
-        ${card(`${icon("activity")} Live activity`, `<ul class="list">${D.db.audit.slice(0, 7).map(a => `<li><div class="list__main"><b>${esc(a.action)}</b><small>${esc(D.nameOf(a.actor))} · ${ago(a.at)} — ${esc(a.detail.slice(0, 90))}</small></div></li>`).join("")}</ul>`, { action: `<a class="link small" href="#/audit">Full log</a>` })}
+        ${card(`${icon("layers")} Teams`, `<ul class="teams">${teams.map(x => `<li><span class="teams__i tb--${x.d}">${icon({ it: "tool", finance: "rupee", marketing: "megaphone" }[x.d])}</span><div><b>${esc(D.REQ_DEPTS[x.d])}</b><small>${x.open + x.prog ? `${x.open} new · ${x.prog} in progress` : "nothing open"}${x.late ? ` · <span class="bad">${x.late} late</span>` : ""} · ${x.done} done this week</small></div><a class="btn btn--ghost btn--sm" href="#/tickets?dept=${x.d}">View</a></li>`).join("")}<li><span class="teams__i tb--marketing">${icon("phone")}</span><div><b>Enquiries</b><small>${leadsOpen.length} open · ${hot} hot${odLeads().length ? ` · <span class="bad">${odLeads().length} waiting 3+ days</span>` : ""}</small></div><a class="btn btn--ghost btn--sm" href="#/enquiries">View</a></li></ul>`)}
+        ${card(`${icon("activity")} Live activity`, `<ul class="act">${D.db.audit.slice(0, 6).map(a => `<li><i></i><div><b>${esc(a.action)}</b><small>${esc(D.nameOf(a.actor))} · ${ago(a.at)}</small></div></li>`).join("")}</ul>`, { action: `<a class="link small" href="#/audit">Full log</a>` })}
       </div>
     </div>`;
-    wireAp(el, ctx.refresh);
-    wireLeads(el, ctx.refresh); wireTickets(el, ctx.refresh);
-    $$("[data-tri]", el).forEach(b => b.onclick = () => { const t = D.db.threads.find(x => x.id === b.dataset.tri); const c = aiFor(t); forwardModal({ dept: b.dataset.d, ai: c, threadId: t.id, title: c.title, detail: t.msgs.filter(m => m.from.role !== "admin").map(m => m.text).join("\n\n"), priority: c.urgent || t.priority === "urgent" ? "urgent" : "normal" }, ctx.refresh); });
+    wireFeed(el, ctx.refresh);
     $$("[data-go]", el).forEach(b => b.onclick = () => ctx.go(b.dataset.go));
     $("[data-notice]", el).onclick = () => noticeModal(D.db.batches.map(b => b.id), ctx.refresh, true);
     $("[data-adm]", el).onclick = () => admissionModal(D.db.batches.map(b => b.id), ctx.refresh);
-    $$("[data-edit]", el).forEach(b => b.onclick = () => { const d = b.dataset.edit.split("|")[1]; editSession(D.sessions({}, d, d).find(s => s.key === b.dataset.edit), ctx.refresh); });
+    $("[data-find]", el).onclick = () => findAccount();
   },
 
-  approvals(el, params, ctx) {
-    let tab = params.tab || "pending";
-    const render = () => {
-      const P = pendingAp(), H = D.db.approvals.filter(a => a.status !== "pending").sort((a, b) => (b.decidedAt || 0) - (a.decidedAt || 0));
-      el.innerHTML = `${head("Approvals", "Every payment, staff-created invoice and new admission needs your final approval. Money approvals ask you to confirm twice.")}
-      ${tabs([["pending", "Waiting", P.length], ["history", "Decided", H.length]], tab)}
-      ${tab === "pending" ? ["payment", "invoice", "account"].map(ty => { const l = P.filter(a => a.type === ty); return l.length ? card({ payment: "Payments recorded by staff", invoice: "Invoices created by staff", account: "New admissions (student + parent dashboards)" }[ty], `<ul class="list">${l.map(apRow).join("")}</ul>`) : ""; }).join("") || card("", empty("Nothing waiting for approval.", "check"))
-        : card("", table([{ l: "Type", r: a => esc({ payment: "Payment", invoice: "Invoice", account: "Admission" }[a.type]) }, { l: "Details", r: a => { const i = D.db.invoices.find(x => x.id === a.ref); return i ? `${esc(i.no)} · ${esc(D.student(i.studentId)?.name)} · ${money(i.total)}` : esc(D.student(a.ref)?.name || a.ref); } }, { l: "Requested by", r: a => esc(D.nameOf(a.by)) }, { l: "Decision", r: a => status(a.status) + (a.note ? `<br><small class="muted">${esc(a.note)}</small>` : "") }, { l: "When", r: a => fmtStamp(a.decidedAt) }], H, { searchable: true, csv: "approvals" }))}`;
-      $$("[data-tab]", el).forEach(x => x.onclick = () => { tab = x.dataset.tab; render(); });
-      wireAp(el, render); wireTables(el);
-    };
-    render();
-  },
+  approvals(el, params, ctx) { approvalsView(el, params, ctx); },
+  autopilot(el, params, ctx) { autopilotView(el, params, ctx); },
 
   messages(el, params) {
     let tab = params.tab || "staff";
@@ -574,11 +532,30 @@ function accessModal(s, after) {
 }
 
 /* ---------------- profiles ---------------- */
+/** Small bar chart for a KPI tile. */
+function columnsMini(rows) { const M = Math.max(1, ...rows.map(r => r.v)); return `<div class="mbars mbars--lab">${rows.map((r, i) => `<i style="--h:${(r.v / M) * 100}%;--d:${i * 50}ms" title="${esc(r.l)}: ${r.v}"><em>${esc(r.l.split(" ")[0])}</em></i>`).join("")}</div>`; }
+/** Search anyone and open their portal. */
+function findAccount() {
+  const people = [...D.db.staff.map(p => ({ role: "staff", ref: p.id, name: p.name, sub: (p.dept || "teaching") === "teaching" ? (p.subjects.join(", ") || "Teacher") : D.DEPTS[p.dept] })), ...D.db.students.filter(x => x.status === "active").map(p => ({ role: "student", ref: p.id, name: p.name, sub: "Student · " + D.batch(p.batchId).short })), ...D.db.parents.filter(x => x.status === "active").map(p => ({ role: "parent", ref: p.id, name: p.name, sub: "Parent of " + p.studentIds.map(id => D.student(id)?.name.split(" ")[0]).join(", ") }))].filter(p => D.userOf(p.role, p.ref)?.status === "active");
+  modal({
+    title: "Open any account", kicker: "No password needed · recorded in the activity log",
+    body: `<input class="input" id="faQ" placeholder="Search a name, class or subject…" autocomplete="off" style="width:100%"><div class="chips" style="margin:10px 0">${["All", "Staff", "Students", "Parents"].map((x, i) => `<button class="chip ${i ? "" : "is-on"}" data-fr="${["", "staff", "student", "parent"][i]}">${x}</button>`).join("")}</div><ul class="list fa" id="faL"></ul>`,
+    onMount(m) {
+      let role = "";
+      const draw = () => { const q = $("#faQ", m).value.trim().toLowerCase(); const l = people.filter(p => (!role || p.role === role) && (!q || (p.name + " " + p.sub).toLowerCase().includes(q))).slice(0, 30); $("#faL", m).innerHTML = l.map(p => `<li>${avatarImg(D.personOf(p), 34)}<div class="list__main"><b>${esc(p.name)}</b><small>${esc(p.sub)}</small></div><button class="btn btn--primary btn--sm" data-oa="${p.role}|${p.ref}">${icon("enter")} Open</button></li>`).join("") || `<li class="muted">No match.</li>`; $$("[data-oa]", m).forEach(b => b.onclick = () => { const [ro, re] = b.dataset.oa.split("|"); openAs(ro, re); }); };
+      $("#faQ", m).oninput = draw; $$("[data-fr]", m).forEach(b => b.onclick = () => { role = b.dataset.fr; $$("[data-fr]", m).forEach(x => x.classList.toggle("is-on", x === b)); draw(); });
+      draw(); setTimeout(() => $("#faQ", m).focus(), 50);
+    }
+  });
+}
+/** Admin opens anyone's portal without their password (audited, banner on every page). */
+export function openAs(role, ref) { try { D.viewAs(role, ref); location.hash = ""; location.reload(); } catch (e) { toast(e.message, "err"); } }
 function accountActions(role, ref, after) {
   const u = D.userOf(role, ref);
-  return `<div class="btns" style="margin-top:14px">${u ? `${u.status === "active" ? `<button class="btn btn--ghost btn--sm" data-dis>${icon("lock")} Disable sign-in</button>` : `<button class="btn btn--ghost btn--sm" data-ena>${icon("check")} Enable sign-in</button>`}<button class="btn btn--ghost btn--sm" data-rpw>${icon("refresh")} Reset password</button>` : ""}<button class="btn btn--ghost btn--sm" data-edt>${icon("edit")} Edit</button><button class="btn btn--danger btn--sm" data-rm>${icon("trash")} Delete</button></div>`;
+  return `<div class="btns" style="margin-top:14px">${u && u.status === "active" ? `<button class="btn btn--primary btn--sm" data-va>${icon("enter")} Open their portal</button>` : ""}${u ? `${u.status === "active" ? `<button class="btn btn--ghost btn--sm" data-dis>${icon("lock")} Disable sign-in</button>` : `<button class="btn btn--ghost btn--sm" data-ena>${icon("check")} Enable sign-in</button>`}<button class="btn btn--ghost btn--sm" data-rpw>${icon("refresh")} Reset password</button>` : ""}<button class="btn btn--ghost btn--sm" data-edt>${icon("edit")} Edit</button><button class="btn btn--danger btn--sm" data-rm>${icon("trash")} Delete</button></div>`;
 }
 function wireAccount(m, close, role, ref, coll, rec, after, editFields, onEdit) {
+  $("[data-va]", m) && ($("[data-va]", m).onclick = () => openAs(role, ref));
   $("[data-dis]", m) && ($("[data-dis]", m).onclick = () => { D.setUserStatus(role, ref, "disabled"); toast("Sign-in disabled."); close(); after(); });
   $("[data-ena]", m) && ($("[data-ena]", m).onclick = () => { D.setUserStatus(role, ref, "active"); toast("Sign-in enabled."); close(); after(); });
   $("[data-rpw]", m) && ($("[data-rpw]", m).onclick = async () => { const r = await D.resetPassword(role, ref); modal({ title: "Temporary password", body: `<dl class="kv"><dt>Username</dt><dd><code>${esc(r.u)}</code></dd><dt>Password</dt><dd><code>${esc(r.p)}</code></dd></dl><p class="note note--warn" style="margin-top:10px">Shown once. Share it privately; they must change it at sign-in.</p>`, foot: `<button class="btn btn--primary" data-close>Done</button>` }); });

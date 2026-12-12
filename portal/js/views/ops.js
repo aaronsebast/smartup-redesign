@@ -55,13 +55,15 @@ export function filteredLeads() {
     return true;
   }).sort((x, y) => (D.leadOverdue(y) - D.leadOverdue(x)) || y.at - x.at);
 }
+const TEMP = { hot: ["🔥 Hot", "hot"], warm: ["Warm", "warm"], cold: ["Cold", "cold"], other: ["Not a lead?", "other"] };
+export const tempChip = l => { const [t, c] = TEMP[l.ai?.temp] || ["", ""]; return t ? `<span class="temp temp--${c}" title="Smart Up AI score ${l.ai.score}/100${l.ai.why?.length ? " — " + esc(l.ai.why.join(", ")) : ""}">${t}</span>` : ""; };
 export function leadRow(l) {
   const admin = isAdmin();
   const last = [...l.history].reverse().find(h => h.remark);
   const handler = l.claimedBy ? D.staff(l.claimedBy) : null;
   return `<li class="lead ${D.leadOverdue(l) ? "is-urgent" : ""}" data-lead="${l.id}">
     ${admin ? `<label class="lead__sel" title="Select"><input type="checkbox" data-pick="${l.id}" ${LF.sel.has(l.id) ? "checked" : ""} aria-label="Select ${esc(l.name)}"></label>` : ""}
-    <div class="lead__main"><b>${esc(l.name)}${!l.calls && l.status === "pending" ? ` ${pill("New", "brand")}` : ""}</b>
+    <div class="lead__main"><b>${esc(l.name)}${!l.calls && l.status === "pending" ? ` ${pill("New", "brand")}` : ""}${l.ai ? ` ${tempChip(l)}` : ""}${l.returned ? ` ${pill("Error reported", "urgent")}` : ""}</b>
       <small>${esc(l.interest || "—")}${l.studentName ? ` · student: ${esc(l.studentName)}` : ""}</small>
       <small class="muted">${esc(l.source)} · ${fmtStamp(l.at)}${last ? ` · “${esc(last.remark.slice(0, 70))}”` : ""}</small></div>
     <div class="lead__meta">${leadPill(l)}<small>${handler ? `${esc(handler.name.split(" ")[0])}${l.calls ? ` · ${l.calls} call${l.calls > 1 ? "s" : ""}` : ""}` : l.shared ? "Team pool" : admin ? "Not shared yet" : ""}</small></div>
@@ -159,10 +161,12 @@ export function openLead(id, after, justCalled = false) {
   const wa = tel(l.phone).replace(/^\+/, "");
   modal({
     title: l.name, kicker: `${l.source} · received ${fmtStamp(l.at)}`, wide: true,
-    body: `<div class="lead__top">${leadPill(l)} ${l.shared ? pill("With marketing", "brand") : pill("Not shared yet", "")} ${handler ? `<span class="muted small">Handled by <b>${esc(handler.name)}</b>${l.calls ? ` · ${l.calls} call${l.calls > 1 ? "s" : ""}` : ""}</span>` : ""}</div>
+    body: `${l.returned ? `<div class="errbox"><span class="errbox__i">${icon("flagx")}</span><div><b>${esc(D.staff(l.returned.by)?.name || "Marketing")} reported an error</b><p>“${esc(l.returned.reason)}”</p><small>${admin ? "Send it back to marketing if it is a real enquiry, or delete it." : "An admin will decide."}</small></div></div>` : ""}
+    ${l.ai ? `<div class="aisug aisug--${l.ai.customer ? "marketing" : "admin"}" style="margin-bottom:12px"><span class="aisug__i">${icon("spark")}</span><span class="aisug__t"><b>Smart Up AI · ${l.ai.customer ? `${esc(TEMP[l.ai.temp][0])} lead, ${l.ai.score}/100` : "probably not an admission enquiry"}</b><small>${esc([...(l.ai.why || []), l.ai.tip].filter(Boolean).join(" · "))}</small></span></div>` : ""}
+    <div class="lead__top">${leadPill(l)} ${l.shared ? pill(l.sharedBy === "ai" ? "Sent to marketing by AI" : "With marketing", "brand") : pill("Not shared yet", "")} ${handler ? `<span class="muted small">Handled by <b>${esc(handler.name)}</b>${l.calls ? ` · ${l.calls} call${l.calls > 1 ? "s" : ""}` : ""}</span>` : ""}</div>
     <div class="btns" style="margin:12px 0"><a class="btn btn--primary" href="tel:${esc(tel(l.phone))}">${icon("phone")} Call ${esc(l.phone)}</a><a class="btn btn--ghost" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">${icon("chat")} WhatsApp</a>
       ${!admin && l.shared && !l.claimedBy ? `<button class="btn btn--ghost" data-claim>${icon("user")} I'll handle this</button>` : ""}${!admin && l.claimedBy === D.me.ref && l.status !== "completed" ? `<button class="btn btn--ghost" data-release>Return to team pool</button>` : ""}
-      ${admin && !l.shared ? `<button class="btn btn--ghost" data-share1>${icon("send")} Send to marketing</button>` : ""}</div>
+      ${admin && !l.shared ? `<button class="btn btn--ghost" data-share1>${icon("send")} Send to marketing</button>` : ""}${!admin && l.shared && l.status !== "completed" ? `<button class="btn btn--ghost" data-lerr>${icon("flagx")} Report an error</button>` : ""}</div>
     <div class="grid g2">
       <div>${card("Details", `<dl class="kv"><dt>Contact</dt><dd><b>${esc(l.phone)}</b></dd>${l.email ? `<dt>Email</dt><dd>${esc(l.email)}</dd>` : ""}<dt>Class</dt><dd>${esc(l.interest || "—")}</dd>${l.studentName ? `<dt>Student</dt><dd>${esc(l.studentName)}</dd>` : ""}${l.school ? `<dt>School</dt><dd>${esc(l.school)}</dd>` : ""}${l.question ? `<dt>Question</dt><dd>${esc(l.question)}</dd>` : ""}</dl>`)}
       ${canWork && l.status !== "completed" || admin ? card("Record the outcome", `<form class="form" id="lo">
@@ -189,6 +193,7 @@ export function openLead(id, after, justCalled = false) {
       $("[data-claim]", m) && ($("[data-claim]", m).onclick = () => { try { D.claimLead(l.id); done("It's yours — call when ready."); } catch (ex) { toast(ex.message, "err"); } });
       $("[data-release]", m) && ($("[data-release]", m).onclick = () => { D.releaseLead(l.id); done("Returned to the team pool."); });
       $("[data-share1]", m) && ($("[data-share1]", m).onclick = () => { D.shareLeads([l.id]); done("Sent to the marketing team."); });
+      $("[data-lerr]", m) && ($("[data-lerr]", m).onclick = () => { close(); formModal({ title: "Report an error", kicker: l.name, submitLabel: "Send back to admin", note: "Use this when an enquiry isn't a real admission lead or shouldn't be with marketing. An admin decides what happens next.", fields: field("What's wrong?", `<textarea name="reason" required maxlength="300" placeholder="e.g. This is a job application, not a parent"></textarea>`), submit(d) { D.reportLeadError(l.id, d.reason); toast("Sent back to the admins."); after?.(); } }); });
       $("[data-del]", m) && ($("[data-del]", m).onclick = async () => { if (await confirm1("Delete this enquiry?", `${esc(l.name)} · ${esc(l.phone)} will be removed.`, "Delete", true)) { D.deleteLead(l.id); done("Deleted."); } });
     }
   });
@@ -253,6 +258,16 @@ export function forwardModal(pre, after) {
   });
 }
 const explainAi = c => `${Math.round(c.confidence * 100)}% sure${c.reasons?.length ? ` — mentions ${c.reasons.slice(0, 3).join(", ")}` : ""}${c.urgent ? " · sounds urgent" : ""}`;
+/** "Report an error": this request isn't for my team (AI or admin sent it to the wrong place) → back to the admins. */
+export function errorModal(t, after) {
+  formModal({
+    title: "Report an error", kicker: t.title, submitLabel: "Send back to admin",
+    note: "The request leaves your list and an admin decides where it should go. Smart Up AI learns from these reports.",
+    fields: `<div class="chips" style="margin-bottom:10px">${["This belongs to another team", "Not a real request / duplicate", "Needs an admin decision"].map(x => `<button type="button" class="chip" data-q="${esc(x)}">${esc(x)}</button>`).join("")}</div>${field("What's wrong?", `<textarea name="reason" required maxlength="400" placeholder="e.g. This is a reimbursement — Finance should handle it"></textarea>`)}`,
+    onMount(m) { $$("[data-q]", m).forEach(b => b.onclick = () => { const ta = $("[name=reason]", m); ta.value = b.dataset.q + (ta.value ? " — " + ta.value : ""); ta.focus(); }); },
+    submit(d) { D.reportError(t.id, d.reason); toast("Sent back to the admins."); after?.(); }
+  });
+}
 export function completeModal(id, after) {
   const t = D.db.tickets.find(x => x.id === id), it = D.tdept(t) === "it";
   formModal({
@@ -267,15 +282,17 @@ export function openTicket(id, after) {
   const work = canWork(t), team = D.REQ_DEPTS[D.tdept(t)];
   modal({
     title: t.title, kicker: `${team} · ${D.TICKET_STATUS[t.status]} · raised ${fmtStamp(t.at)}`, wide: true,
-    body: `<div class="lead__top">${t.priority === "urgent" ? pill("Urgent", "urgent") : ""} ${ticketPill(t)} ${t.claimedBy ? `<span class="muted small">Assigned to <b>${esc(D.staff(t.claimedBy)?.name)}</b></span>` : ""}</div>
-    <div class="grid g2" style="margin-top:12px"><div>${card("Request", `<p>${esc(t.detail || "—")}</p><dl class="kv" style="margin-top:10px"><dt>Raised by</dt><dd>${esc(who(t.reporter))}</dd><dt>Sent to ${esc(team)}</dt><dd>${fmtStamp(t.forwardedAt)} by ${esc(D.admin(t.forwardedBy)?.name || "admin")}</dd>${t.ai ? `<dt>Smart Up AI</dt><dd>Suggested ${esc(D.REQ_DEPTS[t.ai.dept] || "admin")} (${Math.round(t.ai.confidence * 100)}%) · ${t.ai.followed ? "followed" : "admin chose another team"}</dd>` : ""}${t.resolution ? `<dt>Result</dt><dd>${esc(t.resolution)}</dd>` : ""}</dl>`)}
-      ${work && t.status !== "done" ? card("Add an update", `<form class="form" id="tn"><textarea name="remark" maxlength="500" placeholder="e.g. Part ordered, arriving tomorrow" required></textarea><p class="form__err" hidden></p><div class="btns" style="margin-top:8px">${t.status === "open" ? `<button type="button" class="btn btn--ghost" data-pick>Pick up</button>` : ""}<button class="btn btn--ghost">Save update</button><button type="button" class="btn btn--primary" data-done>${icon("check")} Complete</button></div></form>`) : ""}</div>
+    body: `${t.status === "returned" ? `<div class="errbox"><span class="errbox__i">${icon("flagx")}</span><div><b>${esc(D.nameOf(t.returned.by))} reported an error</b><p>“${esc(t.returned.reason)}”</p>${isAdmin() ? `<small>Choose the right team, or complete it yourself.</small><div class="btns" style="margin-top:8px">${Object.entries(D.REQ_DEPTS).map(([k, v]) => `<button class="btn btn--${k === D.tdept(t) ? "ghost" : "primary"} btn--sm" data-rr="${k}">${icon(TEAM_ICON[k] || "send")} Send to ${esc(v)}</button>`).join("")}<button class="btn btn--ghost btn--sm" data-done>${icon("check")} Complete it myself</button></div>` : `<small>An admin will decide where it goes.</small>`}</div></div>` : ""}<div class="lead__top">${t.priority === "urgent" ? pill("Urgent", "urgent") : ""} ${ticketPill(t)} ${t.claimedBy ? `<span class="muted small">Assigned to <b>${esc(D.staff(t.claimedBy)?.name)}</b></span>` : ""}</div>
+    <div class="grid g2" style="margin-top:12px"><div>${card("Request", `<p>${esc(t.detail || "—")}</p><dl class="kv" style="margin-top:10px"><dt>Raised by</dt><dd>${esc(who(t.reporter))}</dd><dt>Sent to ${esc(team)}</dt><dd>${fmtStamp(t.forwardedAt)} by ${t.forwardedBy === "ai" ? "Smart Up AI (automatic)" : esc(D.admin(t.forwardedBy)?.name || "admin")}</dd>${t.ai ? `<dt>Smart Up AI</dt><dd>${t.ai.auto ? "Sent automatically" : "Suggested " + esc(D.REQ_DEPTS[t.ai.dept] || "admin")} (${Math.round(t.ai.confidence * 100)}% sure${t.ai.reasons?.length ? " — " + esc(t.ai.reasons.join(", ")) : ""})${t.ai.auto ? "" : t.ai.followed ? " · followed" : " · admin chose another team"}</dd>` : ""}${t.resolution ? `<dt>Result</dt><dd>${esc(t.resolution)}</dd>` : ""}</dl>`)}
+      ${work && !["done", "returned"].includes(t.status) ? card("Add an update", `<form class="form" id="tn"><textarea name="remark" maxlength="500" placeholder="e.g. Part ordered, arriving tomorrow" required></textarea><p class="form__err" hidden></p><div class="btns" style="margin-top:8px">${t.status === "open" ? `<button type="button" class="btn btn--ghost" data-pick>Pick up</button>` : ""}<button class="btn btn--ghost">Save update</button><button type="button" class="btn btn--primary" data-done>${icon("check")} Complete</button></div></form><div class="errhint"><span>Not for ${esc(team)}?</span><button type="button" class="btn btn--ghost btn--sm" data-err>${icon("flagx")} Report an error</button></div>`) : ""}</div>
       <div>${card("History", timeline(t.history))}</div></div>`,
     onMount(m, close) {
       const f = $("#tn", m);
       f && (f.onsubmit = e => { e.preventDefault(); try { D.noteTicket(t.id, f.remark.value); toast("Update saved."); close(); after?.(); } catch (ex) { const er = $(".form__err", f); er.textContent = ex.message; er.hidden = false; } });
       $("[data-pick]", m) && ($("[data-pick]", m).onclick = () => { D.claimTicket(t.id); toast("Picked up."); close(); after?.(); });
-      $("[data-done]", m) && ($("[data-done]", m).onclick = () => { close(); completeModal(t.id, after); });
+      $$("[data-done]", m).forEach(b => b.onclick = () => { close(); completeModal(t.id, after); });
+      $$("[data-rr]", m).forEach(b => b.onclick = () => { try { D.rerouteTicket(t.id, b.dataset.rr, "After an error report"); toast(`Sent to ${D.REQ_DEPTS[b.dataset.rr]}.`); close(); after?.(); } catch (ex) { toast(ex.message, "err"); } });
+      $("[data-err]", m) && ($("[data-err]", m).onclick = () => { close(); errorModal(t, after); });
     }
   });
 }
@@ -297,7 +314,7 @@ export function plView(el, { title = "Profit & loss", actions = "" } = {}) {
   cats["Salaries"] = ytd.salaries;
   const catRows = Object.entries(cats).sort((a, b) => b[1] - a[1]);
   const totalSpend = ytd.salaries + ytd.costs || 1;
-  el.innerHTML = `${head(title, `Academic year ${esc(D.db.settings.year.label)} · income is fee payments approved by admin plus other income finance records; spending is approved salaries plus running costs`, actions)}
+  el.innerHTML = `${head(title, `Academic year ${esc(D.db.settings.year.label)} · income is fee payments approved by Finance plus other income finance records; spending is approved salaries plus running costs`, actions)}
   <div class="stats">
     ${stat("Income this month", money(cur.income), fmtMonth(today()), "ok", "rupee")}
     ${stat("Spending this month", money(cur.salaries + cur.costs), `${money(cur.salaries)} salaries · ${money(cur.costs)} costs`, "warn", "wallet")}

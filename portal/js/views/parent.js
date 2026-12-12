@@ -2,6 +2,8 @@
 import * as D from "../db.js";
 import { $, $$, esc, fmtDate, fmtTime, today, addDays, monthStart, ago, money, pct, grade, fmtStamp, monthKey } from "../util.js";
 import { icon, card, empty, pill, status, stat, tabs, table, wireTables, ring, modal, formModal, field, sel, toast, avatarImg, printDoc, confirm1 } from "../ui.js";
+import { progressView, reviewsView, addStrip } from "./progress.js";
+import { heroize } from "../ui.js";
 import { head, child, childSwitch, wireKids, sessRow, scheduleView, attendanceView, resultsView, materialsView, messagesView, newMessage, noticeList, profileView, teachersOf, myRank, stars } from "./shared.js";
 
 export const home = "home";
@@ -14,6 +16,8 @@ export const nav = [
     { id: "home", label: "Overview", icon: "home" },
     { id: "attendance", label: "Attendance", icon: "checks" },
     { id: "schedule", label: "Class schedule", icon: "calendar", badge: () => D.sessions({ batchIds: myBatches() }, today(), addDays(today(), 7)).filter(s => s.changed && D.sessionStatus(s) !== "done").length },
+    { id: "progress", label: "Progress report (AI)", icon: "trend" },
+    { id: "reviews", label: "Teacher reviews", icon: "chat", badge: () => D.myStudents().reduce((a, k) => a + D.reviewsFor(k.id).filter(r => !r.seen).length, 0) },
     { id: "results", label: "Exams & results", icon: "chart" },
     { id: "materials", label: "Study materials", icon: "book" }
   ] },
@@ -82,6 +86,8 @@ export const views = {
 
   attendance(el, params, ctx) { const s = child(params); attendanceView(el, s, { ctx, route: "attendance", switcher: childSwitch(s, "attendance") }); },
   schedule(el, params, ctx) { const s = child(params); scheduleView(el, [s.batchId], { title: `Class schedule — ${esc(s.name.split(" ")[0])}`, ctx }); },
+  progress(el, params, ctx) { const s = child(params); progressView(el, s, { who: "child", switcher: childSwitch(s, "progress") }); wireKids(el, ctx, "progress"); },
+  reviews(el, params, ctx) { const s = child(params); reviewsView(el, s, { who: "child", switcher: childSwitch(s, "reviews") }); wireKids(el, ctx, "reviews"); },
   results(el, params, ctx) { const s = child(params); resultsView(el, s, { ctx, route: "results", switcher: childSwitch(s, "results") }); },
   materials(el, params, ctx) { const s = child(params); materialsView(el, D.batch(s.batchId), { ctx, switcher: childSwitch(s, "materials") }); },
   messages(el, params) { messagesView(el, { contacts: contacts(), title: "Message teachers", sub: "Private conversations with your child's teachers and the office", params }); },
@@ -181,3 +187,7 @@ export function receiptDoc(i) {
   <table><tr><th>Description</th><th class="r">Amount</th></tr>${i.items.map(x => `<tr><td>${esc(x.d)}</td><td class="r">${money(x.amt)}</td></tr>`).join("")}<tr class="tot"><td>Amount received</td><td class="r">${money(i.total)}</td></tr></table>
   <p><span class="stamp">PAID · VERIFIED</span></p><p class="muted">Recorded by ${esc(D.staff(i.payment.by)?.name || D.admin(i.payment.by)?.name || "Office")} · verified by ${esc(D.admin(i.approval?.by)?.name || "Administrator")} on ${fmtStamp(i.approval?.at)}.</p>`);
 }
+
+{ const h = views.home; views.home = (el, params, ctx) => { h(el, params, ctx); const s = child(params); if (s) addStrip(el, s, { who: "child", q: D.myStudents().length > 1 ? `?child=${s.id}` : "" }); }; }
+
+{ const h = views.home; views.home = (el, params, ctx) => { h(el, params, ctx); heroize(el, ""); }; }

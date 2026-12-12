@@ -124,3 +124,29 @@ export const OBJECTIONS = [
 ];
 export function objection(q) { const t = norm(q); return OBJECTIONS.find(o => o.k.some(k => hit(t, k))) || null; }
 export const WHATSAPP = name => `Hello${name ? " " + name : ""}! Thank you for your interest in Smart Up, Kakkanad 🙂\nWe teach Classes 7–12 (Kerala State & CBSE) — live classes, every class recorded, weekly tests and regular progress updates.\nYour free demo class: <day, time>. Location / link: <details>.\nCall or WhatsApp +91 88919 10919 for anything. — Team Smart Up`;
+
+/* ---- Enquiries: is this a real admission lead, and how warm is it? ---- */
+const NOT_CUSTOMER = [["job", 4], ["vacancy", 5], ["resume", 5], ["cv", 4], ["teaching post", 5], ["apply for teacher", 5], ["vendor", 5], ["supplier", 5], ["advertis", 4], ["partnership", 4], ["collaboration", 3], ["sponsor", 4], ["seo", 5], ["website design", 5], ["loan", 4], ["test message", 5], ["testing", 3], ["spam", 5]];
+const HOT = [["admission", 3], ["join", 3], ["this week", 3], ["immediately", 3], ["urgent", 3], ["asap", 3], ["demo", 3], ["fee", 2], ["fees", 2], ["batch", 2], ["when can", 2], ["start", 2], ["board exam", 3], ["weak in", 2], ["failed", 2], ["low marks", 2], ["crash course", 3], ["entrance", 2], ["neet", 2], ["jee", 2], ["keam", 2]];
+const hasP = (t, p) => new RegExp(`(^|[^a-z0-9])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(t);
+export function scoreLead(l) {
+  const t = norm([l.name, l.interest, l.question, l.studentName, l.email].join(" "));
+  const nc = NOT_CUSTOMER.filter(([p]) => hasP(t, p));
+  const ncScore = nc.reduce((a, [, w]) => a + w, 0);
+  const why = [];
+  let s = 30;
+  const hot = HOT.filter(([p]) => hasP(t, p)); s += hot.reduce((a, [, w]) => a + w * 5, 0); if (hot.length) why.push(`mentions ${hot.slice(0, 3).map(h => h[0]).join(", ")}`);
+  const cls = (String(l.interest || "") + " " + String(l.question || "")).match(/\b(7|8|9|10|11|12|plus one|plus two)\b/i);
+  if (cls) { const c = cls[1].toLowerCase(); if (["10", "12", "plus two"].includes(c)) { s += 20; why.push("board-exam year"); } else { s += 10; why.push("class " + c); } }
+  if (/^\+?\d[\d\s-]{8,15}$/.test(String(l.phone || ""))) s += 10; else why.push("phone number looks incomplete");
+  if (l.studentName) { s += 8; why.push("gave the student's name"); }
+  if (l.email) s += 4;
+  s = Math.max(5, Math.min(99, s - ncScore * 8));
+  const customer = ncScore < 4;
+  const temp = !customer ? "other" : s >= 70 ? "hot" : s >= 45 ? "warm" : "cold";
+  return {
+    customer, score: s, temp,
+    why: customer ? why : [`looks like ${nc.slice(0, 2).map(n => `“${n[0]}”`).join(", ")} — not an admission enquiry`],
+    tip: !customer ? "Kept with the admins to decide." : temp === "hot" ? "Call within the hour — ready to join." : temp === "warm" ? "Call today and offer a free demo class." : "Call within 2 days; send the WhatsApp brochure first."
+  };
+}

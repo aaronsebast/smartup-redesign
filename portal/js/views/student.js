@@ -2,6 +2,8 @@
 import * as D from "../db.js";
 import { $, $$, esc, fmtDate, fmtTime, today, addDays, monthStart, ago, pct, grade, fmtStamp } from "../util.js";
 import { icon, card, empty, pill, status, stat, tabs, ring, formModal, field, sel, toast, avatarImg } from "../ui.js";
+import { progressView, reviewsView, addStrip } from "./progress.js";
+import { heroize } from "../ui.js";
 import { head, sessRow, scheduleView, attendanceView, resultsView, materialsView, noticeList, profileView, teachersOf, myRank } from "./shared.js";
 
 export const home = "home";
@@ -12,6 +14,8 @@ export const nav = [
     { id: "home", label: "My day", icon: "home" },
     { id: "schedule", label: "Class schedule", icon: "calendar", badge: () => D.sessions({ batchIds: [me().batchId] }, today(), addDays(today(), 7)).filter(s => s.changed && D.sessionStatus(s) !== "done").length },
     { id: "materials", label: "Notes & materials", icon: "book" },
+    { id: "progress", label: "My progress (AI)", icon: "trend" },
+    { id: "reviews", label: "Teacher reviews", icon: "chat", badge: () => D.reviewsFor(D.me.ref).filter(r => !r.seen).length },
     { id: "results", label: "Exams & results", icon: "chart", badge: () => D.examsFor([me().batchId]).filter(e => e.status === "upcoming" && e.date >= today() && e.date <= addDays(today(), 7)).length }
   ] },
   { group: "Me", items: [
@@ -62,6 +66,8 @@ export const views = {
   schedule(el, params, ctx) { scheduleView(el, [me().batchId], { join: true, ctx }); },
   materials(el, params, ctx) { materialsView(el, D.batch(me().batchId), { title: "Notes & materials" }); },
   results(el, params, ctx) { resultsView(el, me(), {}); },
+  progress(el) { progressView(el, me(), { who: "you" }); },
+  reviews(el) { reviewsView(el, me(), { who: "you" }); },
   attendance(el) { attendanceView(el, me(), {}); },
   notices(el) { el.innerHTML = `${head("Notices", "Announcements for your class")}${card("", noticeList(D.noticesForMe()))}`; },
 
@@ -108,3 +114,7 @@ export const views = {
   },
   profile(el) { profileView(el); }
 };
+
+{ const h = views.home; views.home = (el, params, ctx) => { h(el, params, ctx); addStrip(el, me(), { who: "you" }); }; }
+
+{ const h = views.home; views.home = (el, params, ctx) => { h(el, params, ctx); heroize(el, ""); }; }
