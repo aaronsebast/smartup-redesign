@@ -79,7 +79,7 @@ The router is a weighted phrase model (`portal/js/brain.js`) that runs in the br
 
 ## Smartup Learning website (separate repository)
 
-The Smartup Learning website (the rebuild of smartuplearning.in) now lives in its own repository, **Smartup-Ad-web**: https://github.com/aaronsebast/Smartup-Ad-web. The two sites do not link to each other. The only connection is that its free demo and Ask Smartup forms send enquiries to this portal's marketing inbox (job applications go to the admins), handled by `ingestLeads()` in `portal/js/db.js`. The `learning/` folder here is an old copy, kept online only until the new repository's website is switched on, and will then be removed.
+The Smartup Learning website (the rebuild of smartuplearning.in) now lives in its own repository, **Smartup-Ad-web**: https://github.com/aaronsebast/Smartup-Ad-web, live at https://aaronsebast.github.io/Smartup-Ad-web/. The two sites do not link to each other. The only connection is that its free demo and Ask Smartup forms send enquiries to this portal's marketing inbox (job applications go to the admins), handled by `ingestLeads()` in `portal/js/db.js`.
 
 ## Living owl logo
 
@@ -106,7 +106,6 @@ The Smartup Learning website (the rebuild of smartuplearning.in) now lives in it
 | `portal/js/views/autopilot.js` · `approve.js` | AI autopilot page and feed; human approvals (admissions for admins, fee approvals for Finance) |
 | `portal/js/assistant.js` · `sentinel.js` | Smart Up AI and the operations agent |
 | `portal/js/ui.js` · `util.js` · `files.js` | Components, charts, helpers, file storage |
-| `learning/` | Old copy of the Smartup Learning site (moved to the Smartup-Ad-web repository; to be removed) |
 | `assets/js/owl.js` | Living owl logo used on every page |
 | `portal/manifest.webmanifest` · `portal/sw.js` | Install to home screen; network-first offline cache |
 
