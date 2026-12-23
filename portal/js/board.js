@@ -38,7 +38,7 @@ export function dayBoard({ date, list }, { by = "room", who = "both", title = ""
   const from = Math.floor(Math.min(...list.map(s => toMin(s.start))) / 60) * 60;
   const to = Math.ceil(Math.max(...list.map(s => toMin(s.end))) / 60) * 60;
   const W = to - from, hrs = W / 60, pos = m => ((m - from) / W) * 100;
-  const lanes = {};
+  const lanes = Object.create(null); // room names are typed by people: no prototype keys
   list.forEach(s => (lanes[by === "me" ? "" : s.mode === "online" ? "Online" : s.room || "Centre"] ||= []).push(s));
   const names = Object.keys(lanes).sort((a, b) => (a === "Online") - (b === "Online") || a.localeCompare(b, "en", { numeric: true }));
   let i = 0;

@@ -3,7 +3,7 @@
    findings: overall level, trend, consistency, subject and chapter strengths, class position and a
    short study plan. Pure functions over the student's own records; nothing leaves the browser. */
 import * as D from "./db.js";
-import { fmtMonth, monthKey } from "./util.js";
+import { fmtMonth, monthKey, esc } from "./util.js";
 
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 const sd = a => { const m = avg(a); return Math.sqrt(avg(a.map(x => (x - m) ** 2))); };
@@ -70,11 +70,11 @@ export function insights(studentId) {
 
   // plain-language findings, most important first
   const say = [];
-  say.push({ tone: overall >= 70 ? "ok" : overall >= 55 ? "info" : "warn", text: `${first}'s overall average is <b>${r0(overall)}%</b> across <b>${rows.length}</b> exams — ${level}. Class average is ${r0(classAvg)}%${rank ? `, and ${first} is <b>#${rank}</b> of ${table.length}` : ""}.` });
+  say.push({ tone: overall >= 70 ? "ok" : overall >= 55 ? "info" : "warn", text: `${esc(first)}'s overall average is <b>${r0(overall)}%</b> across <b>${rows.length}</b> exams — ${level}. Class average is ${r0(classAvg)}%${rank ? `, and ${esc(first)} is <b>#${rank}</b> of ${table.length}` : ""}.` });
   say.push({ tone: trend >= 3 ? "ok" : trend <= -3 ? "warn" : "info", text: trend >= 3 ? `Performance is on an <b>upward trend</b> (+${r0(trend)}% compared with the first half of the year) — great progress!` : trend <= -3 ? `Scores have <b>dipped</b> by ${r0(-trend)}% compared with the first half of the year — worth a closer look.` : `Scores are <b>steady</b> through the year${r0(trend) ? ` (${trend > 0 ? "+" : ""}${r0(trend)}%)` : ""}.` });
   say.push({ tone: spread < 14 ? "ok" : "info", text: `Results are <b>${consistency}</b> (±${r0(spread)}% spread)${spread >= 14 ? " — regular revision before each test usually smooths this out." : "."}` });
-  if (best && weak && best !== weak) say.push({ tone: best.avg - weak.avg > 25 ? "warn" : "info", text: `Strongest subject: <b>${best.subject}</b> (${best.avg}%). Weakest: <b>${weak.subject}</b> (${weak.avg}%) — a ${best.avg - weak.avg}% gap${best.avg - weak.avg > 25 ? "; spending a little more time on " + weak.subject + " will lift the overall result most." : "."}` });
-  if (below.length) say.push({ tone: "warn", text: `Needs improvement: ${below.map(x => `<b>${x.subject}</b> (${x.avg}%)`).join(", ")} ${below.length > 1 ? "are" : "is"} below 60%.` });
+  if (best && weak && best !== weak) say.push({ tone: best.avg - weak.avg > 25 ? "warn" : "info", text: `Strongest subject: <b>${esc(best.subject)}</b> (${best.avg}%). Weakest: <b>${esc(weak.subject)}</b> (${weak.avg}%) — a ${best.avg - weak.avg}% gap${best.avg - weak.avg > 25 ? "; spending a little more time on " + esc(weak.subject) + " will lift the overall result most." : "."}` });
+  if (below.length) say.push({ tone: "warn", text: `Needs improvement: ${below.map(x => `<b>${esc(x.subject)}</b> (${x.avg}%)`).join(", ")} ${below.length > 1 ? "are" : "is"} below 60%.` });
 
   // a short study plan
   const weakCh = chapters.filter(c => c.p < Math.min(65, c.cls + 5)).sort((a, b) => a.p - b.p).slice(0, 3);

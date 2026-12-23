@@ -34,7 +34,7 @@ function gather(from, to) {
 export function calendarView(el, params, ctx) {
   let month = monthStart(params.d || today()), day = params.d || today();
   const isAdmin = D.me.role === "admin", many = isAdmin || (D.me.role === "staff" && D.deptOf() === "teaching") || D.myBatchIds().length > 1;
-  const KEY = "su-cal-off"; let off = JSON.parse(sessionStorage.getItem(KEY) || "[]");
+  const KEY = "su-cal-off"; let off = []; try { off = JSON.parse(sessionStorage.getItem(KEY) || "[]"); } catch { /* ignore */ } if (!Array.isArray(off)) off = [];
   const render = dir => {
     const first = addDays(month, -((dow(month) + 6) % 7)), last = monthEnd(month), end = addDays(last, (7 - dow(last)) % 7);
     const data = gather(first, end), has = LAYERS.filter(([k]) => Object.values(data).some(x => x[k].length));

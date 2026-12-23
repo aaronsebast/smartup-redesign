@@ -201,9 +201,10 @@ export function sel(name, options, value = "", attrs = "") {
 }
 
 /* ---------------- small components ---------------- */
+const SAFE_PHOTO = /^(data:image\/(svg\+xml|png|jpeg|webp)[;,]|\.\.\/assets\/img\/)/; // generated avatars or our own images only
 export function avatarImg(p, size = 36) {
   if (!p) return "";
-  return p.photo ? `<img class="av" src="${p.photo}" width="${size}" height="${size}" alt="">` : `<span class="av av--txt" style="width:${size}px;height:${size}px">${esc(initials(p.name))}</span>`;
+  return SAFE_PHOTO.test(p.photo || "") ? `<img class="av" src="${esc(p.photo)}" width="${size}" height="${size}" alt="">` : `<span class="av av--txt" style="width:${size}px;height:${size}px">${esc(initials(p.name))}</span>`;
 }
 export const pill = (text, tone = "") => `<span class="pill ${tone ? "pill--" + tone : ""}">${esc(text)}</span>`;
 const STATUS = {
@@ -325,18 +326,30 @@ export async function pickAndStore(input) {
   if (!f) throw new Error("Choose a file to upload.");
   if (f.size > MAX_UPLOAD) throw new Error("That file is larger than 15 MB. Please compress it or upload a smaller file.");
   if (!ACCEPT.split(",").includes(f.type)) throw new Error("Only PDF, JPG, PNG or WEBP files can be uploaded.");
+  if ((await sniff(f)) !== f.type) throw new Error("That file isn't really a PDF, JPG, PNG or WEBP. Please export it again and upload that."); // a renamed file (an SVG or HTML page called .png) is refused
   const id = uid("f");
   await putFile(id, f);
   return { id, name: f.name, type: f.type, size: f.size };
 }
+/** What the first bytes say the file is (only the four types we accept). */
+async function sniff(blob) {
+  const b = new Uint8Array(await blob.slice(0, 12).arrayBuffer()), s = String.fromCharCode(...b);
+  if (s.startsWith("%PDF-")) return "application/pdf";
+  if (b[0] === 0x89 && s.slice(1, 4) === "PNG") return "image/png";
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (s.startsWith("RIFF") && s.slice(8, 12) === "WEBP") return "image/webp";
+  return "";
+}
 export async function openFile(id, fallbackName = "file") {
   const rec = await getFile(id);
   if (!rec) { toast("This file was uploaded on another device. In the live portal it is stored on the server and opens everywhere.", "info", 6000); return; }
-  if (matchMedia("(pointer: coarse)").matches) { download(rec.name || fallbackName, rec.blob); return; }
-  const url = URL.createObjectURL(rec.blob);
+  const type = ACCEPT.split(",").includes(rec.type) && (await sniff(rec.blob)) === rec.type ? rec.type : "application/octet-stream"; // never open an SVG or HTML page from storage in a tab
+  const blob = new Blob([rec.blob], { type });
+  if (matchMedia("(pointer: coarse)").matches) { download(rec.name || fallbackName, blob); return; }
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.target = "_blank"; a.rel = "noopener";
-  if (!/^(application\/pdf|image\/)/.test(rec.type)) a.download = rec.name || fallbackName;
+  a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  if (type === "application/octet-stream") a.download = rec.name || fallbackName;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

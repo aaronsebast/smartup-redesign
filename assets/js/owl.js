@@ -33,7 +33,7 @@
 
   function svg(label) {
     var id = "suo" + (++uid);
-    return '<svg class="su-owl" viewBox="0 0 374 328" role="img" aria-label="' + (label || "Smart Up") + '" focusable="false">' +
+    return '<svg class="su-owl" viewBox="0 0 374 328" role="img" aria-label="' + String(label || "Smart Up").replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }) + '" focusable="false">' +
       '<defs><clipPath id="' + id + 'l"><circle cx="' + EYE.l.cx + '" cy="' + EYE.l.cy + '" r="' + (EYE.l.r - 2) + '"/></clipPath>' +
       '<clipPath id="' + id + 'r"><circle cx="' + EYE.r.cx + '" cy="' + EYE.r.cy + '" r="' + (EYE.r.r - 2) + '"/></clipPath></defs>' +
       '<g class="o-face"><path d="' + FACE + '" fill="#5f2ea9" stroke="#fff" stroke-width="22" stroke-linejoin="round" paint-order="stroke"/>' +
