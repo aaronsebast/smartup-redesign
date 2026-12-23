@@ -13,7 +13,8 @@
 
   /* ---------- bookshelf ---------- */
   const shelf = $("#shelf"), clip = $(".shelf__clip"), owl = $(".shelf__owl"), now = $(".shelf__now");
-  const pick = Object.assign({ c: 10, b: "kerala", s: "sci" }, SU.read("su-class") || {});
+  const saved = SU.read("su-class") || {}; // stored by this page, but still checked before use
+  const pick = { c: [7, 8, 9, 10, 11, 12].includes(saved.c) ? saved.c : 10, b: saved.b === "cbse" ? "cbse" : "kerala", s: ["sci", "com", "hum"].includes(saved.s) ? saved.s : "sci" };
   const cur = () => ({ c: pick.c, b: pick.b, s: pick.c > 10 ? pick.s : undefined });
   const LEAN = [-1.4, 1.1, -.7, 1.6, -1, .8];
   function fill() {
@@ -123,17 +124,29 @@
   const form = $("#enquiry"), body = $("#formBody"), done = $("#formDone");
   $(".more-toggle").addEventListener("click", e => { const v = $("#more").classList.toggle("is-open"); e.currentTarget.setAttribute("aria-expanded", v); if (v) $("#question").focus(); });
   const digits = v => v.replace(/[\s().-]/g, "");
-  const rules = { name: v => v.length > 1, phone: v => /^\+?\d{10,15}$/.test(digits(v)), email: v => !v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) };
+  const rules = { name: v => /^[\p{L}\p{M} .'-]{2,80}$/u.test(v), phone: v => /^(\+\d{11,15}|0?[6-9]\d{9})$/.test(digits(v)), email: v => !v || (v.length <= 120 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(v)) };
   const check = id => { const ok = rules[id]($("#" + id).value.trim()); $("#f-" + id).classList.toggle("is-err", !ok); $("#" + id).setAttribute("aria-invalid", !ok); return ok; };
   Object.keys(rules).forEach(id => { $("#" + id).addEventListener("blur", e => { if (e.target.value.trim()) check(id); }); $("#" + id).addEventListener("input", () => { if ($("#f-" + id).classList.contains("is-err")) check(id); }); });
   $("#consent").addEventListener("change", e => $("#f-consent").classList.toggle("is-err", !e.target.checked));
+  /* spam guards for a static page: a hidden field people never fill, a minimum time on the form, and at most
+     3 enquiries per 10 minutes from this browser. The server version must also rate-limit by IP. */
+  const LIMIT = 3, WINDOW = 10 * 60e3, MIN_MS = 3000, wait = $("#formWait");
+  let opened = 0; form.addEventListener("focusin", () => { opened ||= Date.now(); });
+  const recent = () => (SU.read("su-enquiry-times") || []).filter(t => typeof t === "number" && Date.now() - t < WINDOW);
+  const say = m => { wait.textContent = m; wait.hidden = !m; };
   form.addEventListener("submit", e => {
-    e.preventDefault();
+    e.preventDefault(); say("");
     const bad = Object.keys(rules).filter(id => !check(id)), yes = $("#consent").checked;
     $("#f-consent").classList.toggle("is-err", !yes);
     if (bad.length || !yes) return $("#" + (bad[0] || "consent")).focus();
-    const v = id => $("#" + id).value.trim(), when = $("[name=when]:checked").value;
-    const lead = { id: "ld_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), source: "Website enquiry form", name: v("name"), phone: digits(v("phone")), email: v("email"), interest: v("interest"), question: [v("question"), when !== "Any time" ? `Best time to call: ${when.toLowerCase()}.` : ""].filter(Boolean).join(" "), studentName: v("sname"), school: v("school") };
+    if ($("#website").value) return form.reset(); // only a bot fills the hidden field: drop it quietly
+    if (!opened || Date.now() - opened < MIN_MS) { opened ||= Date.now(); return say("That was quick. Please check your details, then press Send again."); }
+    const times = recent();
+    if (times.length >= LIMIT) return say(`You have sent ${LIMIT} enquiries in the last few minutes. Please try again in ${Math.ceil((WINDOW - (Date.now() - times[0])) / 60e3)} min, or call +91 88919 10919.`);
+    SU.save("su-enquiry-times", times.concat(Date.now()));
+    const v = (id, n) => $("#" + id).value.trim().replace(/\s+/g, " ").slice(0, n), when = $("[name=when]:checked").value;
+    const interest = [...sel.options].some(o => o.value === sel.value) ? sel.value : "Help me choose";
+    const lead = { id: "ld_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), source: "Website enquiry form", name: v("name", 80), phone: digits(v("phone", 18)), email: v("email", 120), interest, question: [$("#question").value.trim().slice(0, 900), when !== "Any time" ? `Best time to call: ${when.toLowerCase()}.` : ""].filter(Boolean).join(" "), studentName: v("sname", 40), consent: "parent or guardian, or adult student" };
     // same-browser hand-off to the portal; with the server this becomes one POST
     const box = SU.read("su-leads-inbox") || []; box.push(lead); SU.save("su-leads-inbox", box.slice(-200));
     if ("BroadcastChannel" in window) { const bc = new BroadcastChannel("smartup-portal"); bc.postMessage({ type: "lead" }); setTimeout(() => bc.close(), 400); }
@@ -144,7 +157,7 @@
   });
   let stage = 0;
   function progress() { // follows the enquiry as the office works on it
-    const mine = SU.read("su-my-enquiry"); if (!mine || Date.now() - mine.at > 30 * 864e5) return;
+    const mine = SU.read("su-my-enquiry"); if (!mine || typeof mine.interest !== "string" || !(Date.now() - mine.at < 30 * 864e5)) return;
     const l = (((SU.read("su-portal-db-v7") || {}).leads) || []).find(x => x.id === mine.id) || {};
     const h = l.history || [], called = h.find(x => /call/i.test(x.action)), t = a => new Date(a).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
     const n = l.status === "completed" ? 4 : l.calls || called ? 3 : l.status === "review" || l.claimedBy || l.shared ? 2 : 1;
@@ -155,7 +168,7 @@
     if (stage && n > stage) SU.toast(rows[n - 1][0] + "."); stage = n;
   }
   function restart() { body.hidden = false; done.hidden = true; }
-  $("#again").addEventListener("click", () => { form.reset(); restart(); try { localStorage.removeItem("su-my-enquiry"); } catch (e) { /* ignore */ } $("#name").focus(); });
+  $("#again").addEventListener("click", () => { form.reset(); restart(); opened = 0; try { localStorage.removeItem("su-my-enquiry"); } catch (e) { /* ignore */ } $("#name").focus(); });
   SU.onOffice = () => { if (!done.hidden) progress(); };
   progress();
 
