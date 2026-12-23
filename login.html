@@ -6,17 +6,11 @@
 <title>Smart Up portal</title>
 <meta name="robots" content="noindex" />
 <meta name="referrer" content="no-referrer" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'self'; object-src 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" />
 <meta http-equiv="refresh" content="0; url=portal/" />
 <link rel="canonical" href="portal/" />
 <link rel="icon" href="assets/img/favicon-32.png" type="image/png" sizes="32x32" />
-<script>
-  (function () {
-    var r = new URLSearchParams(location.search).get("role");
-    var ok = ["parent", "student", "staff", "admin"].indexOf(r) > -1;
-    location.replace("portal/" + (ok ? "?role=" + r : ""));
-  })();
-</script>
+<script src="assets/js/redirect.js"></script>
 <style>body{font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#0c0913;color:#fff}a{color:#ede60f}</style>
 </head>
 <body>
