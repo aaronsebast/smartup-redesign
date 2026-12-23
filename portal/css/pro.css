@@ -63,10 +63,10 @@ mark { background: color-mix(in srgb, var(--sun) 55%, transparent); color: inher
   .side-min .nav__a .nav__n { position: absolute; right: 2px; top: 2px; min-width: 16px; height: 16px; padding: 0 4px; font-size: .68rem; }
 }
 .top { background: var(--surface); backdrop-filter: none; padding: 9px clamp(14px, 2.4vw, 28px); gap: 10px; }
-.top__t { flex: 0 1 auto; } .top__t h1 { font-size: 1.18rem; }
+.top__t { flex: 0 0 auto; max-width: 34vw; } .top__t h1 { font-size: 1.18rem; }
 .live { font-size: .82rem; font-weight: 500; background: none; padding: 4px 8px; color: var(--ok); border-radius: 8px; } .live:hover { background: var(--ok-50); }
 .is-off .live { color: var(--bad); } .is-off .live i { animation: none; }
-.find { display: flex; align-items: center; gap: 9px; margin: 0 auto; width: min(400px, 34vw); height: 38px; padding: 0 10px 0 12px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--surface-2); color: var(--faint); text-align: left; transition: border-color .2s, background .2s; }
+.find { display: flex; align-items: center; gap: 9px; margin: 0 auto; flex: 0 1 400px; min-width: 120px; height: 38px; padding: 0 10px 0 12px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--surface-2); color: var(--faint); text-align: left; transition: border-color .2s, background .2s; }
 .find span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .find:hover { border-color: var(--brand); background: var(--surface); color: var(--text); }
 .btn--new { padding: 0 14px 0 10px; } .top .btn--new, .ask { height: 38px; } .ask { border-radius: 9px; color: var(--text); font-weight: 500; white-space: nowrap; }
 .bell b { border-color: var(--surface); } .who { height: 44px; } .who__t b { line-height: 1.3; font-size: .95rem; } .who__t small { display: block; line-height: 1.2; font-size: .82rem; color: var(--muted); }
@@ -215,7 +215,7 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 @media (max-width: 1240px) { .ask { padding: 0 11px; } .find { width: min(300px, 26vw); } .find kbd { display: none; } }
 @media (max-width: 1080px) { .cm, .snd { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 960px) {
-  #app { grid-template-columns: minmax(0, 1fr); --side: 0; } .side { width: min(290px, 84vw); box-shadow: none; } .nav-open .side { box-shadow: var(--sh-3); } .top__t { flex: 1; } .find { width: 40px; margin: 0; padding: 0; justify-content: center; border: 0; background: none; color: var(--muted); } .find span, .find kbd { display: none; } .live { display: none; }
+  #app { grid-template-columns: minmax(0, 1fr); --side: 0; } .side { width: min(290px, 84vw); box-shadow: none; } .nav-open .side { box-shadow: var(--sh-3); } .top__t { flex: 1; max-width: none; } .find { flex: 0 0 40px; min-width: 0; margin: 0; padding: 0; justify-content: center; border: 0; background: none; color: var(--muted); } .find span, .find kbd { display: none; } .live { display: none; }
 }
 @media (max-width: 760px) {
   body:has(#app:not([hidden])) { --bar: calc(60px + env(safe-area-inset-bottom)); } #menuBtn { display: none; } #themeBtn { display: none; } .ask { width: 40px; padding: 0; justify-content: center; border: 0; } .ask .i { width: 21px; height: 21px; } .btn--new { padding: 0; width: 40px; } .btn--new span { display: none; } .top { padding: 8px 8px 8px 14px; gap: 4px; }
@@ -232,3 +232,6 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 html.calm *, html.calm *::before, html.calm *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-delay: 0s !important; } }
 @media print { .tabbar, .hint, .ibx, .pal, .pop { display: none !important; } }
+
+/* website announcement */
+.sitec { display: grid; gap: 8px; } .sitec__t { background: var(--sun); color: #231b05; padding: 9px 14px 7px; border-radius: 9px; font-weight: 500; } .sitec__s { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }

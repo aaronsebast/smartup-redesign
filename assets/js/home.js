@@ -1,266 +1,164 @@
 /* =====================================================================
-   Smart Up — home page: hero intro + 3D parallax, counters, course finder,
-   syllabus teaser, pinned horizontal cards, journey line, enquiry form.
+   Smart Up home page: the bookshelf, course board, chapter story,
+   portal screens, questions, and the enquiry form with live progress.
    ===================================================================== */
 (function () {
   "use strict";
-  const SU = window.SU, $ = SU.$, $$ = SU.$$;
-  const reduce = SU.reduce, G = SU.hasGSAP && window.ScrollTrigger;
-  const DATA = window.SU_SYLLABUS || { books: [], STATUS: {}, COLORS: {} };
+  const { $, $$, esc, reduce, count, name, cls, booksOf, courses, BOARD, STREAM } = window.SU, SU = window.SU, D = window.SU_SYLLABUS;
+  const key = c => [c.c, c.b, c.s].filter(Boolean).join("-");
+  const option = c => `${cls(c.c)} · ${BOARD[c.b]}${c.s ? " · " + STREAM[c.s] : ""}`; // the portal files enquiries under these names
+  const colour = k => D.COLORS[k.sub] || "#5b2ca5";
+  const short = k => k.t.replace(/\s*[:(].*$/, "");
+  const total = c => booksOf(c).reduce((n, k) => n + count(k), 0);
 
-  /* ---------------- course catalogue (from smartupedu.in) ---------------- */
-  const BOARD = { kerala: "Kerala State", cbse: "CBSE" };
-  const STREAM = { sci: "Science", com: "Commerce", hum: "Humanities" };
-  const courses = [];
-  let n = 1;
-  [7, 8, 9, 10].forEach(c => ["kerala", "cbse"].forEach(b => courses.push({ id: n++, c, b })));
-  // 09–14: Plus One (Kerala Sci/Com/Hum, then CBSE), 15–20: Plus Two
-  [11, 12].forEach(c => ["kerala", "cbse"].forEach(b => ["sci", "com", "hum"].forEach(s => courses.push({ id: n++, c, b, s }))));
-  courses.forEach(x => {
-    x.uuid = "7c001a55-0000-4000-8000-" + String(x.id).padStart(12, "0");
-    x.label = x.c <= 10 ? "Class " + x.c : (x.c === 11 ? "Plus One" : "Plus Two");
-    x.desc = x.c <= 10
-      ? `Class ${x.c} tuition for learners following the ${BOARD[x.b]} syllabus. Contact Smart Up to confirm subjects, batch timings and fees.`
-      : `${x.label} (Class ${x.c}) ${STREAM[x.s]} tuition for learners following the ${BOARD[x.b]} syllabus. Contact Smart Up to confirm subject combinations, batch timings and fees.`;
-    x.option = x.c <= 10 ? `${x.label} · ${BOARD[x.b]}` : `${x.label} · ${BOARD[x.b]} · ${STREAM[x.s]}`;
-    const books = DATA.books.filter(k => k.b === x.b && k.c === x.c && (!x.s || k.s === x.s));
-    x.subjects = books.map(k => k.sub);
-    x.chapters = books.reduce((a, k) => a + k.parts.reduce((s, p) => s + p[1].length, 0), 0);
-  });
+  /* ---------- bookshelf ---------- */
+  const shelf = $("#shelf"), clip = $(".shelf__clip"), owl = $(".shelf__owl"), now = $(".shelf__now");
+  const pick = Object.assign({ c: 10, b: "kerala", s: "sci" }, SU.read("su-class") || {});
+  const cur = () => ({ c: pick.c, b: pick.b, s: pick.c > 10 ? pick.s : undefined });
+  const LEAN = [-1.4, 1.1, -.7, 1.6, -1, .8];
+  function fill() {
+    const c = cur(), books = booksOf(c), w = books.length > 4 ? 66 : books.length > 3 ? 78 : 92, phone = innerWidth < 681;
+    clip.innerHTML = books.map((k, i) => `<button type="button" class="spine" data-i="${i}" aria-label="${esc(k.t)}, ${count(k)} chapters. Open" style="--c:${colour(k)};--h:${225 + Math.min(count(k), 20) * 5}px;--w:${phone ? Math.min(w, Math.floor((clip.clientWidth - 24) / books.length)) : w}px;--t:${LEAN[i]}deg;--d:${i * .07}s;--d2:${i * .025}s"><i>${k.b === "kerala" && k.st === "ok" ? "SCERT" : "NCERT"}</i><b>${esc(short(k))}</b><em>${count(k)}</em></button>`).join("");
+    now.firstChild.textContent = name(c) + ", " + BOARD[c.b];
+    now.lastChild.textContent = `${books.length} books, ${total(c)} chapters`;
+    $("#shAsk").dataset.ask = option(c);
+    shelf.classList.remove("is-out", "is-set"); shelf.classList.add("is-in");
+    perch();
+    clearTimeout(fill.t); fill.t = setTimeout(() => { shelf.classList.remove("is-in"); shelf.classList.add("is-set"); }, 750 + books.length * 70);
+  }
+  function perch() { // the owl sits on the shortest book
+    const sp = $$(".spine", clip); if (!sp.length) return;
+    const s = sp.reduce((a, b) => (b.offsetHeight < a.offsetHeight ? b : a));
+    owl.style.transform = `translate(${s.offsetLeft + s.offsetWidth / 2 - owl.offsetWidth / 2}px, ${-s.offsetHeight + 7}px)`;
+  }
+  function choose(ch) {
+    Object.assign(pick, ch); SU.save("su-class", pick);
+    $$("#shClass button").forEach(b => { const on = +b.value === pick.c; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on); });
+    $("#shBoard").set(pick.b); $("#shStream").set(pick.s); $("#shStreams").classList.toggle("is-on", pick.c > 10);
+    clearTimeout(choose.t);
+    if (reduce || !clip.children.length) return fill();
+    shelf.classList.remove("is-in", "is-set"); shelf.classList.add("is-out");
+    owl.style.transform = owl.style.transform.replace(/, .*\)/, `, ${-owl.parentNode.offsetHeight * .86}px)`); // it hops up while the books change
+    choose.t = setTimeout(fill, 340);
+  }
+  SU.seg($("#shBoard"), b => choose({ b })); SU.seg($("#shStream"), s => choose({ s }));
+  $("#shClass").addEventListener("click", e => { const b = e.target.closest("button"); if (b) choose({ c: +b.value }); });
+  clip.addEventListener("click", e => { const b = e.target.closest(".spine"); if (b) openCourse(key(cur()), +b.dataset.i); });
+  $("#shOpen").addEventListener("click", () => openCourse(key(cur())));
+  let rw = innerWidth; addEventListener("resize", () => { if (innerWidth !== rw) { rw = innerWidth; fill(); } });
 
-  /* ---------------- segmented control pill ---------------- */
-  function placePill(seg) {
-    const pill = $(".seg__pill", seg), on = $("button.is-on", seg);
-    if (!pill || !on) return;
-    pill.style.width = on.offsetWidth + "px";
-    pill.style.transform = `translateX(${on.offsetLeft - 5}px)`;
-  }
-  function bindSeg(seg, cb) {
-    $$("button", seg).forEach(b => b.addEventListener("click", () => {
-      $$("button", seg).forEach(x => { x.classList.toggle("is-on", x === b); x.setAttribute("aria-checked", x === b ? "true" : "false"); });
-      placePill(seg); cb(b);
-    }));
-    placePill(seg);
-    window.addEventListener("resize", () => placePill(seg));
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placePill(seg));
-  }
+  /* ---------- course board ---------- */
+  $("#board").innerHTML = [7, 8, 9, 10, 11, 12].map(c => `<tr><th scope="row">${cls(c)}</th>${["kerala", "cbse"].map(b => `<td>${courses.filter(x => x.c === c && x.b === b).map(x => {
+    const bk = booksOf(x);
+    return `<button type="button" class="crs" data-course="${key(x)}" aria-label="${name(x)}, ${BOARD[b]}: ${bk.length} subjects, ${total(x)} chapters"><span class="mini" aria-hidden="true">${bk.map(k => `<i style="--h:${40 + Math.min(count(k), 20) * 3};--c:${colour(k)}"></i>`).join("")}</span><span class="crs__t"><b>${x.s ? STREAM[x.s] : bk.length + " subjects"}</b><span>${x.s ? bk.length + " subjects, " : ""}${total(x)} chapters</span></span><svg class="crs__go" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></button>`;
+  }).join("")}</td>`).join("")}</tr>`).join("");
+  const once = (els, fn, m) => { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { fn(e.target); io.unobserve(e.target); } }), { rootMargin: m || "0px 0px -12%" }); els.forEach(e => io.observe(e)); };
+  once($$("#board tr"), tr => tr.classList.add("is-in"));
+  $("#board").addEventListener("click", e => { const b = e.target.closest("[data-course]"); if (b) openCourse(b.dataset.course); });
 
-  /* ---------------- course finder ---------------- */
-  const state = { board: "all", cls: "all" };
-  const grid = $("#courseCards"), countEl = $("#finderCount");
-  const arrow = '<svg width="16" height="16"><use href="#i-arrow"/></svg>';
-  function renderCourses(animate) {
-    const list = courses.filter(x =>
-      (state.board === "all" || x.b === state.board) &&
-      (state.cls === "all" || (state.cls === "7-10" ? x.c <= 10 : String(x.c) === state.cls)));
-    grid.innerHTML = list.map(x => `
-      <article class="ccard" data-id="${x.uuid}">
-        <div class="ccard__top"><span class="ccard__no">${String(x.id).padStart(2, "0")} / 20</span><span class="tag tag--${x.b}">${BOARD[x.b]}</span></div>
-        <h3>${x.label}${x.s ? ` <em>${STREAM[x.s]}</em>` : ""}</h3>
-        <p>${x.desc}</p>
-        <div class="ccard__subj">${x.subjects.map(s => `<span>${s}</span>`).join("")}</div>
-        <div class="ccard__foot">
-          <a href="syllabus.html?board=${x.b}&class=${x.c}${x.s ? "&stream=" + x.s : ""}" class="ccard__syl">${x.chapters} chapters · syllabus</a>
-          <a href="#contact" data-enquire="${x.option}">Enquire ${arrow}</a>
-        </div>
-      </article>`).join("");
-    countEl.textContent = `Showing ${list.length} course${list.length === 1 ? "" : "s"}`;
-    SU.tilt(".ccard", 6, grid);
-    if (animate && SU.hasGSAP && !reduce) gsap.from($$(".ccard", grid), { y: 30, opacity: 0, duration: 0.7, ease: "expo.out", stagger: 0.04, clearProps: "all" });
+  /* ---------- course details ---------- */
+  const dlg = $("#crsd"), show = SU.dialog(dlg, () => history.replaceState(null, "", location.pathname + location.hash));
+  let open = null;
+  function book(i) {
+    const k = booksOf(open)[i], st = D.STATUS[k.st] || {}; let n = 0;
+    $$("#crsdS button").forEach((b, j) => { b.classList.toggle("is-on", j === i); b.setAttribute("aria-selected", j === i); b.tabIndex = j === i ? 0 : -1; if (j === i) b.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+    $("#crsdC").innerHTML = `<span class="tagl${st.cls ? " tagl--" + st.cls : ""}">${esc(k.pub.replace(" · ", ", "))}</span>` + k.parts.map(([p, ch]) => (k.parts.length > 1 ? `<h3>${esc(p)}</h3>` : "") + `<ol>${ch.map(c => `<li style="--i:${n}"><b>${++n}</b><span>${esc(c)}</span></li>`).join("")}</ol>`).join("");
+    $("#crsdC").scrollTop = 0;
   }
-  function setClass(v) {
-    state.cls = v;
-    $$("#classChips .chip-btn").forEach(b => { const on = b.dataset.class === v; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
-    renderCourses(true);
+  function openCourse(id, i = 0) {
+    open = courses.find(c => key(c) === id); if (!open) return;
+    const bk = booksOf(open);
+    $("#crsdT").textContent = name(open); $("#crsdP").textContent = `${BOARD[open.b]}, ${bk.length} subjects, ${total(open)} chapters`;
+    $("#crsdS").innerHTML = bk.map((k, j) => `<button type="button" role="tab" data-i="${j}" style="--c:${colour(k)}"><i></i><span>${esc(short(k))}<small>${count(k)} chapters</small></span></button>`).join("");
+    $("#crsdAsk").dataset.ask = option(open); $("#crsdX").href = `syllabus.html?board=${open.b}&class=${open.c}${open.s ? "&stream=" + open.s : ""}`;
+    show(); book(i); history.replaceState(null, "", "?course=" + id);
   }
-  function setBoard(v) {
-    state.board = v;
-    const seg = $("#boardSeg");
-    $$("button", seg).forEach(x => { const on = x.dataset.board === v; x.classList.toggle("is-on", on); x.setAttribute("aria-checked", on ? "true" : "false"); });
-    placePill(seg); renderCourses(true);
-  }
-  if (grid) {
-    renderCourses(false);
-    bindSeg($("#boardSeg"), b => { state.board = b.dataset.board; renderCourses(true); });
-    $$("#classChips .chip-btn").forEach(b => b.addEventListener("click", () => setClass(b.dataset.class)));
-    $$("[data-filter-class]").forEach(a => a.addEventListener("click", () => { setBoard("all"); setClass(a.dataset.filterClass); }));
-    $$("[data-filter-board]").forEach(a => a.addEventListener("click", () => { setClass("all"); setBoard(a.dataset.filterBoard); }));
-  }
+  SU.openCourse = openCourse;
+  $("#crsdS").addEventListener("click", e => { const b = e.target.closest("button"); if (b) book(+b.dataset.i); });
+  $("#crsdS").addEventListener("keydown", e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = booksOf(open).length, i = (+$("#crsdS .is-on").dataset.i + d + n) % n; book(i); $$("#crsdS button")[i].focus(); });
+  $("#crsdShare").addEventListener("click", () => SU.share(`${name(open)}, ${BOARD[open.b]} at Smart Up`, location.href));
+  const want = new URLSearchParams(location.search).get("course"), asked = new URLSearchParams(location.search).get("ask");
+  if (want) setTimeout(openCourse, 300, want);
 
-  /* enquire → prefill the form */
+  /* "Ask about this class" fills in the form */
+  const sel = $("#interest");
+  sel.innerHTML += ["kerala", "cbse"].map(b => `<optgroup label="${BOARD[b]}">${courses.filter(c => c.b === b).map(c => `<option value="${option(c)}">${name(c)}, ${BOARD[b]}</option>`).join("")}</optgroup>`).join("");
   document.addEventListener("click", e => {
-    const a = e.target.closest("[data-enquire]"); if (!a) return;
-    const sel = $("#interest");
-    if (sel) { sel.value = a.dataset.enquire; setTimeout(() => $("#name") && $("#name").focus({ preventScroll: true }), 900); SU.toast("“" + a.dataset.enquire + "” selected in the enquiry form"); }
+    const a = e.target.closest("[data-ask]"); if (!a) return;
+    if (dlg.open) dlg.close();
+    sel.value = a.dataset.ask; restart(); setTimeout(() => $("#name").focus({ preventScroll: true }), 800);
   });
+  if (asked && courses.some(c => key(c) === asked)) sel.value = option(courses.find(c => key(c) === asked));
 
-  /* ---------------- syllabus teaser ---------------- */
-  const syl = { board: "kerala", cls: 10, idx: 0 };
-  const tabs = $("#sylTabs"), list = $("#sylList"), meta = $("#sylMeta");
-  function sylBooks() {
-    // for Plus One/Two show the Science stream first, then the rest (dedupe by title)
-    const seen = new Set();
-    return DATA.books.filter(k => k.b === syl.board && k.c === syl.cls).filter(k => { if (seen.has(k.t)) return false; seen.add(k.t); return true; });
+  /* ---------- one chapter, step by step ---------- */
+  const steps = $$("#steps .step"), scenes = $$(".sc"); let at = 0;
+  function step(i) {
+    if (i === at) return; at = i;
+    steps.forEach((s, j) => { s.classList.toggle("is-on", j === i); s.classList.toggle("is-past", j < i); }); scenes.forEach((s, j) => s.classList.toggle("is-on", j === i));
+    $("#stageT").textContent = steps[i].dataset.t;
   }
-  function renderSyl(animate) {
-    if (!tabs) return;
-    const books = sylBooks();
-    if (syl.idx >= books.length) syl.idx = 0;
-    tabs.innerHTML = books.map((k, i) => `<button type="button" role="tab" aria-selected="${i === syl.idx}" class="${i === syl.idx ? "is-on" : ""}" data-i="${i}">${k.t.replace(" (Botany & Zoology)", "")}</button>`).join("");
-    const k = books[syl.idx];
-    if (!k) { list.innerHTML = ""; meta.innerHTML = ""; return; }
-    const st = DATA.STATUS[k.st] || {};
-    meta.innerHTML = `<span class="badge ${st.cls === "ok" ? "badge--ok" : st.cls === "new" ? "" : "badge--chk"}">${st.label || ""}</span><span>${k.pub}</span>`;
-    let i = 0;
-    list.innerHTML = k.parts.map(([label, chs]) => (k.parts.length > 1 ? `<li class="part">${label}</li>` : "") + chs.map(c => `<li><b>${String(++i).padStart(2, "0")}</b><span>${c}</span></li>`).join("")).join("");
-    list.scrollTop = 0;
-    if (animate && SU.hasGSAP && !reduce) gsap.from($$("li", list), { x: -16, opacity: 0, duration: 0.5, ease: "power3.out", stagger: 0.025, clearProps: "all" });
+  let io;
+  function watch() {
+    io && io.disconnect(); const phone = innerWidth < 941;
+    io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) step(steps.indexOf(e.target)); }), { rootMargin: phone ? "-68% 0px -31%" : "-49% 0px -50%" });
+    steps.forEach(s => io.observe(s));
   }
-  if (tabs) {
-    renderSyl(false);
-    bindSeg($("#sylBoard"), b => { syl.board = b.dataset.board; syl.idx = 0; renderSyl(true); });
-    $("#sylClass").addEventListener("change", e => { syl.cls = +e.target.value; syl.idx = 0; renderSyl(true); });
-    tabs.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; syl.idx = +b.dataset.i; renderSyl(true); });
-    tabs.addEventListener("keydown", e => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      const n = $$("button", tabs).length; syl.idx = (syl.idx + (e.key === "ArrowRight" ? 1 : n - 1)) % n; renderSyl(true); $$("button", tabs)[syl.idx].focus();
-    });
-  }
+  watch(); matchMedia("(max-width:940px)").addEventListener("change", watch);
 
-  /* ---------------- counters ---------------- */
-  const total = DATA.books.reduce((a, k) => a + k.parts.reduce((s, p) => s + p[1].length, 0), 0);
-  const statCh = $("#statChapters");
-  if (statCh) { statCh.dataset.count = total; statCh.innerHTML = total + "<small>+</small>"; }
-  function runCounters() {
-    $$("[data-count]").forEach(el => {
-      const to = +el.dataset.count, suffix = el.id === "statChapters" ? "<small>+</small>" : "";
-      if (reduce || !SU.hasGSAP) { el.innerHTML = to + suffix; return; }
-      const o = { v: 0 };
-      ScrollTrigger.create({ trigger: el, start: "top 90%", once: true, onEnter: () => gsap.to(o, { v: to, duration: 1.8, ease: "power3.out", onUpdate: () => (el.innerHTML = Math.round(o.v) + suffix) }) });
-    });
+  /* ---------- portal screens: turns by itself until someone chooses ---------- */
+  const roles = $$("#roles .role");
+  let timer;
+  function role(i) {
+    roles.forEach((r, j) => { r.classList.toggle("is-on", j === i); $("button", r).setAttribute("aria-expanded", j === i); });
+    $$("#shot img").forEach(m => m.classList.toggle("is-on", m.dataset.for === $("button", roles[i]).dataset.shot));
   }
+  roles.forEach((r, i) => $("button", r).addEventListener("click", () => { clearInterval(timer); timer = -1; role(i); }));
+  $("#roles").addEventListener("focusin", () => { clearInterval(timer); timer = -1; });
+  if (!reduce && innerWidth > 1080) new IntersectionObserver(([e]) => { if (timer === -1) return; clearInterval(timer); if (e.isIntersecting) timer = setInterval(() => role((roles.findIndex(r => r.classList.contains("is-on")) + 1) % roles.length), 5200); }, { threshold: .4 }).observe($("#roles"));
 
-  /* ---------------- portal + approach card tilt ---------------- */
-  SU.tilt(".pcard", 10);
+  /* ---------- questions ---------- */
+  $$(".qa").forEach(q => $("button", q).addEventListener("click", e => { const v = q.classList.toggle("is-open"); e.currentTarget.setAttribute("aria-expanded", v); }));
 
-  /* ---------------- enquiry form ---------------- */
-  const form = $("#enquiry");
-  if (form) {
-    const toggle = $(".more-toggle", form), more = $("#moreFields");
-    toggle.addEventListener("click", () => {
-      const open = !more.classList.contains("is-open");
-      more.classList.toggle("is-open", open); toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-    const setErr = (id, bad) => { const f = $(id); if (f) f.classList.toggle("is-err", bad); return bad; };
-    const phoneOK = v => { const d = v.replace(/[\s()-]/g, ""); return /^(\+?\d{10,15})$/.test(d); };
-    const emailOK = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-    form.addEventListener("submit", e => {
-      e.preventDefault();
-      const name = $("#name").value.trim(), phone = $("#phone").value.trim(), email = $("#email").value.trim();
-      let bad = false;
-      bad = setErr("#f-name", name.length < 2) || bad;
-      bad = setErr("#f-phone", !phoneOK(phone)) || bad;
-      bad = setErr("#f-email", !!email && !emailOK(email)) || bad;
-      const hint = $("#contactHint");
-      const noContact = !phone;
-      hint.style.color = noContact ? "var(--danger)" : ""; hint.style.fontWeight = noContact ? "600" : "";
-      bad = noContact || bad;
-      const consent = $("#consent").checked;
-      $("#f-consent").style.color = consent ? "" : "var(--danger)";
-      bad = !consent || bad;
-      if (bad) { const first = $(".is-err input", form) || (noContact ? $("#phone") : !consent ? $("#consent") : null); first && first.focus(); return; }
-      // hand the enquiry to the Smart Up portal (demo: same-device inbox; production: POST to the server)
-      const lead = {
-        id: "ld_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), source: "Website enquiry form",
-        name, phone: phone.replace(/[^\d+]/g, ""), email, interest: $("#interest").value, question: $("#question").value.trim().slice(0, 1000),
-        studentName: $("#sname").value.trim(), dob: $("#dob").value, school: $("#school").value.trim()
-      };
-      try {
-        const box = JSON.parse(localStorage.getItem("su-leads-inbox") || "[]");
-        box.push(lead); localStorage.setItem("su-leads-inbox", JSON.stringify(box.slice(-200)));
-        if ("BroadcastChannel" in window) { const bc = new BroadcastChannel("smartup-portal"); bc.postMessage({ type: "lead" }); bc.close(); }
-      } catch (err) { /* storage unavailable: the thank-you message still shows */ }
-      const ok = $("#formOkText"); if (ok) ok.textContent = `Your enquiry has reached the Smart Up team. We'll call you on ${phone} soon.`;
-      form.classList.add("is-sent");
-      SU.toast("Enquiry sent to the Smart Up team.");
-    });
-    ["#name", "#phone", "#email"].forEach(id => $(id).addEventListener("input", e => e.target.closest(".field").classList.remove("is-err")));
-    $("#formAgain").addEventListener("click", () => { form.reset(); form.classList.remove("is-sent"); });
-  }
-  const priv = $("#privacyLink");
-  if (priv) priv.addEventListener("click", e => { e.preventDefault(); SU.toast("This site sets no tracking cookies. Only your theme choice is saved on this device."); });
-
-  /* ---------------- motion ---------------- */
-  function heroIntro() {
-    if (reduce || !SU.hasGSAP) return;
-    const tl = gsap.timeline({ defaults: { ease: "expo.out" } });
-    tl.from(".hero h1 .line > span", { yPercent: 115, duration: 1.3, stagger: 0.09 })
-      .from("[data-hero]", { y: 30, opacity: 0, duration: 1.1, stagger: 0.08 }, "-=1.0")
-      .from("[data-hero-art] .frame", { rotateY: -24, rotateX: 8, y: 60, opacity: 0, duration: 1.6 }, "-=1.3")
-      .from(".chip", { scale: 0.6, opacity: 0, duration: 0.9, stagger: 0.12, ease: "back.out(1.7)" }, "-=1.0")
-      .from(".hdr__bar", { y: -30, opacity: 0, duration: 1 }, 0);
-  }
-
-  function heroParallax() {
-    const hero = $(".hero"), frame = $("#frame"), img = $(".frame__card img");
-    if (!hero || !frame || reduce) return;
-    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-      let tx = 0, ty = 0, cx = 0, cy = 0;
-      hero.addEventListener("pointermove", e => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; });
-      hero.addEventListener("pointerleave", () => { tx = ty = 0; });
-      (function loop() {
-        cx += (tx - cx) * 0.07; cy += (ty - cy) * 0.07;
-        frame.style.transform = `rotateY(${cx * 14}deg) rotateX(${-cy * 10}deg)`;
-        if (img) img.style.translate = `${-cx * 18}px ${-cy * 18}px`;
-        $$(".chip", frame).forEach((c, i) => (c.style.translate = `${cx * (24 + i * 10)}px ${cy * (20 + i * 8)}px`));
-        requestAnimationFrame(loop);
-      })();
-    }
-    if (G) {
-      gsap.to(".frame__card img", { yPercent: 8, ease: "none", scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true } });
-      gsap.to(".hero__copy", { y: -80, opacity: 0.2, ease: "none", scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true } });
-      gsap.to(".hero__art", { y: 60, ease: "none", scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true } });
-    }
-  }
-
-  function scrollScenes() {
-    if (!G || reduce) return;
-    const mm = gsap.matchMedia();
-    // pinned horizontal scroll for the approach cards (desktop/tablet)
-    mm.add("(min-width: 900px)", () => {
-      const track = $("#hscroll"); if (!track) return;
-      const dist = () => Math.max(0, track.scrollWidth - window.innerWidth);
-      const tween = gsap.to(track, {
-        x: () => -dist(), ease: "none",
-        scrollTrigger: { trigger: ".hscroll-wrap", start: "center center", end: () => "+=" + dist(), pin: "#approach", pinSpacing: true, scrub: 0.8, invalidateOnRefresh: true, anticipatePin: 1 }
-      });
-      $$(".acard", track).forEach(card => {
-        gsap.from(card, { rotateY: 18, z: -80, opacity: 0.4, transformPerspective: 900, ease: "none",
-          scrollTrigger: { trigger: card, containerAnimation: tween, start: "left 100%", end: "left 55%", scrub: true } });
-      });
-    });
-    // journey progress line
-    const line = $(".journey__line i");
-    if (line) gsap.to(line, { scaleY: 1, ease: "none", scrollTrigger: { trigger: "#journeyList", start: "top 70%", end: "bottom 60%", scrub: true } });
-    // footer outline word slide
-    gsap.from(".ftr__big", { xPercent: -12, ease: "none", scrollTrigger: { trigger: ".ftr", start: "top bottom", end: "bottom bottom", scrub: true } });
-    // marquee speed reacts to scroll velocity
-    const track = $(".marquee__track");
-    // Only on mouse/trackpad: ease the playback rate (keeps the current position — no jumps).
-    // On phones the strip runs at a constant speed on the compositor, so it never shivers while scrolling.
-    const anim = track && track.getAnimations ? track.getAnimations()[0] : null;
-    if (anim && matchMedia("(hover: hover) and (pointer: fine)").matches) {
-      let target = 1, rate = 1;
-      ScrollTrigger.create({ onUpdate: self => { target = Math.min(2.5, 1 + Math.abs(self.getVelocity()) / 1800); } });
-      gsap.ticker.add(() => { target += (1 - target) * 0.04; const r = rate + (target - rate) * 0.08; if (Math.abs(r - rate) > 0.002) { rate = r; anim.playbackRate = rate; } });
-    }
-  }
-
-  SU.ready.then(() => {
-    heroIntro(); heroParallax(); scrollScenes(); runCounters();
-    SU.magnetic();
-    $$(".seg").forEach(placePill);
-    if (G) ScrollTrigger.refresh();
-    if (location.hash && document.getElementById(location.hash.slice(1))) setTimeout(() => SU.scrollTo(location.hash), 300);
+  /* ---------- enquiry ---------- */
+  const form = $("#enquiry"), body = $("#formBody"), done = $("#formDone");
+  $(".more-toggle").addEventListener("click", e => { const v = $("#more").classList.toggle("is-open"); e.currentTarget.setAttribute("aria-expanded", v); if (v) $("#question").focus(); });
+  const digits = v => v.replace(/[\s().-]/g, "");
+  const rules = { name: v => v.length > 1, phone: v => /^\+?\d{10,15}$/.test(digits(v)), email: v => !v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) };
+  const check = id => { const ok = rules[id]($("#" + id).value.trim()); $("#f-" + id).classList.toggle("is-err", !ok); $("#" + id).setAttribute("aria-invalid", !ok); return ok; };
+  Object.keys(rules).forEach(id => { $("#" + id).addEventListener("blur", e => { if (e.target.value.trim()) check(id); }); $("#" + id).addEventListener("input", () => { if ($("#f-" + id).classList.contains("is-err")) check(id); }); });
+  $("#consent").addEventListener("change", e => $("#f-consent").classList.toggle("is-err", !e.target.checked));
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const bad = Object.keys(rules).filter(id => !check(id)), yes = $("#consent").checked;
+    $("#f-consent").classList.toggle("is-err", !yes);
+    if (bad.length || !yes) return $("#" + (bad[0] || "consent")).focus();
+    const v = id => $("#" + id).value.trim(), when = $("[name=when]:checked").value;
+    const lead = { id: "ld_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), source: "Website enquiry form", name: v("name"), phone: digits(v("phone")), email: v("email"), interest: v("interest"), question: [v("question"), when !== "Any time" ? `Best time to call: ${when.toLowerCase()}.` : ""].filter(Boolean).join(" "), studentName: v("sname"), school: v("school") };
+    // same-browser hand-off to the portal; with the server this becomes one POST
+    const box = SU.read("su-leads-inbox") || []; box.push(lead); SU.save("su-leads-inbox", box.slice(-200));
+    if ("BroadcastChannel" in window) { const bc = new BroadcastChannel("smartup-portal"); bc.postMessage({ type: "lead" }); setTimeout(() => bc.close(), 400); }
+    SU.save("su-my-enquiry", { id: lead.id, at: lead.at, phone: lead.phone, interest: lead.interest });
+    stage = 0; progress(); $("h3", done).focus({ preventScroll: true });
+    const o = $(".form__owl .su-owl"); if (o) o.classList.add("is-hop");
+    form.scrollIntoView({ block: "nearest" });
   });
+  let stage = 0;
+  function progress() { // follows the enquiry as the office works on it
+    const mine = SU.read("su-my-enquiry"); if (!mine || Date.now() - mine.at > 30 * 864e5) return;
+    const l = (((SU.read("su-portal-db-v7") || {}).leads) || []).find(x => x.id === mine.id) || {};
+    const h = l.history || [], called = h.find(x => /call/i.test(x.action)), t = a => new Date(a).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    const n = l.status === "completed" ? 4 : l.calls || called ? 3 : l.status === "review" || l.claimedBy || l.shared ? 2 : 1;
+    const rows = [["Enquiry received", t(mine.at)], ["With our course team", "Someone is looking at your class and board"], ["We have called you", "Missed it? Call +91 88919 10919"], ["All answered", "Send another any time"]];
+    body.hidden = true; done.hidden = false;
+    $("#doneT").textContent = `${mine.interest === "Help me choose" ? "Help choosing a course" : mine.interest.replace(/ · /g, ", ")}. We will call ${mine.phone}.`;
+    $("#track").innerHTML = rows.map(([a, b], i) => `<li class="${i < n ? "is-done" : ""}${i === n - 1 && n > stage ? " is-new" : ""}"><b>${a}</b>${i < n ? b : ""}</li>`).join("");
+    if (stage && n > stage) SU.toast(rows[n - 1][0] + "."); stage = n;
+  }
+  function restart() { body.hidden = false; done.hidden = true; }
+  $("#again").addEventListener("click", () => { form.reset(); restart(); try { localStorage.removeItem("su-my-enquiry"); } catch (e) { /* ignore */ } $("#name").focus(); });
+  SU.onOffice = () => { if (!done.hidden) progress(); };
+  progress();
+
+  choose({});
+  document.fonts && document.fonts.ready.then(perch);
 })();

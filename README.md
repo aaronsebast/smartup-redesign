@@ -24,6 +24,17 @@ Usernames are not case-sensitive (`Finance1` works); passwords are. Department s
 
 Demo data lives in the browser (localStorage + IndexedDB). Open several tabs with different roles to watch changes arrive live. To start over, clear site data for the page.
 
+## What the website does
+
+- **Bookshelf** — pick a board, class and stream and the real textbooks for it slide onto the shelf, with the owl on top. Click a book to read its chapters. The choice is remembered.
+- **Course board** — all 20 courses on one table. Each opens with textbooks, chapters, a link to share and *Ask about this class*, which fills in the form.
+- **Search** (*Ctrl K* or */*) — every course, page and all chapters.
+- **How a chapter is taught** — one real chapter followed through six steps as you scroll.
+- **Enquiry with progress** — the visitor sees each step (received, with the team, called, answered) move as Marketing works on it in the portal.
+- **Announcement line** — admins and Marketing write it in the portal (*New → Put a line on the website*, or *Notices*), and it appears at the top of the website at once.
+
+The last two are live between tabs of the same browser. Between devices they need the server described under Security notes.
+
 ## What the portal does
 
 **Dashboard** — every home page opens with the **day board**: today's classes drawn on a timeline (one lane per room for the admin, one lane for a teacher, student or parent) with a line that moves with the clock. Click a class to change it, open its register or message it. The admin also gets **Needs you**, a list of everything waiting (admissions, payslips, returned requests, late enquiries, unmarked registers, overdue fees) with the action button beside each item.
@@ -102,7 +113,8 @@ The Smartup Learning website (the rebuild of smartuplearning.in) now lives in it
 | Path | Purpose |
 |------|---------|
 | `index.html` · `syllabus.html` | Website pages |
-| `assets/css/site.css` · `assets/js/*.js` · `assets/vendor/` | Website design system and behaviour (GSAP, Lenis, Three.js vendored) |
+| `assets/css/site.css` · `assets/js/common.js` · `home.js` · `syllabus.js` | Website design system and behaviour. No libraries and no build step |
+| `assets/img/portal/` | Screenshots of the portal (demo data) shown on the home page |
 | `assets/data/syllabus.js` | Every textbook and chapter, Classes 7–12, Kerala SCERT and CBSE |
 | `assets/img/smartup-logo.png` + icons | Smart Up owl logo, favicon and app icons |
 | `portal/index.html` · `portal/css/portal.css` · `pro.css` | Portal shell and design system (light/dark, large text, responsive) |
@@ -141,7 +153,7 @@ The Smartup Learning website (the rebuild of smartuplearning.in) now lives in it
 - No build step: plain HTML, CSS and ES modules, so it runs on any static host, including GitHub Pages.
 - Fonts: Rubik, Fraunces and Roboto Mono (Google Fonts).
 - Light and dark themes, responsive, keyboard accessible, respects `prefers-reduced-motion`.
-- Licences: GSAP (standard "no charge" licence), Lenis (MIT), Three.js (MIT).
+- Licences: the website and portal use no third-party code. The typeface is Anek Latin (SIL Open Font Licence), from Google Fonts.
 
 ## Publish on GitHub Pages
 Repo **Settings → Pages** → Deploy from a branch → `main` / `(root)`. The site goes live at `https://<user>.github.io/<repo>/`.

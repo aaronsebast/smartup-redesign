@@ -1,267 +1,186 @@
 /* =====================================================================
-   Smart Up — shared behaviour: loader, smooth scroll, magnetic
-   buttons, reveals, header, mega menu, drawer, theme, toast.
-   Requires: gsap, ScrollTrigger, Lenis (all vendored, optional at runtime).
+   Smart Up website: shared behaviour for every public page.
+   Header, phone menu, theme, search, reveals, toast, and the live link
+   to the portal (office announcement, "continue to your portal").
+   No libraries.
    ===================================================================== */
 (function () {
   "use strict";
   const doc = document.documentElement;
-  const $ = (s, c = document) => c.querySelector(s);
-  const $$ = (s, c = document) => Array.from(c.querySelectorAll(s));
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const hasGSAP = typeof window.gsap !== "undefined";
-  if (hasGSAP && window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
+  const $ = (s, c = document) => c.querySelector(s), $$ = (s, c = document) => Array.from(c.querySelectorAll(s));
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const SU = (window.SU = { $, $$, esc, reduce });
+  const read = (k, s = localStorage) => { try { return JSON.parse(s.getItem(k)); } catch (e) { return null; } };
+  const save = (k, v) => { try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
+  Object.assign(SU, { read, save });
 
-  const SU = (window.SU = window.SU || {});
-  SU.$ = $; SU.$$ = $$; SU.reduce = reduce; SU.hasGSAP = hasGSAP;
+  /* ---------- course names, shared by every page ---------- */
+  const D = window.SU_SYLLABUS || { books: [], STATUS: {}, COLORS: {} };
+  SU.BOARD = { kerala: "Kerala State", cbse: "CBSE" };
+  SU.STREAM = { sci: "Science", com: "Commerce", hum: "Humanities" };
+  SU.cls = c => (c <= 10 ? "Class " + c : c === 11 ? "Plus One" : "Plus Two");
+  SU.count = b => b.parts.reduce((n, p) => n + p[1].length, 0);
+  SU.name = c => SU.cls(c.c) + (c.s ? " " + SU.STREAM[c.s] : "");
+  SU.booksOf = c => D.books.filter(k => k.b === c.b && k.c === c.c && (!c.s || k.s === c.s));
+  SU.courses = [7, 8, 9, 10].flatMap(c => ["kerala", "cbse"].map(b => ({ c, b }))).concat([11, 12].flatMap(c => ["kerala", "cbse"].flatMap(b => ["sci", "com", "hum"].map(s => ({ c, b, s })))));
 
-  /* ---------- theme (persisted, respects OS) ---------- */
-  const THEME_KEY = "su-theme";
-  function applyTheme(t) {
-    if (t === "dark") doc.setAttribute("data-theme", "dark"); else doc.removeAttribute("data-theme");
-    $$(".theme-btn").forEach(b => b.setAttribute("aria-pressed", t === "dark" ? "true" : "false"));
+  /* ---------- theme ---------- */
+  function theme(t) {
+    t === "dark" ? doc.setAttribute("data-theme", "dark") : doc.removeAttribute("data-theme");
+    $$(".theme").forEach(b => b.setAttribute("aria-pressed", t === "dark"));
   }
-  let stored = null;
-  try { stored = localStorage.getItem(THEME_KEY); } catch (e) { /* storage blocked */ }
-  applyTheme(stored || "light");
-  document.addEventListener("click", e => {
-    const b = e.target.closest(".theme-btn"); if (!b) return;
-    const next = doc.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    applyTheme(next);
-    try { localStorage.setItem(THEME_KEY, next); } catch (err) { /* ignore */ }
-  });
+  let saved = null; try { saved = localStorage.getItem("su-theme"); } catch (e) { /* ignore */ }
+  theme(saved);
+  $$(".theme").forEach(b => b.addEventListener("click", () => { const t = doc.hasAttribute("data-theme") ? "light" : "dark"; theme(t); save("su-theme", t); }));
 
   /* ---------- toast ---------- */
-  SU.toast = function (msg, ms = 3800) {
+  SU.toast = (msg, ms = 3600) => {
     let t = $(".toast");
-    if (!t) {
-      t = document.createElement("div");
-      t.className = "toast"; t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite");
-      document.body.appendChild(t);
-    }
-    t.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-    const span = document.createElement("span"); span.textContent = msg; t.appendChild(span);
-    requestAnimationFrame(() => t.classList.add("is-on"));
-    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("is-on"), ms);
+    if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); void t.offsetWidth; }
+    t.innerHTML = '<svg width="20" height="20"><use href="#i-check"/></svg><span></span>'; t.lastChild.textContent = msg;
+    t.classList.add("is-on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("is-on"), ms);
   };
 
-  /* ---------- smooth scroll (Lenis) ---------- */
-  let lenis = null;
-  // smooth wheel scrolling only for mouse/trackpad; phones and tablets keep native touch scrolling
-  if (!reduce && finePointer && typeof window.Lenis !== "undefined") {
-    lenis = new Lenis({ duration: 1.15, easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
-    SU.lenis = lenis;
-    if (hasGSAP && window.ScrollTrigger) {
-      lenis.on("scroll", ScrollTrigger.update);
-      gsap.ticker.add(time => lenis.raf(time * 1000));
-      gsap.ticker.lagSmoothing(0);
-    } else {
-      const raf = time => { lenis.raf(time); requestAnimationFrame(raf); };
-      requestAnimationFrame(raf);
-    }
-  }
-  SU.scrollTo = function (target) {
-    const el = typeof target === "string" ? $(target) : target;
-    if (!el) return;
-    if (lenis) lenis.scrollTo(el, { offset: -90 });
-    else el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  /* ---------- sliding choice (one of two or three) ---------- */
+  SU.seg = (seg, cb) => {
+    const pill = $(".seg__pill", seg), all = $$("button", seg);
+    const place = () => { const on = $("button.is-on", seg); if (on && on.offsetWidth) { pill.style.width = on.offsetWidth + "px"; pill.style.transform = `translateX(${on.offsetLeft}px)`; } };
+    seg.set = v => { all.forEach(b => { const on = b.value === v; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; }); place(); };
+    all.forEach((b, i) => {
+      b.addEventListener("click", () => { seg.set(b.value); cb(b.value); });
+      b.addEventListener("keydown", e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); const n = all[(i + d + all.length) % all.length]; n.focus(); n.click(); } });
+    });
+    new ResizeObserver(place).observe(seg);
+    document.fonts && document.fonts.ready.then(place);
+    return seg;
   };
-  document.addEventListener("click", e => {
-    const a = e.target.closest('a[href^="#"]');
-    if (!a) return;
-    const id = a.getAttribute("href");
-    if (id.length < 2) return;
-    const el = document.getElementById(id.slice(1));
-    if (!el) return;
-    e.preventDefault();
-    closeDrawer();
-    SU.scrollTo(el);
-    history.replaceState(null, "", id);
-  });
 
-  /* ---------- header: hide on scroll down, solid after hero ---------- */
-  const hdr = $(".hdr");
-  const bar = $(".scroll-bar");
-  let lastY = window.scrollY;
+  /* ---------- header ---------- */
+  const hdr = $(".hdr"), mcta = $(".mcta"), ask = $("#contact");
+  let lastY = scrollY;
   function onScroll() {
-    const y = window.scrollY;
-    if (hdr) {
-      hdr.classList.toggle("is-scrolled", y > (hdr.dataset.solidAt ? +hdr.dataset.solidAt : window.innerHeight * 0.7));
-      const goingDown = y > lastY && y > 300;
-      const anyOpen = $(".nav__drop.is-open");
-      hdr.classList.toggle("is-hidden", goingDown && !anyOpen);
-    }
-    if (bar) {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      bar.style.transform = "scaleX(" + (max > 0 ? Math.min(1, y / max) : 0) + ")";
-    }
-    const m = $(".mcta");
-    if (m) m.classList.toggle("is-on", y > window.innerHeight * 0.9 && !m.dataset.hide);
-    lastY = y;
+    const y = scrollY, dark = $(".night");
+    hdr.classList.toggle("is-solid", y > dark.offsetHeight - 90);
+    if (Math.abs(y - lastY) > 6) { hdr.classList.toggle("is-hidden", y > lastY && y > 400 && !$(".nav__drop.is-open")); lastY = y; }
+    if (mcta) mcta.classList.toggle("is-on", y > innerHeight * .8 && !(ask && ask.getBoundingClientRect().top < innerHeight * .7));
   }
-  window.addEventListener("scroll", onScroll, { passive: true });
-  onScroll();
-
-  /* ---------- mega menus ---------- */
-  $$(".nav__drop").forEach(drop => {
-    const btn = $("button", drop);
-    let timer;
-    const open = v => {
-      $$(".nav__drop").forEach(d => { if (d !== drop) { d.classList.remove("is-open"); $("button", d).setAttribute("aria-expanded", "false"); } });
-      drop.classList.toggle("is-open", v); btn.setAttribute("aria-expanded", v ? "true" : "false");
-    };
-    btn.addEventListener("click", () => open(!drop.classList.contains("is-open")));
-    if (finePointer) {
-      drop.addEventListener("mouseenter", () => { clearTimeout(timer); open(true); });
-      drop.addEventListener("mouseleave", () => { timer = setTimeout(() => open(false), 180); });
-    }
-    drop.addEventListener("keydown", e => { if (e.key === "Escape") { open(false); btn.focus(); } });
-  });
-  document.addEventListener("click", e => { if (!e.target.closest(".nav__drop")) $$(".nav__drop.is-open").forEach(d => { d.classList.remove("is-open"); $("button", d).setAttribute("aria-expanded", "false"); }); });
-
-  /* ---------- drawer (mobile) ---------- */
-  const drawer = $(".drawer");
-  let lastFocus = null;
-  function openDrawer() {
-    if (!drawer) return;
-    lastFocus = document.activeElement;
-    drawer.classList.add("is-open"); drawer.setAttribute("aria-hidden", "false");
-    $$(".menu-btn").forEach(b => b.setAttribute("aria-expanded", "true"));
-    doc.classList.add("no-scroll");
-    if (lenis) lenis.stop();
-    setTimeout(() => { const f = $("a, button", $(".drawer__panel")); f && f.focus(); }, 60);
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  // underline the section you are reading
+  const links = $$('.nav > a[href^="#"]');
+  if (links.length) {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle("is-here", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-45% 0px -50%" });
+    $$("main > section[id]").forEach(s => io.observe(s));
   }
-  function closeDrawer() {
-    if (!drawer || !drawer.classList.contains("is-open")) return;
-    drawer.classList.remove("is-open"); drawer.setAttribute("aria-hidden", "true");
-    $$(".menu-btn").forEach(b => b.setAttribute("aria-expanded", "false"));
-    doc.classList.remove("no-scroll");
-    if (lenis) lenis.start();
-    lastFocus && lastFocus.focus && lastFocus.focus();
-  }
-  SU.closeDrawer = closeDrawer;
-  $$(".menu-btn").forEach(b => b.addEventListener("click", openDrawer));
-  $$("[data-close-drawer]").forEach(b => b.addEventListener("click", closeDrawer));
-  document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
-  if (drawer) $$("a", drawer).forEach(a => a.addEventListener("click", () => { if (!a.getAttribute("href").startsWith("#")) closeDrawer(); }));
-
-  /* ---------- magnetic buttons ---------- */
-  SU.magnetic = function (root = document) {
-    if (!finePointer || reduce) return;
-    $$("[data-magnetic]", root).forEach(el => {
-      if (el._mag) return; el._mag = true;
-      const k = +el.dataset.magnetic || 0.35;
-      el.addEventListener("pointermove", e => {
-        const r = el.getBoundingClientRect();
-        const mx = e.clientX - (r.left + r.width / 2), my = e.clientY - (r.top + r.height / 2);
-        el.style.transform = `translate(${mx * k}px, ${my * k}px)`;
-      });
-      el.addEventListener("pointerleave", () => { el.style.transform = ""; });
-    });
-  };
-  SU.magnetic();
-
-  /* ---------- 3D tilt + spotlight ---------- */
-  SU.tilt = function (sel, max = 8, root = document) {
-    if (!finePointer || reduce) return;
-    $$(sel, root).forEach(el => {
-      if (el._tilt) return; el._tilt = true;
-      el.addEventListener("pointermove", e => {
-        const r = el.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-        el.style.setProperty("--mx", px * 100 + "%"); el.style.setProperty("--my", py * 100 + "%");
-        el.style.transform = `perspective(900px) rotateX(${(0.5 - py) * max}deg) rotateY(${(px - 0.5) * max}deg) translateY(-4px)`;
-      });
-      el.addEventListener("pointerleave", () => { el.style.transform = ""; });
-    });
-  };
-
-  /* ---------- reveals ---------- */
-  SU.reveal = function (root = document) {
-    const els = $$("[data-r]", root).filter(el => !el._rev);
-    if (!els.length) return;
-    els.forEach(el => (el._rev = true));
-    if (reduce || !hasGSAP || !window.ScrollTrigger) { els.forEach(el => { el.style.opacity = 1; el.style.transform = "none"; }); return; }
-    ScrollTrigger.batch(els, {
-      start: "top 88%",
-      once: true,
-      onEnter: batch => gsap.to(batch, { opacity: 1, x: 0, y: 0, scale: 1, duration: 1.1, ease: "expo.out", stagger: 0.08, overwrite: true, clearProps: "transform" })
-    });
-  };
-
-  /* ---------- split headline words for reveal ---------- */
-  SU.splitWords = function (el) {
-    if (!el || el._split) return [];
-    el._split = true;
-    const out = [];
-    const walk = node => {
-      Array.from(node.childNodes).forEach(n => {
-        if (n.nodeType === 3) {
-          const parts = n.textContent.split(/(\s+)/);
-          const frag = document.createDocumentFragment();
-          parts.forEach(p => {
-            if (!p) return;
-            if (/^\s+$/.test(p)) { frag.appendChild(document.createTextNode(p)); return; }
-            const w = document.createElement("span"); w.className = "w";
-            const i = document.createElement("span"); i.className = "wi"; i.textContent = p;
-            w.appendChild(i); frag.appendChild(w); out.push(i);
-          });
-          n.replaceWith(frag);
-        } else if (n.nodeType === 1 && !n.classList.contains("w")) walk(n);
-      });
-    };
-    walk(el);
-    return out;
-  };
-
-  /* ---------- loader ---------- */
-  SU.ready = new Promise(resolve => {
-    const loader = $(".loader");
-    const curtain = $(".loader__curtain");
-    const finish = () => { if (loader) loader.remove(); if (curtain) curtain.remove(); doc.classList.add("is-loaded"); resolve(); };
-    if (!loader) { doc.classList.add("is-loaded"); resolve(); return; }
-    const seen = (() => { try { return sessionStorage.getItem("su-seen") === "1"; } catch (e) { return false; } })();
-    try { sessionStorage.setItem("su-seen", "1"); } catch (e) { /* ignore */ }
-    if (reduce || !hasGSAP) { finish(); return; }
-
-    const pct = $(".loader__pct"), barI = $(".loader__bar i");
-    const letters = $$(".loader__word span");
-    const arc = $$(".loader__mark .arc");
-    const counter = { v: 0 };
-    const fast = seen ? 0.45 : 1;
-    let loaded = document.readyState === "complete";
-    window.addEventListener("load", () => { loaded = true; });
-
-    const tl = gsap.timeline();
-    tl.to(arc, { strokeDashoffset: 0, duration: 1.3 * fast, ease: "power3.inOut", stagger: 0.12 }, 0)
-      .to(letters, { y: 0, duration: 0.8 * fast, ease: "expo.out", stagger: 0.04 }, 0.15)
-      .to(counter, {
-        v: 100, duration: 1.6 * fast, ease: "power2.inOut",
-        onUpdate: () => { const v = Math.round(counter.v); if (pct) pct.textContent = String(v).padStart(3, "0") + "%"; if (barI) barI.style.transform = `scaleX(${v / 100})`; }
-      }, 0.1);
-
-    const exit = () => {
-      const out = gsap.timeline({ onComplete: finish });
-      out.to(".loader__inner", { y: -40, opacity: 0, duration: 0.5, ease: "power3.in" })
-        .set(curtain, { transformOrigin: "bottom", scaleY: 0 })
-        .to(curtain, { scaleY: 1, duration: 0.55, ease: "expo.inOut" }, "-=0.1")
-        .set(loader, { autoAlpha: 0 })
-        .add(() => resolve(), "+=0.05")
-        .set(curtain, { transformOrigin: "top" })
-        .to(curtain, { scaleY: 0, duration: 0.7, ease: "expo.inOut" });
-    };
-    // Exit once the animation has played and the page has loaded (max 4.5s).
-    const start = performance.now();
-    tl.eventCallback("onComplete", function wait() {
-      if (loaded || performance.now() - start > 4500) exit();
-      else setTimeout(wait, 120);
-    });
+  $$(".nav__drop").forEach(d => {
+    const b = $("button", d); let t;
+    const open = v => { d.classList.toggle("is-open", v); b.setAttribute("aria-expanded", v); };
+    b.addEventListener("click", e => open(e.detail && matchMedia("(hover: hover)").matches ? true : !d.classList.contains("is-open"))); // a mouse has already opened it by hovering
+    d.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { clearTimeout(t); open(true); } });
+    d.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") t = setTimeout(open, 200, false); });
+    d.addEventListener("keydown", e => { if (e.key === "Escape") { open(false); b.focus(); } });
+    d.addEventListener("focusout", e => { if (!d.contains(e.relatedTarget)) open(false); });
   });
 
-  /* ---------- year ---------- */
-  $$("[data-year]").forEach(el => (el.textContent = new Date().getFullYear()));
+  /* ---------- phone menu ---------- */
+  const dr = $(".drawer"), mb = $(".menu-btn");
+  function drawer(v) {
+    dr.classList.toggle("is-open", v); mb.setAttribute("aria-expanded", v); document.body.style.overflow = v ? "hidden" : "";
+    v ? $("button", dr).focus() : mb.focus({ preventScroll: true });
+  }
+  mb.addEventListener("click", () => drawer(true));
+  $$("[data-close]", dr).forEach(b => b.addEventListener("click", () => drawer(false)));
+  $$("a", dr).forEach(a => a.addEventListener("click", () => drawer(false)));
+  dr.addEventListener("keydown", e => {
+    if (e.key === "Escape") return drawer(false);
+    if (e.key !== "Tab") return;
+    const f = $$("a,button", dr), i = f.indexOf(document.activeElement);
+    if (e.shiftKey ? i === 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+  });
 
-  /* ---------- init reveals after load ---------- */
-  SU.ready.then(() => { SU.reveal(); if (window.ScrollTrigger) ScrollTrigger.refresh(); });
+  /* ---------- arrive as you scroll ---------- */
+  const rio = new IntersectionObserver(es => {
+    es.filter(e => e.isIntersecting).forEach((e, i) => { e.target.style.setProperty("--rd", i * .07 + "s"); e.target.classList.add("is-in"); rio.unobserve(e.target); });
+  }, { rootMargin: "0px 0px -8%" });
+  $$("[data-r]").forEach(e => rio.observe(e));
+
+  /* ---------- windows ---------- */
+  SU.dialog = (d, close) => {
+    const shut = () => d.close();
+    d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-shut]")) shut(); });
+    d.addEventListener("close", () => { document.body.style.overflow = ""; close && close(); });
+    return () => { if (!d.open) { d.showModal(); document.body.style.overflow = "hidden"; } };
+  };
+
+  SU.share = async (title, url) => {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) { try { await navigator.share({ title, url }); } catch (e) { /* closed */ } return; }
+    try { await navigator.clipboard.writeText(url); SU.toast("Link copied. Paste it in a message to share."); } catch (e) { prompt("Copy this link", url); }
+  };
+
+  /* ---------- search: every course, chapter and page ---------- */
+  const sd = document.createElement("dialog"); sd.className = "srch"; sd.setAttribute("aria-label", "Search");
+  sd.innerHTML = `<div class="srch__i"><svg width="22" height="22"><use href="#i-search"/></svg><input type="search" placeholder="Try trigonometry, Class 10 or fees" aria-label="Search courses and chapters" autocomplete="off" maxlength="60"><button class="ib" data-shut aria-label="Close search"><svg width="22" height="22"><use href="#i-x"/></svg></button></div><div class="srch__l"></div>`;
+  document.body.append(sd);
+  const openS = SU.dialog(sd), si = $("input", sd), sl = $(".srch__l", sd);
+  const home = $("#courses") ? "" : "index.html";
+  const PAGES = [["Get course guidance", "Ask about fees, timings and seats", home + "#contact", "contact enquiry fee fees price cost timing seat call phone admission join enrol"], ["All courses", "Classes 7 to 12, two boards", home + "#courses", "course class tuition"], ["How a chapter is taught", "Live class to parent update", home + "#approach", "how live recording test doubt teach"], ["Parent portal", "Attendance, results and fees", "portal/?role=parent", "sign in login parent attendance results"], ["Student portal", "Classes, notes and exams", "portal/?role=student", "sign in login student notes"], ["Staff portal", "Registers, marks and materials", "portal/?role=staff", "sign in login teacher staff admin"], ["Syllabus explorer", "Every textbook, chapter by chapter", "syllabus.html", "syllabus textbook chapters scert ncert"], ["Common questions", "Boards, tests, doubts, sign-in", home + "#faqs", "faq help question"]];
+  const chapters = [];
+  const seen = new Set();
+  D.books.forEach(k => { let n = 0; k.parts.forEach(p => p[1].forEach(ch => { n++; const key = k.b + k.c + k.t + ch; if (!seen.has(key)) { seen.add(key); chapters.push({ ch, n, k, low: ch.toLowerCase() }); } })); });
+  const hl = (t, q) => { const i = t.toLowerCase().indexOf(q); return i < 0 || !q ? esc(t) : esc(t.slice(0, i)) + "<mark>" + esc(t.slice(i, i + q.length)) + "</mark>" + esc(t.slice(i + q.length)); };
+  const row = (href, a, b, c) => `<a href="${href}"${c ? ` style="--c:${c}"` : ""}><i></i><span>${a}<small>${b}</small></span></a>`;
+  const curl = c => `${home}?course=${[c.c, c.b, c.s].filter(Boolean).join("-")}#courses`;
+  function results() {
+    const q = si.value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+    let h = "";
+    const pages = PAGES.filter(p => !q || words.every(w => (p[0] + " " + p[3]).toLowerCase().includes(w)));
+    if (!q) h = "<p>Go to</p>" + pages.map(p => row(p[2], p[0], p[1])).join("");
+    else {
+      const cs = SU.courses.filter(c => { const t = `${SU.name(c)} class ${c.c} ${SU.BOARD[c.b]} scert ncert`.toLowerCase(); return words.every(w => t.split(" ").some(x => x.startsWith(w))); }).slice(0, 6);
+      const ch = q.length > 1 ? chapters.filter(x => x.low.includes(q)).slice(0, 30) : [];
+      if (cs.length) h += "<p>Courses</p>" + cs.map(c => row(curl(c), esc(SU.name(c)), SU.BOARD[c.b])).join("");
+      if (pages.length) h += "<p>Pages</p>" + pages.slice(0, 4).map(p => row(p[2], hl(p[0], q), p[1])).join("");
+      if (ch.length) h += `<p>Chapters</p>` + ch.map(x => row(`syllabus.html?board=${x.k.b}&class=${x.k.c}${x.k.s ? "&stream=" + x.k.s : ""}&q=${encodeURIComponent(x.ch)}`, hl(x.ch, q), `${esc(x.k.t)}, ${SU.cls(x.k.c)}, ${SU.BOARD[x.k.b]}`, D.COLORS[x.k.sub])).join("");
+      if (!h) h = `<p>Nothing matches “${esc(si.value.trim())}”. Try one word, like “motion”, or <a class="link" href="${home}#contact" style="display:inline;padding:0">ask our team</a>.</p>`;
+    }
+    sl.innerHTML = h; sl.scrollTop = 0; const f = $("a:not(.link)", sl); f && f.classList.add("is-on");
+  }
+  si.addEventListener("input", results);
+  sd.addEventListener("keydown", e => {
+    const all = $$("a:not(.link)", sl), i = all.findIndex(a => a.classList.contains("is-on"));
+    if (e.key === "Enter" && e.target === si && all[i]) { e.preventDefault(); all[i].click(); }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault(); if (!all.length) return;
+    const n = (i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length;
+    all.forEach((a, j) => a.classList.toggle("is-on", j === n)); all[n].scrollIntoView({ block: "nearest" });
+  });
+  sl.addEventListener("click", e => { const a = e.target.closest("a"); if (!a) return; const c = /\?course=([\w-]+)/.exec(a.getAttribute("href")); if (c && SU.openCourse) { e.preventDefault(); sd.close(); SU.openCourse(c[1]); } else sd.close(); });
+  SU.search = () => { si.value = ""; results(); openS(); si.focus(); };
+  $$("[data-search]").forEach(b => b.addEventListener("click", SU.search));
+  addEventListener("keydown", e => {
+    if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) { if ($("dialog[open]")) return; e.preventDefault(); SU.search(); }
+  });
+
+  /* ---------- live link to the portal ----------
+     Same browser today; with the server these two reads become one public request. */
+  const nb = $(".notice");
+  function office() {
+    const s = read("su-portal-session", sessionStorage) || read("su-portal-session");
+    const on = s && s.exp > Date.now();
+    $("#continue").hidden = !on; if (on) $("#continue b").textContent = "Continue as " + String(s.name).split(" ")[0];
+    const b = (read("su-portal-db-v7") || {}).site, show = b && b.on && b.text && read("su-notice-hidden") !== b.at;
+    if (show) $(".notice__t").textContent = b.text;
+    if (show) $(".notice a").href = home + "#contact";
+    nb.classList.toggle("is-on", !!show); nb.inert = !show;
+    SU.onOffice && SU.onOffice();
+  }
+  $(".notice button").addEventListener("click", () => { save("su-notice-hidden", ((read("su-portal-db-v7") || {}).site || {}).at); office(); });
+  office();
+  if ("BroadcastChannel" in window) new BroadcastChannel("smartup-portal").onmessage = e => { if (e.data && e.data.type === "change") office(); };
+  addEventListener("storage", e => { if (/^su-portal-(db|session)/.test(e.key || "")) office(); });
+  addEventListener("pageshow", office);
+  SU.office = office;
+
+  $$("[data-year]").forEach(e => (e.textContent = new Date().getFullYear()));
+  $$("[data-privacy]").forEach(b => b.addEventListener("click", () => SU.toast("No tracking cookies here. This device only remembers your theme and your own enquiry.", 6000)));
 })();

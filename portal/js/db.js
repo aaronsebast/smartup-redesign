@@ -1068,6 +1068,13 @@ export function releaseLead(id) {
   tx("lead", d => { const l = d.leads.find(x => x.id === id); if (l.claimedBy !== me.ref && me.role !== "admin") throw new Error("Not yours to release."); l.claimedBy = null; l.history.push({ at: Date.now(), by: { role: me.role, ref: me.ref }, action: "Returned to the team pool" }); audit(d, "Returned enquiry to pool", l.name); });
 }
 /** Record a call / outcome. "Pending" always needs a written reason. */
+/** The yellow line at the top of the public website. */
+export function setSite({ text, on }) {
+  needDept("marketing");
+  text = String(text || "").trim().slice(0, 140);
+  if (on && !text) throw new Error("Write the announcement first.");
+  tx("site", d => { d.site = { text, on: !!on, at: Date.now(), by: { role: me.role, ref: me.ref } }; audit(d, on ? "Website announcement" : "Website announcement taken down", text); });
+}
 export function updateLead(id, { status, remark = "", called = false }) {
   needDept("marketing");
   if (!LEAD_STATUS[status]) throw new Error("Choose a status.");

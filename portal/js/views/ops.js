@@ -152,6 +152,26 @@ export function addLeadModal(after) {
     submit(d) { D.addLead(d); toast("Enquiry saved."); after?.(); }
   });
 }
+/* the yellow line at the top of the public website */
+export function siteModal(after) {
+  const s = D.db.site || {};
+  formModal({
+    title: "Website announcement", submitLabel: "Show on the website",
+    note: "Everyone who opens the Smart Up website sees this line at the top, with a link to the enquiry form.",
+    fields: `${field("Announcement", `<input name="text" maxlength="140" required value="${esc(s.text || "")}">`, "One sentence, up to 140 letters.")}<p class="muted">Or start from one of these</p><div class="sitec__s">${["Admissions for 2027–28 are open.", "The office is closed for the holidays and opens again on Monday."].map(t => `<button type="button" class="btn btn--sm btn--ghost" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>`,
+    onMount(m) { $$("[data-t]", m).forEach(b => b.onclick = () => { const i = $("[name=text]", m); i.value = b.dataset.t; i.focus(); }); },
+    submit(d) { D.setSite({ text: d.text, on: true }); toast("The website now shows your announcement."); after?.(); }
+  });
+}
+export function siteCard() {
+  const s = D.db.site || {};
+  return card("Website announcement", `<div class="sitec">${s.on ? `<p class="sitec__t">${esc(s.text)}</p><small>Showing since ${fmtStamp(s.at)}, by ${esc(who(s.by))}</small>` : `<p class="muted">Nothing is showing at the top of the website.</p>`}<div class="sitec__s"><button class="btn btn--sm btn--soft" data-site>${s.on ? "Change" : "Write one"}</button>${s.on ? `<button class="btn btn--sm btn--ghost" data-siteoff>Take it down</button>` : ""}<a class="btn btn--sm btn--ghost" href="../" target="_blank" rel="noopener">Open the website</a></div></div>`);
+}
+export function wireSite(el, after) {
+  $("[data-site]", el).onclick = () => siteModal(after);
+  const off = $("[data-siteoff]", el);
+  if (off) off.onclick = () => { D.setSite({ text: D.db.site.text, on: false }); toast("Taken down from the website."); after(); };
+}
 export function openLead(id, after, justCalled = false) {
   const l = D.db.leads.find(x => x.id === id);
   if (!l) return;

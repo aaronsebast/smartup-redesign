@@ -17,6 +17,7 @@ export function actionsFor(go, refresh) {
     { id: "event", label: "Add an event or holiday", icon: "calendar", run: async () => (await C()).eventModal({}, refresh) },
     { id: "inv", label: "Issue an invoice", icon: "receipt", run: async () => (await S()).invoiceModal(D.db.students.filter(s => s.status === "active"), refresh) },
     { id: "lead", label: "Add an enquiry", hint: "Walk-in or phone call", icon: "phone", run: async () => (await O()).addLeadModal(refresh) },
+    { id: "site", label: "Put a line on the website", hint: "Announcement for visitors", icon: "globe", run: async () => (await O()).siteModal(refresh) },
     { id: "staff", label: "Add a staff member", icon: "briefcase", run: async () => (await A()).newStaffModal(refresh) },
     { id: "open", label: "Open someone's account", hint: "See the portal as they do", icon: "enter", run: async () => (await A()).findAccount() }
   ];
@@ -32,7 +33,7 @@ export function actionsFor(go, refresh) {
   ];
   if (role === "staff") return [
     ...(dept === "finance" ? [{ id: "exp", label: "Record an expense", icon: "wallet", run: async () => (await F()).expenseModal(refresh) }, { id: "inc", label: "Record other income", icon: "rupee", run: async () => (await F()).expenseModal(refresh, "income") }, { id: "msg", label: "Remind families with overdue fees", icon: "send", run: () => go("send") }, { id: "pay", label: "Prepare payroll", icon: "briefcase", run: () => go("payroll") }] : []),
-    ...(dept === "marketing" ? [{ id: "lead", label: "Add an enquiry", hint: "Walk-in or phone call", icon: "phone", run: async () => (await O()).addLeadModal(refresh) }] : []),
+    ...(dept === "marketing" ? [{ id: "lead", label: "Add an enquiry", hint: "Walk-in or phone call", icon: "phone", run: async () => (await O()).addLeadModal(refresh) }, { id: "site", label: "Put a line on the website", hint: "Announcement for visitors", icon: "globe", run: async () => (await O()).siteModal(refresh) }] : []),
     { id: "admin", label: "Ask the admin or a team", icon: "inbox", run: async () => (await S()).contactAdmin({ go, refresh }) }
   ];
   if (role === "parent") return [

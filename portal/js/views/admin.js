@@ -12,7 +12,7 @@ import { workbook } from "../report.js";
 import { classify, explain, teamShort, TEAM } from "../brain.js";
 import { approvalsView, apRow, wireAp, approve } from "./approve.js";
 import { autopilotView, feed, wireFeed, decisions, returned, unsure, keptLeads, aiTickets } from "./autopilot.js";
-import { openLead, openTicket, leadsView, leadRow, wireLeads, ticketsView, ticketRow, wireTickets, forwardModal, payrollApprovals, plView } from "./ops.js";
+import { openLead, openTicket, leadsView, leadRow, wireLeads, ticketsView, ticketRow, wireTickets, forwardModal, payrollApprovals, plView, siteCard, wireSite } from "./ops.js";
 import { dayBoard, boardDay, wireBoard, flow } from "../board.js";
 import { broadcastView } from "./broadcast.js";
 import { calendarView } from "./calendar.js";
@@ -379,7 +379,8 @@ export const views = {
 
   notices(el) {
     const render = () => {
-      el.innerHTML = `${head("Notices", "Post to all classes or selected classes. Urgent notices are highlighted in red on student and parent home screens.", `<button class="btn btn--primary" data-new>${icon("plus")} New notice</button>`)}${card("", noticeList(D.noticesForMe(), { canDelete: true }))}`;
+      el.innerHTML = `${head("Notices", "Post to all classes or selected classes. Urgent notices are highlighted in red on student and parent home screens.", `<button class="btn btn--primary" data-new>${icon("plus")} New notice</button>`)}${siteCard()}${card("In the portal", noticeList(D.noticesForMe(), { canDelete: true }))}`;
+      wireSite(el, render);
       $("[data-new]", el).onclick = () => noticeModal(D.db.batches.map(b => b.id), render, true);
       $$("[data-dn]", el).forEach(b => b.onclick = async () => { if (await confirm1("Remove notice?", "It disappears for everyone.", "Remove", true)) { D.deleteNotice(b.dataset.dn); render(); } });
     };
