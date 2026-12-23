@@ -78,6 +78,7 @@ export function toast(msg, type = "ok", ms = 4200) {
   if (!box) { box = document.createElement("div"); box.id = "toasts"; box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
   const t = document.createElement("div");
   t.className = `toast toast--${type}`;
+  t.style.setProperty("--ms", ms + "ms");
   t.innerHTML = `${icon(type === "err" ? "alert" : type === "urgent" ? "flag" : type === "info" ? "bell" : "check")}<span>${esc(msg)}</span>`;
   box.appendChild(t);
   requestAnimationFrame(() => t.classList.add("in"));

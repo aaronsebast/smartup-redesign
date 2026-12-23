@@ -9,6 +9,7 @@ import { dayBoard, boardDay, tickBoards } from "./board.js";
 import { countUp, snapshot, showChanges, slideMarker } from "./motion.js";
 import { initAssistant } from "./assistant.js";
 import { initSentinel } from "./sentinel.js";
+import { loginDone, swapView, flipBefore } from "./anim.js";
 
 const ROLE_MOD = { parent: "./views/parent.js", student: "./views/student.js", staff: "./views/staff.js", admin: "./views/admin.js" };
 const ROLE_NAME = { parent: "Parent", student: "Student", staff: "Staff", admin: "Admin" };
@@ -77,7 +78,7 @@ function showLogin() {
       const chosen = $("#lgForm").dataset.role;
       if (s.role !== chosen) toast(`Signed in as ${s.role === "staff" && D.deptOf() !== "teaching" ? D.DEPTS[D.deptOf()] + " staff" : ROLE_NAME[s.role]}.`, "info");
       $("#lgP").value = "";
-      await enter();
+      await loginDone(btn, enter);
     } catch (ex) { err.textContent = ex.message; err.hidden = false; $("#lgP").select(); }
     finally { btn.disabled = false; btn.classList.remove("busy"); }
   };
@@ -278,14 +279,13 @@ function route() {
   $("#crumb").textContent = item ? item.label : current.id === "profile" ? "My profile" : "";
   if (item) remember(item.id, item.label);
   const hint = $(".hint"); if (hint) hint.hidden = current.id !== mod.home;
-  renderView(false);
-  $("#view").focus({ preventScroll: true });
-  scrollTo({ top: 0 });
+  swapView(() => { renderView(false); $("#view").focus({ preventScroll: true }); scrollTo({ top: 0 }); });
 }
 function renderView(soft) {
   if (!D.me || !current || D.me.sid !== modFor) return;
   const el = $("#view");
   const y = scrollY, before = soft ? snapshot(el) : null;
+  if (soft) flipBefore(el);
   try { cleanup?.(); } catch { /* ignore */ }
   dirty = false;
   $("#stale").hidden = true;
