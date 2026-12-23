@@ -14,15 +14,19 @@ function run(el, from, ms) {
   const to = +(m[2].replace(/,/g, "") + (m[3] || "")), dec = m[3] ? m[3].length - 1 : 0, comma = m[2].includes(",");
   if (!isFinite(to) || to === from || to < 3) return;
   const t0 = performance.now(), id = (el._n = (el._n || 0) + 1);
-  const step = now => {
-    if (el._n !== id || !el.isConnected) return;
-    const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 4), v = from + (to - from) * e;
+  tick(now => {
+    if (el._n !== id || !el.isConnected) return false;
+    const k = Math.min(1, Math.max(0, (now - t0) / ms)), e = 1 - Math.pow(1 - k, 4), v = from + (to - from) * e;
     el.textContent = k === 1 ? text : m[1] + (comma ? Math.round(v).toLocaleString("en-IN") : v.toFixed(dec)) + (m[4] || "");
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+    return k < 1;
+  });
 }
-export function countUp(root) { if (!calm()) $$(SEL, root).slice(0, 24).forEach(el => run(el, 0, 700)); }
+/* one shared animation frame for every counter on the page */
+const jobs = new Set(); let frame = 0;
+function loop(now) { frame = 0; jobs.forEach(j => { if (!j(now)) jobs.delete(j); }); if (jobs.size) frame = requestAnimationFrame(loop); }
+function tick(fn) { jobs.add(fn); if (!frame) frame = requestAnimationFrame(loop); }
+/** Count the figures that are on screen; the rest count when they scroll in (see anim.js). */
+export function countUp(root) { if (!calm()) $$(SEL, root).filter(el => el.getBoundingClientRect().top < innerHeight).slice(0, 24).forEach(el => run(el, 0, 700)); }
 
 /** Before a live update: remember what each figure said. */
 export function snapshot(root) { const m = new Map(); $$(SEL, root).forEach(el => { const k = keyOf(el); if (k) m.set(k, el.textContent); }); return m; }
