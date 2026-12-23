@@ -26,6 +26,18 @@ Demo data lives in the browser (localStorage + IndexedDB). Open several tabs wit
 
 ## What the portal does
 
+**Dashboard** — every home page opens with the **day board**: today's classes drawn on a timeline (one lane per room for the admin, one lane for a teacher, student or parent) with a line that moves with the clock. Click a class to change it, open its register or message it. The admin also gets **Needs you**, a list of everything waiting (admissions, payslips, returned requests, late enquiries, unmarked registers, overdue fees) with the action button beside each item.
+
+**Find and do anything** — *Ctrl K* searches people, classes, exams, invoices, enquiries, notes, pages and actions, limited to what that person may open. **New** lists every action for the role. *N* opens New, *B* notifications, */* the AI, *[* narrows the menu, *?* shows all shortcuts.
+
+**Send a message** — admins write to everyone, families, one or more classes, a staff team, parents with overdue fees or one person; teachers to their own classes; Finance to parents with overdue fees. Templates, normal or urgent, now or at a chosen time, and a live count of who has read it. Messages arrive inside the portal. Automatic e-mail needs the server; until then *Open in my e-mail app* fills the message into the sender's own e-mail program. Scheduled messages go out while the portal is open on any screen in that browser.
+
+**Calendar** — classes, exams, events, holidays and fee dates in one month view for every role. Admins add events and holidays; the right people are told and see it at once.
+
+**Student page** — one page per student for admins and their teachers: attendance, marks against the class, fees (admin only), family contacts, history and account actions.
+
+**Live everywhere** — changes appear in every open tab of the same browser, with changed figures highlighted. Between different devices this needs the server described under Security notes.
+
 **Human approval only where it matters** — Smart Up AI does the routine work in every portal. A person still has to approve just three things: **new student admissions** (admin), **staff payslips** (admin) and the **academic year end** (admin). **Fee payments and invoices recorded by staff now go to the Finance team**, not the admins: Finance approves them in *Fee approvals* and the parent gets the receipt.
 
 **AI progress report (students and parents)** — *My progress (AI)* / *Progress report (AI)* reads every published result and explains it in plain words: overall average with an animated ring, rank in class, a month-by-month line chart against the class average, every subject as a bar with the class-average marker, trend arrow and mini chart, the **chapters to revise** and the **strongest chapters** (from unit tests), "What the AI noticed" (consistency, best and weakest subject, fastest improvement) and a short **AI study plan** with links. A compact AI card sits on the home page, and the assistant answers "How am I doing?".
@@ -93,8 +105,10 @@ The Smartup Learning website (the rebuild of smartuplearning.in) now lives in it
 | `assets/css/site.css` · `assets/js/*.js` · `assets/vendor/` | Website design system and behaviour (GSAP, Lenis, Three.js vendored) |
 | `assets/data/syllabus.js` | Every textbook and chapter, Classes 7–12, Kerala SCERT and CBSE |
 | `assets/img/smartup-logo.png` + icons | Smart Up owl logo, favicon and app icons |
-| `portal/index.html` · `portal/css/portal.css` | Portal shell and design system (light/dark, large text, responsive) |
+| `portal/index.html` · `portal/css/portal.css` · `pro.css` | Portal shell and design system (light/dark, large text, responsive) |
 | `portal/js/db.js` | Data layer: sign-in, sessions, permissions, scoped queries, approvals, notifications, audit log, live sync between tabs |
+| `portal/js/board.js` · `palette.js` · `inbox.js` · `actions.js` · `motion.js` | Day board, search, notification panel, the New menu, live-change motion |
+| `portal/js/views/broadcast.js` · `calendar.js` · `student360.js` | Group messages, calendar, student page |
 | `portal/js/seed.js` | Demo data (fictional) |
 | `portal/js/materials.js` | Links to the official Kerala Samagra and NCERT textbooks per class and subject |
 | `portal/js/views/*.js` | Parent, student, staff and admin pages; `marketing.js` · `finance.js` · `it.js` department portals; `ops.js` enquiries, team requests, P&L and payroll shared by admin and departments |

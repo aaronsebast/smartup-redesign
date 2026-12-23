@@ -6,6 +6,11 @@ import { icon, card, empty, pill, status, stat, tabs, table, wireTables, modal, 
 import { head, sessRow, daysList, materialsView, messagesView, noticeList, profileView, stars, showPaper } from "./shared.js";
 import { chaptersOf, countChapters, library } from "../materials.js";
 
+import { dayBoard, boardDay, wireBoard } from "../board.js";
+import { calendarView } from "./calendar.js";
+import { broadcastView } from "./broadcast.js";
+import { student360 } from "./student360.js";
+
 export const home = "home";
 const T = () => D.staff(D.me.ref);
 const myB = () => D.myBatchIds();
@@ -27,11 +32,13 @@ export const nav = [
   { items: [
     { id: "home", label: "Today", icon: "home" },
     { id: "attendance", label: "Attendance", icon: "checks", badge: () => unmarked().length, urgent: () => unmarked().some(u => u.date < today()) },
-    { id: "schedule", label: "Classes & timing", icon: "calendar" },
+    { id: "calendar", label: "Calendar", icon: "calendar" },
+    { id: "schedule", label: "Classes and timing", icon: "clock" },
     { id: "students", label: "My students", icon: "users" },
     { id: "exams", label: "Exams & marks", icon: "clipboard", badge: () => marksDue().length + pendingReq().length }
   ] },
   { group: "Teaching", items: [
+    { id: "send", label: "Send a message", icon: "send" },
     { id: "materials", label: "Upload materials", icon: "upload" },
     { id: "notices", label: "Notices", icon: "bell" },
     { id: "feedback", label: "Class feedback", icon: "star" },
@@ -248,19 +255,19 @@ export const views = {
     const avg = fb.length ? fb.reduce((a, f) => a + f.ratings.overall, 0) / fb.length : 0;
     const adminThreads = D.threadsForMe().filter(x => x.kind === "staff-admin" && x.status !== "resolved");
     el.innerHTML = `
-    <div class="hero"><img class="hero__owl" src="../assets/img/smartup-logo.png" alt=""><div><h2>Welcome, <em>${esc(t.name.split(" ")[0])}</em></h2><p>${esc(t.designation)} · ${esc(t.subjects.join(", "))} · ${log ? `checked in at ${fmtTime(log.in)}` : "not checked in"}</p></div>
+    <div class="hero"><div><h2>Welcome, ${esc(t.name.split(" ")[0])}</h2><p>${esc(t.designation)}, ${esc(t.subjects.join(", "))}, ${log ? `checked in at ${fmtTime(log.in)}` : "not checked in"}</p></div>
       <div class="btns"><button class="btn btn--primary" data-go="attendance">${icon("checks")} Mark attendance</button><button class="btn btn--ghost" data-extra>${icon("plus")} Extra class</button><button class="btn btn--ghost" data-admin>${icon("flag")} Contact admin</button></div></div>
+    ${dayBoard(boardDay({ staffId: t.id }), { by: "me", who: "batch", marks: true, title: todays.length ? "Your classes today" : "Your next classes", action: `<a class="link small" href="#/schedule">Classes and timing</a>` })}
     <div class="stats">
       ${stat("Classes today", todays.filter(s => !s.cancelled).length, todays[0] ? `First at ${fmtTime(todays[0].start)}` : "Free day", "", "calendar")}
-      ${stat("Attendance to mark", um.length, um.length ? um.map(u => D.batch(u.batchId).short).slice(0, 2).join(", ") : "All done", um.some(u => u.date < today()) ? "bad" : um.length ? "warn" : "ok", "checks")}
-      ${stat("Marks to enter", md.length, md[0] ? `${esc(md[0].subject)} · ${esc(md[0].title)}` : "Up to date", md.length ? "warn" : "ok", "clipboard")}
+      ${stat("Attendance to mark", um.length, um.length ? um.map(u => D.batch(u.batchId).short).slice(0, 2).join(", ") : "All done", um.some(u => u.date < today()) ? "bad" : um.length ? "warn" : "ok", "checks", "attendance")}
+      ${stat("Marks to enter", md.length, md[0] ? `${esc(md[0].subject)} · ${esc(md[0].title)}` : "Up to date", md.length ? "warn" : "ok", "clipboard", "exams")}
       ${stat("Requests", pr.length + oa.length, `${pr.length} script · ${oa.length} questions`, pr.length + oa.length ? "info" : "", "inbox")}
-      ${stat("Class rating (30 days)", avg ? avg.toFixed(1) + " / 5" : "—", `${fb.length} anonymous ratings`, avg >= 4 ? "ok" : avg ? "warn" : "", "star")}
+      ${stat("Class rating (30 days)", avg ? avg.toFixed(1) + " / 5" : "—", `${fb.length} anonymous ratings`, avg >= 4 ? "ok" : avg ? "warn" : "", "star", "feedback")}
     </div>
     <div class="grid g-main">
       <div class="grid" style="align-content:start">
-        ${card(`${icon("calendar")} Today's classes`, todays.length ? todays.map(s => sessRow(s, { showBatch: true, showTeacher: false, edit: true })).join("") : empty("No classes today.", "calendar"), { sub: "Change the end time, mode or room — students and parents are notified instantly." })}
-        ${card("This week", week.length ? daysList(week, { showBatch: true, showTeacher: false, edit: true }) : empty("No more classes this week."))}
+        ${card("Next classes this week", week.length ? daysList(week, { showBatch: true, showTeacher: false, edit: true }) : empty("No more classes this week."))}
       </div>
       <div class="grid" style="align-content:start">
         ${um.length ? card(`${icon("alert")} Attendance pending`, `<ul class="list">${um.map(u => `<li><div class="list__main"><b>${esc(D.batch(u.batchId).name)}</b><small>${fmtDate(u.date, { day: true, long: true })}</small></div><a class="btn btn--soft btn--sm" href="#/attendance?b=${u.batchId}&d=${u.date}">Mark</a></li>`).join("")}</ul>`, { cls: um.some(u => u.date < today()) ? "card--urgent" : "" }) : ""}
@@ -271,10 +278,15 @@ export const views = {
     </div>`;
     $$("[data-edit]", el).forEach(b => b.onclick = () => editSession(D.sessions({ staffId: t.id }, b.dataset.edit.split("|")[1], b.dataset.edit.split("|")[1]).find(s => s.key === b.dataset.edit), ctx.refresh));
     $$("[data-go]", el).forEach(b => b.onclick = () => ctx.go(b.dataset.go));
+    wireBoard(el, ctx, { staffId: t.id });
     $("[data-extra]", el).onclick = () => extraClass(myB(), ctx.refresh);
     $("[data-admin]", el).onclick = () => contactAdmin(ctx);
     $$("[data-scripts]", el).forEach(b => b.onclick = () => scriptsModal(D.db.exams.find(e => e.id === b.dataset.scripts), ctx.refresh));
   },
+
+  calendar(el, params, ctx) { calendarView(el, params, ctx); },
+  send(el, params, ctx) { return broadcastView(el, params, ctx); },
+  student(el, params, ctx) { student360(el, D.myStudents().find(s => s.id === params.id), ctx); },
 
   attendance(el, params, ctx) {
     const batches = myB();
@@ -363,7 +375,7 @@ export const views = {
         { l: "Parent", r: s => esc(D.parent(s.parentId)?.name) }
       ], list, { searchable: true, csv: "my-students", onRow: true }))}`;
       $("[data-adm]", el).onclick = () => admissionModal(myB(), render);
-      $$("tr[data-row]", el).forEach(tr => tr.onclick = () => studentCard(list[+tr.dataset.row], ctx));
+      $$("tr[data-row]", el).forEach(tr => tr.onclick = () => ctx.go("student", { id: list[+tr.dataset.row].id }));
       wireTables(el);
     };
     render();
@@ -538,7 +550,7 @@ function apLabel(a) {
   if (a.type === "account") return D.student(a.ref)?.name || "";
   const i = D.db.invoices.find(x => x.id === a.ref); return i ? `${i.no} · ${D.student(i.studentId).name}` : "";
 }
-function contactAdmin(ctx) {
+export function contactAdmin(ctx) {
   formModal({
     title: "Contact admin", submitLabel: "Send",
     fields: `${field("Priority", `<div class="seg"><label class="chk" style="padding:5px 10px"><input type="radio" name="priority" value="normal" checked> Normal</label><label class="chk" style="padding:5px 10px;color:var(--bad)"><input type="radio" name="priority" value="urgent"> Urgent</label></div>`, "Urgent requests are highlighted in red on the admin's home screen.")}${field("Subject", `<input name="subject" required maxlength="120">`)}${field("Message", `<textarea name="text" required></textarea>`)}`,
@@ -614,7 +626,7 @@ export function feedbackReport(el, fb, title, sub) {
 { const h = views.home; views.home = (el, params, ctx) => {
   h(el, params, ctx);
   if (D.me.role !== "staff") return;
-  const me = D.me.ref, t = new Date().toISOString().slice(0, 10);
+  const me = D.me.ref, t = today();
   const cls = D.sessions({ staffId: me }, t, t).filter(x => !x.cancelled).length;
   const qs = D.db.assist.filter(a => a.staffId === me && a.status === "open").length;
   const recent = D.db.exams.filter(e => e.by === me && e.status === "published" && Date.now() - (e.publishedAt || 0) < 30 * 864e5);

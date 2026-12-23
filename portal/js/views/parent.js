@@ -6,6 +6,9 @@ import { progressView, reviewsView, addStrip } from "./progress.js";
 import { heroize } from "../ui.js";
 import { head, child, childSwitch, wireKids, sessRow, scheduleView, attendanceView, resultsView, materialsView, messagesView, newMessage, noticeList, profileView, teachersOf, myRank, stars } from "./shared.js";
 
+import { dayBoard, boardDay, wireBoard } from "../board.js";
+import { calendarView } from "./calendar.js";
+
 export const home = "home";
 const kidIds = () => D.myStudents().map(s => s.id);
 const myBatches = () => D.myBatchIds();
@@ -15,7 +18,8 @@ export const nav = [
   { items: [
     { id: "home", label: "Overview", icon: "home" },
     { id: "attendance", label: "Attendance", icon: "checks" },
-    { id: "schedule", label: "Class schedule", icon: "calendar", badge: () => D.sessions({ batchIds: myBatches() }, today(), addDays(today(), 7)).filter(s => s.changed && D.sessionStatus(s) !== "done").length },
+    { id: "calendar", label: "Calendar", icon: "calendar" },
+    { id: "schedule", label: "Class schedule", icon: "clock", badge: () => D.sessions({ batchIds: myBatches() }, today(), addDays(today(), 7)).filter(s => s.changed && D.sessionStatus(s) !== "done").length },
     { id: "progress", label: "Progress report (AI)", icon: "trend" },
     { id: "reviews", label: "Teacher reviews", icon: "chat", badge: () => D.myStudents().reduce((a, k) => a + D.reviewsFor(k.id).filter(r => !r.seen).length, 0) },
     { id: "results", label: "Exams & results", icon: "chart" },
@@ -57,19 +61,19 @@ export const views = {
     const changes = todays.filter(x => x.changed);
     const hr = new Date().getHours();
     el.innerHTML = `
-    <div class="hero"><img class="hero__owl" src="../assets/img/smartup-logo.png" alt=""><div><h2>Good ${hr < 12 ? "morning" : hr < 17 ? "afternoon" : "evening"}, <em>${esc(D.personOf(D.me).name.replace(/^(Mr|Mrs|Ms)\.\s*/, "").split(" ")[0])}</em></h2><p>${esc(s.name)} · ${esc(b.name)} · Adm. no. ${esc(s.admNo)}</p></div>
+    <div class="hero"><div><h2>Good ${hr < 12 ? "morning" : hr < 17 ? "afternoon" : "evening"}, ${esc(D.personOf(D.me).name.replace(/^(Mr|Mrs|Ms)\.\s*/, "").split(" ")[0])}</h2><p>${esc(s.name)}, ${esc(b.name)}, admission no. ${esc(s.admNo)}</p></div>
       <div class="btns">${childSwitch(s, "home")}<button class="btn btn--ghost" data-ask>${icon("sparkles")} Ask about ${esc(s.name.split(" ")[0])}</button><a class="btn btn--primary" href="#/messages">${icon("chat")} Message a teacher</a></div></div>
     ${changes.length ? `<div class="card card--hl"><div class="card__b" style="display:flex;gap:14px;align-items:center"><span class="stat__i">${icon("clock")}</span><div><b>Class time changed today</b><div class="muted">${changes.map(c => c.cancelled ? `${esc(c.subject)} is cancelled` : `${esc(c.subject)} now runs ${fmtTime(c.start)} – <b style="color:var(--text)">${fmtTime(c.end)}</b>${c.mode === "online" ? " (online)" : ""}${c.note ? ` — ${esc(c.note)}` : ""}`).join("<br>")}</div></div></div></div>` : ""}
+    ${dayBoard(boardDay({ batchIds: [s.batchId] }), { by: "me", who: "teacher", title: todays.length ? `${s.name.split(" ")[0]}'s classes today` : `${s.name.split(" ")[0]}'s next classes`, action: `<a class="link small" href="#/schedule">Full schedule</a>` })}
     <div class="stats">
-      ${stat("Attendance this month", mAtt.counted ? mAtt.rate + "%" : "—", `${yAtt.rate}% for the year`, mAtt.rate >= 90 ? "ok" : mAtt.rate >= 75 ? "warn" : "bad", "checks")}
-      ${stat("Fees due", due.length ? money(due.reduce((a, i) => a + i.total, 0)) : "Nil", overdue.length ? `${overdue.length} overdue` : due[0] ? `Next due ${fmtDate(due[0].due, { noYear: true })}` : "All paid", overdue.length ? "bad" : due.length ? "warn" : "ok", "wallet")}
-      ${stat("Latest result", pub[0] ? pct(pub[0].marks[s.id], pub[0].max) + "%" : "—", pub[0] ? `${esc(pub[0].subject)} · ${esc(pub[0].title)}` : "No results yet", "info", "chart")}
-      ${stat("Next exam", ups[0] ? fmtDate(ups[0].date, { noYear: true }) : "—", ups[0] ? `${esc(ups[0].subject)} · ${esc(ups[0].title)}` : "None scheduled", "", "calendar")}
+      ${stat("Attendance this month", mAtt.counted ? mAtt.rate + "%" : "—", `${yAtt.rate}% for the year`, mAtt.rate >= 90 ? "ok" : mAtt.rate >= 75 ? "warn" : "bad", "checks", "attendance")}
+      ${stat("Fees due", due.length ? money(due.reduce((a, i) => a + i.total, 0)) : "Nil", overdue.length ? `${overdue.length} overdue` : due[0] ? `Next due ${fmtDate(due[0].due, { noYear: true })}` : "All paid", overdue.length ? "bad" : due.length ? "warn" : "ok", "wallet", "fees")}
+      ${stat("Latest result", pub[0] ? pct(pub[0].marks[s.id], pub[0].max) + "%" : "—", pub[0] ? `${esc(pub[0].subject)} · ${esc(pub[0].title)}` : "No results yet", "info", "chart", "results")}
+      ${stat("Next exam", ups[0] ? fmtDate(ups[0].date, { noYear: true }) : "—", ups[0] ? `${esc(ups[0].subject)} · ${esc(ups[0].title)}` : "None scheduled", "", "calendar", "calendar")}
     </div>
     <div class="grid g-main">
       <div class="grid" style="align-content:start">
-        ${card(`${icon("calendar")} Today · ${fmtDate(today(), { day: true, long: true, noYear: true })}`, todays.length ? todays.map(x => sessRow(x, { join: false })).join("") : empty(D.db.settings.holidays[today()] ? `Holiday — ${esc(D.db.settings.holidays[today()])}` : "No classes today.", "calendar"), { action: `<a class="link small" href="#/schedule">Full schedule</a>` })}
-        ${card("Coming up this week", next.length ? next.map(x => `<div class="dayhead"><span>${fmtDate(x.date, { day: true, noYear: true })}</span></div>${sessRow(x)}`).join("") : empty("Nothing scheduled."))}
+        ${card("Coming up this week", next.length ? next.map((x, i) => `${next[i - 1]?.date === x.date ? "" : `<div class="dayhead"><span>${fmtDate(x.date, { day: true, noYear: true })}</span></div>`}${sessRow(x)}`).join("") : empty("Nothing scheduled."))}
         ${card(`${icon("chart")} Recent results`, pub.length ? `<ul class="list">${pub.map(e => { const k = myRank(e, s.id); return `<li><div class="list__main"><b>${esc(e.subject)} · ${esc(e.title)}</b><small>${e.marks[s.id]}/${e.max} · class average ${k.avg}% · published ${ago(e.publishedAt)}</small></div><div class="list__end">${pill(grade(k.pct), k.pct >= 75 ? "ok" : k.pct >= 40 ? "" : "bad")}<span class="rank ${k.rank <= 3 ? "rank--" + k.rank : ""}" title="Class rank">${k.rank}</span></div></li>`; }).join("")}</ul>` : empty("No results yet."), { action: `<a class="link small" href="#/results">All results</a>` })}
       </div>
       <div class="grid" style="align-content:start">
@@ -81,6 +85,7 @@ export const views = {
     </div>`;
     wireKids(el, ctx, "home");
     $("[data-ask]", el).onclick = () => document.dispatchEvent(new CustomEvent("su-ask", { detail: `How is ${s.name.split(" ")[0]} doing?` }));
+    wireBoard(el, ctx, { batchIds: [s.batchId] });
     $$("[data-msg]", el).forEach(b => b.onclick = () => newMessage(contacts(), false, () => ctx.go("messages"), { to: `staff|${b.dataset.msg}`, subject: `${s.name.split(" ")[0]} — ` }));
   },
 
@@ -90,6 +95,7 @@ export const views = {
   reviews(el, params, ctx) { const s = child(params); reviewsView(el, s, { who: "child", switcher: childSwitch(s, "reviews") }); wireKids(el, ctx, "reviews"); },
   results(el, params, ctx) { const s = child(params); resultsView(el, s, { ctx, route: "results", switcher: childSwitch(s, "results") }); },
   materials(el, params, ctx) { const s = child(params); materialsView(el, D.batch(s.batchId), { ctx, switcher: childSwitch(s, "materials") }); },
+  calendar(el, params, ctx) { calendarView(el, params, ctx); },
   messages(el, params) { messagesView(el, { contacts: contacts(), title: "Message teachers", sub: "Private conversations with your child's teachers and the office", params }); },
   notices(el) {
     el.innerHTML = `${head("Notices", "Announcements for your child's class")}${card("", noticeList(D.noticesForMe()))}`;

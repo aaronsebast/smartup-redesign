@@ -9,6 +9,9 @@ import { head } from "./shared.js";
 import { approvalsView } from "./approve.js";
 import { heroize } from "../ui.js";
 
+import { calendarView } from "./calendar.js";
+import { broadcastView } from "./broadcast.js";
+
 export const home = "home";
 const drafts = () => D.db.payslips.filter(p => ["draft", "rejected"].includes(p.status));
 export const nav = [
@@ -21,6 +24,8 @@ export const nav = [
     { id: "requests", label: "Team requests", icon: "inbox", badge: () => D.ticketsForMe().filter(t => t.status !== "done").length, urgent: () => D.ticketsForMe().some(t => t.status !== "done" && (t.priority === "urgent" || D.ticketOverdue(t))) },
   ] },
   { group: "Office", items: [
+    { id: "calendar", label: "Calendar", icon: "calendar" },
+    { id: "send", label: "Remind parents", icon: "send" },
     { id: "messages", label: "Messages", icon: "chat", badge: () => D.myNotifications().filter(n => !n.read && n.link === "messages").length },
     { id: "salary", label: "My salary", icon: "user" }
   ] }
@@ -39,6 +44,8 @@ export const views = {
     plView(el, { title: "Profit & loss", actions: `<button class="btn btn--ghost" data-exp>${icon("plus")} Expense</button>${cta}` });
     $("[data-exp]", el).onclick = () => expenseModal(() => views.home(el));
   },
+  calendar(el, params, ctx) { calendarView(el, params, ctx); },
+  send(el, params, ctx) { return broadcastView(el, params, ctx); },
   payroll(el, params, ctx) { payrollPrepare(el, params, ctx); },
   approvals(el, params, ctx) { approvalsView(el, params, ctx); },
   expenses(el, params, ctx) {
@@ -81,7 +88,7 @@ export const views = {
   salary: (el, params, ctx) => staffViews.salary(el, params, ctx),
   profile: (el, params, ctx) => staffViews.profile(el, params, ctx)
 };
-function expenseModal(after, kind = "expense") {
+export function expenseModal(after, kind = "expense") {
   const inc = kind === "income";
   formModal({
     title: inc ? "Add income" : "Add an expense", submitLabel: "Save",

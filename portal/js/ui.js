@@ -216,8 +216,8 @@ export const ATT_TONE = { P: "p", A: "a", L: "l", NJ: "nj" };
 export const ATT_LABEL = { P: "Present", A: "Absent", L: "Late", NJ: "Not joined", "": "Not marked" };
 export function attDot(st) { return `<span class="ad ad--${ATT_TONE[st] || "none"}" title="${ATT_LABEL[st] ?? st}">${st === "NJ" ? "–" : st || ""}</span>`; }
 
-export function stat(label, value, sub = "", tone = "", ic = "") {
-  return `<div class="stat ${tone ? "stat--" + tone : ""}">${ic ? `<span class="stat__i">${icon(ic)}</span>` : ""}<div><div class="stat__l">${esc(label)}</div><div class="stat__v">${value}</div>${sub ? `<div class="stat__s">${sub}</div>` : ""}</div></div>`;
+export function stat(label, value, sub = "", tone = "", ic = "", go = "") {
+  return `<${go ? `a href="#/${go}"` : "div"} class="stat ${tone ? "stat--" + tone : ""}">${ic ? `<span class="stat__i">${icon(ic)}</span>` : ""}<div><div class="stat__l">${esc(label)}</div><div class="stat__v">${value}</div>${sub ? `<div class="stat__s">${sub}</div>` : ""}</div></${go ? "a" : "div"}>`;
 }
 export function empty(text, ic = "inbox") { return `<div class="empty">${icon(ic)}<p>${text}</p></div>`; }
 export function card(title, body, { action = "", cls = "", sub = "" } = {}) {
@@ -395,6 +395,28 @@ export function heroize(el, aiHtml = "") {
   if (hero) { if (aiHtml && !hero.querySelector(".hero__ai")) (hero.querySelector("h2")?.parentElement || hero).insertAdjacentHTML("beforeend", `<p class="hero__ai">${icon("spark")} <span>${aiHtml}</span></p>`); return; }
   const ph = el.querySelector(".ph");
   if (!ph) return;
-  ph.classList.add("hero", "hero--ph");
+  ph.classList.add("hero--ph");
   if (aiHtml) (ph.firstElementChild || ph).insertAdjacentHTML("beforeend", `<p class="hero__ai">${icon("spark")} <span>${aiHtml}</span></p>`);
+}
+
+/* ---------------- popover menu ---------------- */
+let popOpen = null;
+export function popover(anchor, html, onMount) {
+  if (popOpen) { const same = popOpen.anchor === anchor; popOpen.close(); if (same) return; }
+  const el = document.createElement("div"); el.className = "pop"; el.innerHTML = html; document.body.append(el);
+  const r = anchor.getBoundingClientRect(), w = el.offsetWidth;
+  el.style.top = Math.min(r.bottom + 8, innerHeight - el.offsetHeight - 12) + "px";
+  el.style.left = Math.max(12, Math.min(r.right - w, innerWidth - w - 12)) + "px";
+  anchor.setAttribute("aria-expanded", "true");
+  const close = () => { if (popOpen?.el !== el) return; popOpen = null; anchor.setAttribute("aria-expanded", "false"); el.classList.remove("in"); setTimeout(() => el.remove(), 160); removeEventListener("pointerdown", out, true); removeEventListener("keydown", key, true); };
+  const out = e => { if (!el.contains(e.target) && !anchor.contains(e.target)) close(); };
+  const key = e => {
+    if (e.key === "Escape") { e.stopPropagation(); close(); anchor.focus(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const f = $$("a,button", el), i = f.indexOf(document.activeElement); f[(i + (e.key === "ArrowDown" ? 1 : -1) + f.length) % f.length]?.focus(); }
+  };
+  popOpen = { el, anchor, close };
+  addEventListener("pointerdown", out, true); addEventListener("keydown", key, true);
+  requestAnimationFrame(() => el.classList.add("in"));
+  onMount?.(el, close); $("a,button", el)?.focus({ preventScroll: true });
+  return close;
 }

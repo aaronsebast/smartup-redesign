@@ -7,7 +7,7 @@
    In production these functions map 1:1 onto server API endpoints with
    row-level security; nothing here is trusted on its own.
    ===================================================================== */
-import { buildSeed, DEMO_ACCOUNTS, academicYear } from "./seed.js";
+import { demoEvents, buildSeed, DEMO_ACCOUNTS, academicYear } from "./seed.js";
 import { classify, scoreLead } from "./brain.js";
 import { uid, today, addDays, dow, eachDay, sha256, isURL, monthKey, fmtTime, fmtDate, toMin, nowHM, hashStr, avatar } from "./util.js";
 
@@ -23,12 +23,13 @@ export async function init() {
   db = read(KEY);
   users = read(UKEY) || [];
   if (!db || db.v !== 7 || !users.length) await reseed();
+  upgrade(db);
   bus && (bus.onmessage = e => {
-    if (e.data?.type === "change") { db = read(KEY) || db; users = read(UKEY) || users; emit(e.data, true); }
+    if (e.data?.type === "change") { db = upgrade(read(KEY) || db); users = read(UKEY) || users; emit(e.data, true); }
     if (e.data?.type === "lead") ingestLeads();
   });
   addEventListener("storage", e => {
-    if (e.key === KEY && e.newValue) { db = JSON.parse(e.newValue); emit({ type: "change", remote: true }, true); }
+    if (e.key === KEY && e.newValue) { db = upgrade(JSON.parse(e.newValue)); emit({ type: "change", remote: true }, true); }
     if (e.key === IKEY && e.newValue) ingestLeads();
   });
   ingestLeads();
@@ -45,6 +46,15 @@ export async function reseed() {
   write(UKEY, users);
   write(KEY, db);
 }
+/** Adds what newer versions need to data saved by an older version, without losing anything. */
+function upgrade(d) {
+  if (!d) return d;
+  d.broadcasts ||= [];
+  d.events ||= demoEvents();
+  const n1 = d.notices?.find(n => n.id === "n1"); // the "exams begin" notice ends once the exams have started
+  if (n1 && !n1.fixed) { n1.fixed = true; const first = d.exams.filter(e => e.batchId === "b10k" && e.title === "Christmas Term Exam").map(e => e.date).sort()[0]; if (first) n1.until = first; }
+  return d;
+}
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
 function write(k, v) {
   try { localStorage.setItem(k, JSON.stringify(v)); }
@@ -55,7 +65,7 @@ function emit(evt, remote = false) { listeners.forEach(fn => { try { fn({ ...evt
 
 /** Run a mutation against the freshest copy of the data, then save + broadcast. */
 function tx(label, fn) {
-  db = read(KEY) || db;
+  db = upgrade(read(KEY) || db);
   const out = fn(db);
   write(KEY, db);
   const evt = { type: "change", label, at: Date.now(), by: me ? { role: me.role, ref: me.ref } : null };
@@ -671,7 +681,11 @@ export function noticesForMe() {
 }
 export function myNotifications() { return db.notifications.filter(n => n.to.role === me.role && n.to.ref === me.ref); }
 export function markRead(all, id) {
-  tx("read", d => d.notifications.forEach(n => { if (n.to.role === me.role && n.to.ref === me.ref && (all || n.id === id)) n.read = true; }));
+  tx("read", d => d.notifications.forEach(n => {
+    if (n.to.role !== me.role || n.to.ref !== me.ref || n.read || !(all || n.id === id)) return;
+    n.read = true;
+    if (n.bc) { const b = d.broadcasts.find(x => x.id === n.bc); if (b) (b.reads ||= {})[`${n.to.role}|${n.to.ref}`] = Date.now(); }
+  }));
 }
 
 /* ---------------- study materials ---------------- */
@@ -1294,6 +1308,7 @@ export function rejectPayslip(id, note) {
 /* ---------------- background checks: anything waiting 3 days becomes urgent ---------------- */
 export function sweep() {
   if (!db) return;
+  if (db.broadcasts?.some(b => b.status === "scheduled" && b.sendAt <= Date.now())) tx("broadcast", d => d.broadcasts.filter(b => b.status === "scheduled" && b.sendAt <= Date.now()).forEach(b => deliver(d, b)));
   const leads = db.leads.filter(l => leadOverdue(l) && !l.urgentNotified);
   const tks = db.tickets.filter(t => ticketOverdue(t) && !t.escalated);
   if (!leads.length && !tks.length) return;
@@ -1308,3 +1323,110 @@ export function sweep() {
     });
   });
 }
+
+/* =====================================================================
+   Messages to groups (admin: anyone · teachers: their own classes · finance: overdue families)
+   ===================================================================== */
+export const AUDIENCE = { everyone: "Everyone", families: "All students & parents", students: "All students", parents: "All parents", batch: "One or more classes", overdue: "Parents with overdue fees", dept: "A staff team", staff: "All staff", person: "One person" };
+export function audiencesForMe() {
+  if (me?.role === "admin") return ["families", "students", "parents", "batch", "overdue", "dept", "staff", "person", "everyone"];
+  if (me?.role === "staff" && deptOf() === "teaching") return ["batch", "person"];
+  if (me?.role === "staff" && deptOf() === "finance") return ["overdue"];
+  return [];
+}
+/** Everyone a message would reach: [{role, ref}] without repeats. */
+export function recipients(t, d = db) {
+  const live = d.students.filter(s => s.status === "active"), out = [];
+  const st = s => out.push({ role: "student", ref: s.id }), pa = s => out.push({ role: "parent", ref: s.parentId });
+  const team = f => d.staff.filter(s => s.status === "active" && f(s)).forEach(s => out.push({ role: "staff", ref: s.id }));
+  const roles = t.roles?.length ? t.roles : ["student", "parent"];
+  if (["everyone", "families", "students"].includes(t.kind)) live.forEach(st);
+  if (["everyone", "families", "parents"].includes(t.kind)) live.forEach(pa);
+  if (["everyone", "staff"].includes(t.kind)) team(() => true);
+  if (t.kind === "dept") team(s => (t.ids || []).includes(s.dept || "teaching"));
+  if (t.kind === "batch") live.filter(s => (t.ids || []).includes(s.batchId)).forEach(s => { if (roles.includes("student")) st(s); if (roles.includes("parent")) pa(s); });
+  if (t.kind === "overdue") live.filter(s => d.invoices.some(i => i.studentId === s.id && i.status === "unpaid" && i.due < today())).forEach(pa);
+  if (t.kind === "person") (t.ids || []).forEach(x => { const [role, ref] = x.split("|"); if (role && ref) out.push({ role, ref }); });
+  const seen = new Set();
+  return out.filter(r => r.ref && !seen.has(r.role + r.ref) && seen.add(r.role + r.ref));
+}
+export function audienceLabel(t) {
+  if (t.kind === "batch") return `${(t.ids || []).map(b => batch(b)?.short).join(", ")}${t.roles?.length === 1 ? ` (${t.roles[0]}s only)` : ""}`;
+  if (t.kind === "dept") return (t.ids || []).map(x => DEPTS[x]).join(", ") + " team";
+  if (t.kind === "person") return (t.ids || []).map(x => { const [role, ref] = x.split("|"); return nameOf({ role, ref }); }).join(", ");
+  return AUDIENCE[t.kind] || "";
+}
+function checkAudience(t) {
+  if (!audiencesForMe().includes(t.kind)) throw new Error("You don't have permission to message this group.");
+  if (me.role !== "staff") return;
+  const mine = myStudents();
+  if (t.kind === "batch" && t.ids.some(b => !myBatchIds().includes(b))) throw new Error("You can message only the classes you teach.");
+  if (t.kind === "person" && t.ids.some(x => { const [role, ref] = x.split("|"); return !mine.some(s => (role === "student" && s.id === ref) || (role === "parent" && s.parentId === ref)); })) throw new Error("You can message only students and parents of your own classes.");
+}
+function deliver(d, b) {
+  const to = recipients(b.target, d);
+  b.status = "sent"; b.sentAt = Date.now(); b.to = to.length;
+  to.forEach(r => { notify(d, r, `${b.level === "urgent" ? "Urgent: " : ""}${b.title}`, "home", b.level); d.notifications[0].bc = b.id; });
+  audit(d, "Sent a group message", `${b.title} (${to.length} people)`);
+}
+export function sendBroadcast({ title, text = "", level = "info", target, sendAt = 0 }) {
+  need("staff", "admin"); checkAudience(target);
+  if (!title?.trim()) throw new Error("Add a subject.");
+  if (!text.trim()) throw new Error("Write the message.");
+  const n = recipients(target).length;
+  if (!n) throw new Error("Nobody matches this group yet. Choose at least one person or class.");
+  if (sendAt && sendAt < Date.now() + 30e3) throw new Error("Choose a time in the future.");
+  return tx("broadcast", d => {
+    const b = { id: uid("bc"), title: title.trim(), text: text.trim(), level, target, by: { role: me.role, ref: me.ref }, at: Date.now(), sendAt: sendAt || 0, status: "scheduled", reads: {}, to: n };
+    d.broadcasts.unshift(b);
+    if (!sendAt) deliver(d, b); else audit(d, "Scheduled a group message", b.title);
+    return b;
+  });
+}
+export function cancelBroadcast(id) {
+  need("staff", "admin");
+  const b = db.broadcasts.find(x => x.id === id);
+  if (!b || b.status !== "scheduled") throw new Error("This message has already been sent.");
+  if (me.role !== "admin" && b.by.ref !== me.ref) throw new Error("You can cancel only your own messages.");
+  tx("broadcast", d => { d.broadcasts = d.broadcasts.filter(x => x.id !== id); audit(d, "Cancelled a scheduled message", b.title); });
+}
+export const broadcastsForMe = () => db.broadcasts.filter(b => me.role === "admin" || (b.by.role === me.role && b.by.ref === me.ref));
+/** A group message, only if it was sent to me (or I may manage it). */
+export function broadcast(id) {
+  const b = db.broadcasts.find(x => x.id === id);
+  if (!b) return null;
+  return me.role === "admin" || b.by.ref === me.ref || db.notifications.some(n => n.bc === id && n.to.role === me.role && n.to.ref === me.ref) ? b : null;
+}
+
+/* =====================================================================
+   Centre calendar: events and holidays
+   ===================================================================== */
+export const EVENT_FOR = { all: "Everyone", families: "Students & parents", staff: "Staff only" };
+export const eventsForMe = (from, to) => (db.events || []).filter(e => e.date >= from && e.date <= to && (me.role === "admin" || e.for === "all" || (e.for === "staff") === (me.role === "staff"))).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+export function saveEvent({ id, title, date, time = "", note = "", for: who = "all", tell }) {
+  need("admin");
+  if (!title?.trim()) throw new Error("Name the event.");
+  if (!date) throw new Error("Choose a date.");
+  tx("event", d => {
+    const e = id ? d.events.find(x => x.id === id) : null;
+    const v = { title: title.trim(), date, time, note: note.trim(), for: who };
+    if (e) Object.assign(e, v); else d.events.push({ id: uid("ev"), ...v });
+    if (tell) recipients({ kind: who === "all" ? "everyone" : who }, d).forEach(r => notify(d, r, `${id ? "Changed: " : "New event: "}${v.title}, ${fmtShort(date)}${time ? " at " + time : ""}`, "calendar"));
+    audit(d, id ? "Changed an event" : "Added an event", `${v.title} on ${date}`);
+  });
+}
+export function deleteEvent(id) { need("admin"); tx("event", d => { const e = d.events.find(x => x.id === id); d.events = d.events.filter(x => x.id !== id); audit(d, "Removed an event", e?.title || ""); }); }
+export function setHoliday(date, name, tell = true) {
+  need("admin");
+  if (!date || !name?.trim()) throw new Error("Add a date and a name.");
+  tx("holiday", d => {
+    d.settings.holidays[date] = name.trim();
+    if (tell) recipients({ kind: "everyone" }, d).forEach(r => notify(d, r, `Holiday: no classes on ${fmtShort(date)} (${name.trim()})`, "calendar", date <= addDays(today(), 1) ? "urgent" : "info"));
+    audit(d, "Added a holiday", `${name.trim()} on ${date}`);
+  });
+}
+export function removeHoliday(date) {
+  need("admin");
+  tx("holiday", d => { const n = d.settings.holidays[date]; delete d.settings.holidays[date]; if (date >= today()) recipients({ kind: "everyone" }, d).forEach(r => notify(d, r, `Classes will run on ${fmtShort(date)} after all (${n} holiday removed)`, "calendar", "urgent")); audit(d, "Removed a holiday", `${n} on ${date}`); });
+}
+function fmtShort(s) { return new Date(s + "T12:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); }

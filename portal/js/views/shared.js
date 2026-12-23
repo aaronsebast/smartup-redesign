@@ -285,6 +285,7 @@ export function messagesView(el, { contacts, title = "Messages", sub = "", allow
     $("[data-new]", el).onclick = () => newMessage(contacts, allowPriority, id => { active = id; render(); });
     if (t && wireThread) wireThread(el, t, render);
   };
+  if (params.new) { params.new = 0; setTimeout(() => $("[data-new]", el)?.click(), 60); }
   render();
 }
 export function newMessage(contacts, allowPriority, done, preset = {}) {

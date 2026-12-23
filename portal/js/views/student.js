@@ -6,13 +6,17 @@ import { progressView, reviewsView, addStrip } from "./progress.js";
 import { heroize } from "../ui.js";
 import { head, sessRow, scheduleView, attendanceView, resultsView, materialsView, noticeList, profileView, teachersOf, myRank } from "./shared.js";
 
+import { dayBoard, boardDay, wireBoard } from "../board.js";
+import { calendarView } from "./calendar.js";
+
 export const home = "home";
 const me = () => D.student(D.me.ref);
 
 export const nav = [
   { items: [
     { id: "home", label: "My day", icon: "home" },
-    { id: "schedule", label: "Class schedule", icon: "calendar", badge: () => D.sessions({ batchIds: [me().batchId] }, today(), addDays(today(), 7)).filter(s => s.changed && D.sessionStatus(s) !== "done").length },
+    { id: "calendar", label: "Calendar", icon: "calendar" },
+    { id: "schedule", label: "Class schedule", icon: "clock", badge: () => D.sessions({ batchIds: [me().batchId] }, today(), addDays(today(), 7)).filter(s => s.changed && D.sessionStatus(s) !== "done").length },
     { id: "materials", label: "Notes & materials", icon: "book" },
     { id: "progress", label: "My progress (AI)", icon: "trend" },
     { id: "reviews", label: "Teacher reviews", icon: "chat", badge: () => D.reviewsFor(D.me.ref).filter(r => !r.seen).length },
@@ -45,12 +49,12 @@ export const views = {
     const live = todays.find(x => D.sessionStatus(x) === "live");
     const nextUp = todays.find(x => D.sessionStatus(x) === "upcoming" && !x.cancelled);
     el.innerHTML = `
-    <div class="hero"><img class="hero__owl" src="../assets/img/smartup-logo.png" alt=""><div><h2>Hi <em>${esc(s.name.split(" ")[0])}</em>, ${live ? "your class is live now." : nextUp ? `next up: ${esc(nextUp.subject)} at ${fmtTime(nextUp.start)}.` : todays.length ? "you're done for today." : "no classes today."}</h2><p>${esc(b.name)} · ${exams[0] ? `${esc(exams[0].subject)} exam on ${fmtDate(exams[0].date, { day: true, noYear: true })}` : "No exams scheduled"}</p></div>
+    <div class="hero"><div><h2>Hi ${esc(s.name.split(" ")[0])}, ${live ? "your class is live now." : nextUp ? `next up: ${esc(nextUp.subject)} at ${fmtTime(nextUp.start)}.` : todays.length ? "you're done for today." : "no classes today."}</h2><p>${esc(b.name)}. ${exams[0] ? `${esc(exams[0].subject)} exam on ${fmtDate(exams[0].date, { day: true, noYear: true })}` : "No exams scheduled"}</p></div>
       <div class="btns">${live?.mode === "online" && live.link ? `<a class="btn btn--primary" href="${esc(live.link)}" target="_blank" rel="noopener noreferrer">${icon("video")} Join ${esc(live.subject)}</a>` : ""}<button class="btn btn--ghost" data-ask>${icon("sparkles")} Ask Smart Up AI</button></div></div>
-    ${pend.length ? `<div class="card card--hl"><div class="card__b" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="stat__i">${icon("star")}</span><div style="flex:1"><b>How was ${esc(pend[0].subject)}${pend.length > 1 ? ` and ${pend.length - 1} more class${pend.length > 2 ? "es" : ""}` : ""}?</b><div class="muted small">Your feedback is anonymous — teachers see only combined ratings.</div></div><a class="btn btn--primary btn--sm" href="#/feedback">Give feedback</a></div></div>` : ""}
+    ${dayBoard(boardDay({ batchIds: [s.batchId] }), { by: "me", who: "teacher", action: `<a class="link small" href="#/schedule">Next 30 days</a>` })}
+    ${pend.length ? `<div class="card card--hl"><div class="card__b" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="stat__i">${icon("star")}</span><div style="flex:1"><b>How was ${esc(pend[0].subject)}${pend.length > 1 ? ` and ${pend.length - 1} more class${pend.length > 2 ? "es" : ""}` : ""}?</b><div class="muted small">It is anonymous. Teachers see only combined ratings.</div></div><a class="btn btn--primary btn--sm" href="#/feedback">Give feedback</a></div></div>` : ""}
     <div class="grid g-main">
       <div class="grid" style="align-content:start">
-        ${card(`${icon("calendar")} Today`, todays.length ? todays.map(x => sessRow(x, { join: true })).join("") : empty(D.db.settings.holidays[today()] ? `Holiday — ${esc(D.db.settings.holidays[today()])}` : "No classes today. Revise and rest!", "calendar"), { action: `<a class="link small" href="#/schedule">Next 30 days</a>` })}
         ${tomorrow.length ? card("Tomorrow", tomorrow.map(x => sessRow(x, { join: true })).join("")) : ""}
         ${card(`${icon("layers")} New from your teachers`, mats.length ? `<ul class="list">${mats.map(m => `<li><span class="stat__i">${icon("file")}</span><div class="list__main"><b>${esc(m.title)}</b><small>${esc(m.subject)}${m.chapter ? " · " + esc(m.chapter) : ""} · ${ago(m.at)}</small></div></li>`).join("")}</ul>` : empty("Nothing new yet."), { action: `<a class="link small" href="#/materials">All materials</a>` })}
       </div>
@@ -61,8 +65,10 @@ export const views = {
         ${card(`${icon("bell")} Notices`, noticeList(D.noticesForMe().slice(0, 3)))}
       </div>
     </div>`;
+    wireBoard(el, ctx, { batchIds: [s.batchId] });
     $("[data-ask]", el).onclick = () => document.dispatchEvent(new CustomEvent("su-ask", { detail: "" }));
   },
+  calendar(el, params, ctx) { calendarView(el, params, ctx); },
   schedule(el, params, ctx) { scheduleView(el, [me().batchId], { join: true, ctx }); },
   materials(el, params, ctx) { materialsView(el, D.batch(me().batchId), { title: "Notes & materials" }); },
   results(el, params, ctx) { resultsView(el, me(), {}); },

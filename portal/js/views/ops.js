@@ -142,7 +142,7 @@ export function exportLeads(list, a, b) {
   download(name, xlsx(rows, "Enquiries", "Smart Up enquiries"));
   toast(`Downloaded ${list.length} enquiries as Excel.`);
 }
-function addLeadModal(after) {
+export function addLeadModal(after) {
   formModal({
     title: isAdmin() ? "Add an enquiry" : "Add a walk-in or phone enquiry", submitLabel: "Save",
     fields: `<div class="row">${field("Parent / caller name", `<input name="name" required maxlength="80">`)}${field("Contact number", `<input name="phone" type="tel" inputmode="tel" required maxlength="16" placeholder="+91">`)}</div>
@@ -314,17 +314,19 @@ export function plView(el, { title = "Profit & loss", actions = "" } = {}) {
   cats["Salaries"] = ytd.salaries;
   const catRows = Object.entries(cats).sort((a, b) => b[1] - a[1]);
   const totalSpend = ytd.salaries + ytd.costs || 1;
+  const expected = cur.salaries ? 0 : D.db.payslips.filter(p => p.month === monthKey(today())).reduce((a, p) => a + p.basic + p.allowance + p.bonus, 0) || D.db.staff.filter(s => s.status === "active").reduce((a, s) => a + s.base + s.allowance, 0);
+  const net = cur.net - expected;
   el.innerHTML = `${head(title, `Academic year ${esc(D.db.settings.year.label)} · income is fee payments approved by Finance plus other income finance records; spending is approved salaries plus running costs`, actions)}
   <div class="stats">
     ${stat("Income this month", money(cur.income), fmtMonth(today()), "ok", "rupee")}
-    ${stat("Spending this month", money(cur.salaries + cur.costs), `${money(cur.salaries)} salaries · ${money(cur.costs)} costs`, "warn", "wallet")}
-    ${stat(cur.net >= 0 ? "Profit this month" : "Loss this month", money(Math.abs(cur.net)), cur.salaries ? "" : "Salaries for this month not paid yet", cur.net >= 0 ? "ok" : "bad", "trend")}
+    ${stat("Spending this month", money(cur.costs + (cur.salaries || expected)), `${money(cur.salaries || expected)} salaries${expected ? " still to pay" : ""}, ${money(cur.costs)} costs`, "warn", "wallet")}
+    ${stat(expected ? (net >= 0 ? "Expected profit this month" : "Expected loss this month") : net >= 0 ? "Profit this month" : "Loss this month", money(Math.abs(net)), expected ? "After this month's salaries" : "", net >= 0 ? "ok" : "bad", "trend")}
     ${stat("Year to date", `${ytd.net >= 0 ? "" : "−"}${money(Math.abs(ytd.net))}`, `${money(ytd.income)} in · ${money(ytd.salaries + ytd.costs)} out · margin ${ytd.income ? Math.round((ytd.net / ytd.income) * 100) : 0}%`, ytd.net >= 0 ? "ok" : "bad", "chart")}
     ${stat("Fees still due", money(due), `${D.db.invoices.filter(i => i.status === "unpaid" && i.due < today()).length} overdue invoices`, "info", "receipt")}
   </div>
-  <div class="grid g-main">${card("Income vs spending by month", pairCols(pl))}${card("Where the money goes (year)", hbars(catRows.map(([c, v]) => ({ label: c, value: (v / totalSpend) * 100, note: money(v), tone: c === "Salaries" ? "brand" : "warn" }))))}</div>
+  <div class="grid g-main">${card("Income vs spending by month", pairCols(expected ? pl.slice(0, -1).concat({ ...cur, expense: cur.expense + expected, net }) : pl))}${card("Where the money goes (year)", hbars(catRows.map(([c, v]) => ({ label: c, value: (v / totalSpend) * 100, note: money(v), tone: c === "Salaries" ? "brand" : "warn" }))))}</div>
   ${card("Monthly statement", table([
-    { l: "Month", r: r => `<b>${fmtMonth(r.month + "-01")}</b>` }, { l: "Income", cls: "r", r: r => money(r.income) }, { l: "Salaries", cls: "r", r: r => money(r.salaries) }, { l: "Running costs", cls: "r", r: r => money(r.costs) },
+    { l: "Month", r: r => `<b>${fmtMonth(r.month + "-01")}</b>` }, { l: "Income", cls: "r", r: r => money(r.income) }, { l: "Salaries", cls: "r", r: r => r === cur && expected ? `<span class="pill pill--warn">Not paid yet</span>` : money(r.salaries) }, { l: "Running costs", cls: "r", r: r => money(r.costs) },
     { l: "Profit / loss", cls: "r", r: r => `<b style="color:var(--${r.net >= 0 ? "ok" : "bad"})">${r.net >= 0 ? "" : "−"}${money(Math.abs(r.net))}</b>` }
   ], pl.slice().reverse(), { csv: "profit-and-loss" }))}`;
   wireTables(el);

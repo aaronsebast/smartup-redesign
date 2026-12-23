@@ -12,6 +12,17 @@ export function academicYear(ref = today()) {
 
 const MEET = ["https://meet.google.com/qvx-bkpd-rta", "https://meet.google.com/hzt-mmsc-wpe", "https://meet.google.com/ycg-oqfn-kda"];
 
+/** A few centre events around the day the demo starts (fictional). */
+export function demoEvents() {
+  const T = today(), next = (wd, min) => { let d = addDays(T, min); while (dow(d) !== wd) d = addDays(d, 1); return d; };
+  return [
+    { id: "ev1", title: "Staff meeting: term results", date: next(3, 2), time: "14:30", note: "Office. Bring your class averages.", for: "staff" },
+    { id: "ev2", title: "Parent and teacher meeting", date: next(6, 7), time: "10:00", note: "Ten minutes with each subject teacher, class by class.", for: "all" },
+    { id: "ev3", title: "Model exam registration closes", date: next(5, 12), time: "", note: "For Class 10 and Plus Two.", for: "families" },
+    { id: "ev4", title: "Revision camp begins", date: next(1, 16), time: "09:30", note: "Class 10 and Plus Two, five mornings.", for: "all" }
+  ];
+}
+
 export function buildSeed() {
   const T = today();
   const Y = academicYear(T);
