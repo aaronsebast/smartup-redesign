@@ -2,6 +2,9 @@
    Every <img src="…smartup-logo.png"> on the page becomes the same owl drawn in SVG,
    whose eyes follow the pointer, blink, glance around when idle, look at the field you
    type in, close shyly while you type a password, and go cross-eyed if you come too close.
+   Idle personality: a slow look around now and then, sleepy eyes after ~20 s without
+   activity (they wake on any movement), a happy squint while you point at a main button,
+   and a glance in the direction you scroll. One animation frame loop, paused in hidden tabs.
    Works on the website, the syllabus page, the portal and the second site. No libraries.
    Respects "reduce motion" (the owl stays still). */
 (function () {
@@ -14,10 +17,15 @@
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var coarse = window.matchMedia && matchMedia("(pointer: coarse)").matches;
   var uid = 0, owls = [], pointer = null, lastMove = 0, raf = 0, focusEl = null, shy = false;
+  var lastAct = Date.now(), sleepy = false, squint = false, scrollDir = 0, scrollUntil = 0, lastScrollY = window.scrollY || 0;
+  var HAPPY = ".btn:not(.btn--line):not(.btn--ghost),.btn--primary,.btn--sun,[data-owl-happy]";
 
   /* ---------- styles (one small sheet; CSP-safe because it is a <style> element added by script) ---------- */
   var css = ".su-owl{display:inline-block;overflow:visible;flex:none;vertical-align:middle}" +
     ".su-owl .o-eye{transform-box:fill-box;transform-origin:center;transition:transform .09s ease-in}" +
+    ".su-owl.is-sleepy .o-eye{transform:scaleY(.4);transition:transform .9s ease-in-out}" +
+    ".su-owl.is-squint .o-eye{transform:scaleY(.62);transition-duration:.18s}" +
+    ".su-owl.is-squint .o-pup{transform:scale(1.18)}" +
     ".su-owl.is-blink .o-eye,.su-owl.is-shy .o-eye{transform:scaleY(.08)}" +
     ".su-owl.is-wink .o-eye--l{transform:scaleY(.08)}" +
     ".su-owl.is-shy .o-eye{transition-duration:.22s}" +
@@ -65,7 +73,7 @@
     add(s);
   }
   function add(s) {
-    var o = { el: s, mv: [].slice.call(s.querySelectorAll(".o-move")), x: 0, y: 0, tx: 0, ty: 0, cross: 0, tc: 0, nextBlink: now() + 800 + Math.random() * 3000, glance: 0 };
+    var o = { el: s, mv: [].slice.call(s.querySelectorAll(".o-move")), x: 0, y: 0, tx: 0, ty: 0, cross: 0, tc: 0, nextBlink: now() + 300 + Math.random() * 500, hello: true, glance: 0, slow: false };
     owls.push(o);
     if (!reduce) {
       s.addEventListener("pointerenter", function () { s.classList.add("is-happy"); });
@@ -100,26 +108,39 @@
   function tick() {
     raf = 0;
     var t = now(), busy = false, idle = !pointer || t - lastMove > 2600;
+    var wasSleepy = sleepy; sleepy = !focusEl && Date.now() - lastAct > 20000;
+    var scrolling = t < scrollUntil && (!pointer || t - lastMove > 350);
     for (var i = owls.length - 1; i >= 0; i--) {
       var o = owls[i];
       if (!o.el.isConnected) { owls.splice(i, 1); continue; }
       var r = o.el.getBoundingClientRect();
       if (r.bottom < -50 || r.top > innerHeight + 50 || !r.width) { continue; }
-      o.el.classList.toggle("is-shy", shy || o.el.hasAttribute("data-sleep") || !!(o.el.parentNode && o.el.parentNode.closest && o.el.parentNode.closest("[data-owl-sleep]")));
-      if (focusEl && !shy) {
+      flag(o.el, "is-shy", shy || o.el.hasAttribute("data-sleep") || !!(o.el.parentNode && o.el.parentNode.closest && o.el.parentNode.closest("[data-owl-sleep]")));
+      flag(o.el, "is-sleepy", sleepy);
+      flag(o.el, "is-squint", squint && !sleepy);
+      if (wasSleepy && !sleepy) { o.nextBlink = t + 60; o.hello = true; } // waking up: a double blink
+      o.slow = false;
+      if (sleepy) {
+        o.tx = 0; o.ty = MAX * 0.45; o.tc = 0; o.slow = true;
+      } else if (scrolling && !focusEl) {
+        o.tx *= 0.6; o.ty = scrollDir * MAX * 0.75; o.tc = 0;
+      } else if (focusEl && !shy) {
         var fr = focusEl.getBoundingClientRect();
         var caret = Math.min(fr.width - 8, 12 + (focusEl.value ? focusEl.value.length : 0) * 7.5);
         aimAt(o, fr.left + caret, fr.top + fr.height / 2, r);
       } else if (!idle) {
         aimAt(o, pointer.x, pointer.y, r);
       } else if (t > o.glance) {
-        var back = Math.random() < 0.35;
+        var back = Math.random() < 0.35, sweep = !back && Math.random() < 0.22;
         var a = Math.random() * Math.PI * 2, k = 0.35 + Math.random() * 0.65;
-        o.tx = back ? 0 : Math.cos(a) * MAX * k; o.ty = back ? 0 : Math.sin(a) * MAX * k * 0.8; o.tc = 0;
-        o.glance = t + 1100 + Math.random() * 2400;
+        if (sweep) { o.sweep = (o.sweep || 1) * -1; o.tx = o.sweep * MAX * 0.9; o.ty = MAX * (Math.random() * 0.3 - 0.1); } // a slow look around the room
+        else { o.tx = back ? 0 : Math.cos(a) * MAX * k; o.ty = back ? 0 : Math.sin(a) * MAX * k * 0.8; }
+        o.tc = 0; o.sweeping = sweep;
+        o.glance = t + (sweep ? 2600 : 1100) + Math.random() * 2400;
       }
-      if (t > o.nextBlink) { blink(o.el, Math.random() < 0.18); o.nextBlink = t + 2600 + Math.random() * 4200; }
-      var e = 0.16;
+      if (idle && o.sweeping && !sleepy && !scrolling) o.slow = true;
+      if (t > o.nextBlink) { blink(o.el, o.hello || Math.random() < 0.18); o.hello = false; o.nextBlink = t + (sleepy ? 5200 : 2600) + Math.random() * 4200; }
+      var e = o.slow ? 0.045 : 0.16;
       o.x += (o.tx - o.x) * e; o.y += (o.ty - o.y) * e; o.cross += (o.tc - o.cross) * e;
       var c = o.cross * 14, key = (o.x + c).toFixed(1) + "," + o.y.toFixed(1) + "," + c.toFixed(1);
       busy = true;
@@ -130,13 +151,27 @@
     }
     if (busy) raf = requestAnimationFrame(tick); else setTimeout(kick, 500);
   }
-  function kick() { if (!reduce && !raf) raf = requestAnimationFrame(tick); }
+  /* change a class only when it differs (writing the same class still fires observers) */
+  function flag(el, c, on) { if (el.classList.contains(c) !== !!on) el.classList.toggle(c, !!on); }
+  function kick() { if (!reduce && !raf && !document.hidden) raf = requestAnimationFrame(tick); }
 
   /* ---------- inputs ---------- */
   if (!reduce) {
     addEventListener("pointermove", function (e) { pointer = { x: e.clientX, y: e.clientY }; lastMove = now(); kick(); }, { passive: true });
     addEventListener("pointerdown", function (e) { pointer = { x: e.clientX, y: e.clientY }; lastMove = now(); kick(); }, { passive: true });
     if (coarse) addEventListener("scroll", function () { lastMove = 0; }, { passive: true });
+    /* idle personality: activity wakes the owl, scrolling makes it glance that way, main buttons make it happy */
+    var wake = function () { lastAct = Date.now(); if (sleepy) kick(); };
+    ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach(function (n) { addEventListener(n, wake, { passive: true }); });
+    addEventListener("scroll", function () {
+      var y = window.scrollY || 0, d = y - lastScrollY; lastScrollY = y; wake();
+      if (Math.abs(d) < 2) return;
+      scrollDir = d > 0 ? 1 : -1; scrollUntil = now() + 650; kick();
+    }, { passive: true });
+    document.addEventListener("pointerover", function (e) { var h = !!(e.target && e.target.closest && e.target.closest(HAPPY)); if (h !== squint) { squint = h; kick(); } }, { passive: true });
+    document.addEventListener("visibilitychange", function () { if (document.hidden) { if (raf) { cancelAnimationFrame(raf); raf = 0; } } else { lastAct = Date.now(); kick(); } });
+    /* after the first-load splash, the owls say hello */
+    document.addEventListener("su:ready", function () { owls.forEach(function (o) { o.nextBlink = now() + 120; o.hello = true; }); kick(); });
     document.addEventListener("focusin", function (e) {
       var el = e.target;
       if (!el || !el.matches || !el.matches("input,textarea")) return;

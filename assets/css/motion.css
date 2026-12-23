@@ -1,0 +1,158 @@
+/* =====================================================================
+   Smart Up website motion layer (with assets/js/motion.js).
+   Linked before site.css, so every rule here is scoped under html.js
+   (set before first paint) to win over the base styles. Reveals only
+   hide content once motion.js has switched them on (html.m-on), and
+   motion.js removes each reveal marker as soon as it has played.
+   Transform and opacity only; nothing here moves the layout.
+   ===================================================================== */
+
+/* ---------- arrive as you scroll ---------- */
+.m-on [data-m][data-m] { opacity: 0; transition: opacity .7s var(--md, 0s) var(--ease), transform .95s var(--md, 0s) var(--ease); }
+.m-on [data-m][data-m="up"] { transform: translateY(28px); }
+.m-on [data-m][data-m="left"] { transform: translateX(-24px); }
+.m-on [data-m][data-m="right"] { transform: translateX(24px); }
+.m-on [data-m][data-m="scale"] { transform: translateY(18px) scale(.94); }
+.m-on [data-m][data-m="flip"] { transform: perspective(700px) rotateX(-34deg) translateY(14px); transform-origin: 50% 0; transition-duration: .6s, .9s; transition-timing-function: var(--ease), var(--spring); }
+.m-on [data-m][data-m].m-in { opacity: 1; transform: none; }
+
+/* ---------- hero: the headline arrives word by word ---------- */
+.js .m-split .w { display: inline-block; overflow: clip; overflow-clip-margin: .2em; vertical-align: top; padding-bottom: .12em; margin-bottom: -.12em; }
+.js .m-split .w > span { display: inline-block; transform: translateY(108%) rotate(5deg); transform-origin: 0 100%; }
+.js .m-split.is-go .w > span { transform: none; transition: transform 1s calc(var(--wi) * 75ms) var(--ease); }
+/* while the splash is up the bookshelf waits, then the books spring onto it */
+.su-splashing .shelf .spine { animation: none !important; }
+.js .shelf.is-in .spine, .js .shelf.m-replay .spine { animation: mUp .9s var(--d) linear backwards; }
+@keyframes mUp {
+  0% { transform: translateY(105%) rotate(0) scaleY(.94); animation-timing-function: cubic-bezier(.2,.75,.3,1); }
+  52% { transform: translateY(-5%) rotate(var(--t)) scaleY(1.035); animation-timing-function: ease-in-out; }
+  74% { transform: translateY(1.2%) rotate(calc(var(--t) * -.5)) scaleY(.985); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+.js .shelf__owl { transition: transform .75s cubic-bezier(.3,1.6,.45,1); }
+
+/* ---------- header: shrinks a little once you scroll, ink follows the section ---------- */
+.js .hdr { transition: transform .4s var(--ease), translate .35s var(--ease), background .3s, color .3s, box-shadow .3s; }
+.js .hdr .wrap { transition: translate .35s var(--ease); }
+.js .hdr .brand__logo { transition: scale .4s var(--spring); }
+.js .hdr.m-small { translate: 0 -8px; }
+.js .hdr.m-small .wrap { translate: 0 4px; }
+.js .hdr.m-small .brand__logo { scale: .88; }
+.js .nav { position: relative; }
+.js .nav.m-has-ink > a::after { display: none; }
+.m-ink { position: absolute; left: 0; bottom: 3px; width: 100px; height: 2px; border-radius: 2px; background: var(--brand); transform-origin: 0 50%; transform: translateX(var(--x, 0)) scaleX(var(--s, .2)); opacity: 0; pointer-events: none;
+  transition: transform .5s var(--spring), opacity .25s, background .3s; }
+.m-ink.is-on { opacity: 1; }
+.hdr:not(.is-solid) .m-ink { background: var(--sun); }
+.m-prog { position: fixed; left: 0; right: 0; top: 0; height: 3px; z-index: 260; pointer-events: none; transform-origin: 0 50%; transform: scaleX(0);
+  background: linear-gradient(90deg, var(--brand), #b98af6 55%, var(--sun)); }
+[data-theme="dark"] .m-prog { background: linear-gradient(90deg, #8f63e8, #c9a8ff 55%, var(--sun)); }
+
+/* ---------- buttons: a ripple where you press, primary buttons lean towards the pointer ---------- */
+.js .btn { position: relative; overflow: hidden; isolation: isolate; }
+.m-rip { position: absolute; z-index: -1; left: var(--x); top: var(--y); width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: 50%;
+  background: currentColor; opacity: .24; transform: scale(0); pointer-events: none; animation: mRip .65s cubic-bezier(.2,.7,.3,1) forwards; }
+@keyframes mRip { to { transform: scale(1); opacity: 0; } }
+.js .btn.m-mag { transition: background .2s, transform .25s var(--ease), box-shadow .25s, translate .5s var(--spring); }
+.js .btn.m-mag.is-near { transition: background .2s, transform .25s var(--ease), box-shadow .25s, translate .12s linear; }
+
+/* ---------- cards: tilt towards the pointer with a soft light ---------- */
+.js .m-tilt { position: relative; transform-style: flat; }
+.js .crs.m-tilt { --sheen: color-mix(in srgb, var(--brand) 16%, transparent); }
+.js .shot.m-tilt { --sheen: rgba(255,255,255,.4); }
+.js .m-tilt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--sheen), transparent 55%); }
+.js .shot.m-tilt::after { z-index: 2; mix-blend-mode: soft-light; }
+.js .m-tilt.is-tilt::after { opacity: 1; }
+
+/* ---------- theme switch: the moon turns into the sun ---------- */
+.js .theme { overflow: hidden; }
+.js .theme svg { grid-area: 1 / 1; display: block !important; transition: rotate .55s var(--spring), scale .55s var(--spring), translate .55s var(--spring), opacity .25s, transform .4s var(--spring); }
+.js .theme .sun, .js[data-theme="dark"] .theme .moon { opacity: 0; rotate: -100deg; scale: .3; translate: 0 14px; }
+.js[data-theme="dark"] .theme .sun { opacity: 1; rotate: 0deg; scale: 1; translate: 0 0; }
+.js[data-theme="dark"] .theme .moon { rotate: 100deg; }
+html.m-vt::view-transition-old(root), html.m-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.m-vt::view-transition-new(root) { z-index: 2; }
+html.m-theming, html.m-theming body, html.m-theming .hdr, html.m-theming .section, html.m-theming .board, html.m-theming .form, html.m-theming .book { transition: background-color .45s, color .45s, box-shadow .45s !important; }
+
+/* ---------- questions: the answer fades in as it opens ---------- */
+.js .qa__a p { opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .4s var(--ease); }
+.js .qa.is-open .qa__a p { opacity: 1; transform: none; transition: opacity .4s .1s, transform .55s .08s var(--ease); }
+.js .qa button svg { transition: transform .55s var(--spring); }
+.js .qa button[aria-expanded="true"] svg { transform: rotate(135deg); }
+.js .qa__a { transition: grid-template-rows .5s var(--ease); }
+/* dividers draw themselves in */
+.m-on .qa { position: relative; border-bottom-color: transparent; }
+.m-on .qa::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--line-2); transform: scaleX(0); transform-origin: 0 50%; transition: transform 1.1s var(--ease); }
+.m-on .qa.m-line::after, .m-on .ftr__b.m-line::before, .m-on .sources.m-line::before { transform: none; }
+.m-on .ftr__b, .m-on .sources { position: relative; border-top-color: transparent; }
+.m-on .ftr__b::before, .m-on .sources::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--night-line); transform: scaleX(0); transform-origin: 0 50%; transition: transform 1.4s var(--ease); }
+.m-on .sources::before { background: var(--line-2); }
+.m-on .next li:not(:last-child)::after { transform: scaleY(0); transform-origin: 50% 0; transition: transform .7s .25s var(--ease); }
+.m-on .next li.m-line::after { transform: none; }
+
+/* ---------- search and course windows: open and close ---------- */
+.js dialog.srch[open] { animation: mPop .42s var(--spring); }
+.js dialog.m-closing { animation: mClose .2s ease-in forwards !important; }
+.js dialog.m-closing::backdrop { animation: mFadeOut .2s forwards; }
+.js .srch__l > a { animation: mRow .4s calc(var(--ri, 0) * 22ms) var(--ease) backwards; }
+@keyframes mPop { from { opacity: 0; transform: translateY(-16px) scale(.95); } }
+@keyframes mClose { to { opacity: 0; transform: translateY(14px) scale(.97); } }
+@keyframes mFadeOut { to { opacity: 0; } }
+@keyframes mRow { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---------- the form: fields answer focus, and sending it gets a cheer ---------- */
+.js .field label { transition: color .2s, translate .35s var(--spring); }
+.js .field:focus-within > label { color: var(--brand); translate: 3px 0; }
+.js .field input, .js .field select, .js .field textarea { transition: border-color .2s, background .2s, box-shadow .35s var(--ease); }
+.js .field input:focus, .js .field select:focus, .js .field textarea:focus { outline: 2px solid transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 22%, transparent); }
+.js .when span { transition: background .2s, box-shadow .2s, transform .35s var(--spring); }
+.js .when input:checked + span { transform: scale(1.04); }
+.js .consent input { transition: transform .3s var(--spring); }
+.js .consent input:checked { transform: scale(1.12); }
+.js .form__owl .su-owl.is-cheer { animation: mCheer 1.1s cubic-bezier(.3,1.4,.5,1); }
+@keyframes mCheer { 0% { transform: none; } 18% { transform: translateY(-34%) rotate(-10deg) scale(1.08); } 34% { transform: translateY(-34%) rotate(10deg) scale(1.08); } 52% { transform: translateY(4%) scale(1.04, .94); } 68% { transform: translateY(-10%) rotate(-4deg); } 100% { transform: none; } }
+.m-confetti { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.m-confetti i { position: absolute; left: 0; top: 0; width: var(--w, 8px); height: var(--h, 12px); margin: -6px 0 0 -4px; border-radius: 2px; background: var(--c); opacity: 0;
+  animation: mBurst 1.25s var(--dl, 0s) cubic-bezier(.15,.7,.35,1) forwards; }
+@keyframes mBurst {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(.4); }
+  45% { opacity: 1; transform: translate(calc(var(--x) * .85), var(--y)) rotate(calc(var(--r) * .6)) scale(1); }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 70px)) rotate(var(--r)) scale(.9); }
+}
+.js #formDone:not([hidden]) > * { animation: mRow .5s var(--ease) backwards; }
+.js #formDone:not([hidden]) > :nth-child(2) { animation-delay: .08s; } .js #formDone:not([hidden]) > :nth-child(3) { animation-delay: .16s; } .js #formDone:not([hidden]) > :nth-child(n+4) { animation-delay: .24s; }
+
+/* ---------- back to the top, with how far you have read ---------- */
+.m-top { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: 22px; z-index: 140; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); color: var(--brand); box-shadow: 0 0 0 1px var(--line), var(--sh); opacity: 0; visibility: hidden; transform: translateY(18px) scale(.8);
+  transition: opacity .3s, transform .5s var(--spring), visibility .3s, background .2s; }
+.m-top.is-on { opacity: 1; visibility: visible; transform: none; }
+.m-top .m-up { rotate: -90deg; position: relative; }
+.m-top .m-ring { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; overflow: visible; }
+.m-top .m-ring circle { fill: none; stroke-width: 2.5; }
+.m-top .m-ring .t { stroke: var(--line); }
+.m-top .m-ring .p { stroke: var(--brand); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: var(--p, 1); }
+@media (hover: hover) { .m-top:hover { background: var(--brand-50); } .m-top:hover .m-up { animation: mLift .5s var(--ease); } }
+@keyframes mLift { 40% { translate: 0 -4px; } }
+@media (max-width: 680px) { .m-top { right: 14px; bottom: 84px; width: 46px; height: 46px; } }
+
+/* ---------- the chapter story ---------- */
+.js .step > :not([data-m]) { transition: translate .6s var(--ease); }
+.js .step:not(.is-on) > h3:not([data-m]) { translate: -6px 0; }
+
+/* ---------- syllabus explorer: books flip in, chapters follow ---------- */
+.js .sx__grid .book { animation: mBook .65s calc(var(--i) * 55ms) var(--spring) backwards; transform-origin: 50% 0; }
+.js .book.is-open li { animation: mLi .42s calc(var(--li, 0) * 20ms) var(--ease) backwards; }
+.su-splashing .sx__grid .book, .su-splashing .sx__grid li { animation-play-state: paused; }
+@keyframes mBook { from { opacity: 0; transform: perspective(900px) rotateX(-16deg) translateY(26px); } }
+@keyframes mLi { from { opacity: 0; transform: translateX(-10px); } }
+
+/* ---------- reduce motion: everything settles at once ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .m-on [data-m] { opacity: 1 !important; transform: none !important; }
+  .js .m-split .w > span { transform: none !important; }
+  .m-prog, .m-ink { transition: none; }
+  .js .qa__a p { opacity: 1; transform: none; }
+}
+@media print { .m-prog, .m-top { display: none !important; } .m-on [data-m] { opacity: 1 !important; transform: none !important; } }

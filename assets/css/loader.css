@@ -1,0 +1,90 @@
+/* =====================================================================
+   Smart Up first-load splash.
+   Linked early in <head>; the splash markup sits at the very start of
+   <body>, so it paints before any script runs. loader.js decides when it
+   leaves. Without JavaScript it hides itself after about three seconds.
+   Owl geometry mirrors assets/js/owl.js (FACE path and EYE positions).
+   ===================================================================== */
+@property --su-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+.su-splash { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; color: #fff; pointer-events: auto; contain: layout style;
+  font-family: "Anek Latin", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  animation: suAuto .4s 3.2s forwards; }
+.su-splash--long { animation-delay: 5s; }
+.su-splash__bg { position: absolute; inset: 0; background: #25123f; overflow: hidden; }
+[data-theme="dark"] .su-splash__bg { background: #1c0f30; }
+/* the reading lamp from the hero, lit behind the owl */
+.su-splash__bg::before { content: ""; position: absolute; left: 50%; top: 50%; width: min(760px, 150vw); aspect-ratio: 1; translate: -50% -58%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,204,120,.24), rgba(255,204,120,.07) 55%, transparent); animation: suLamp 2.4s ease-in-out both; }
+/* a faint ring of paper dots, like the portal's sign-in art */
+.su-splash__bg::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.2px); background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(circle at 50% 44%, #000, transparent 46%); mask-image: radial-gradient(circle at 50% 44%, #000, transparent 46%); }
+
+.su-splash__in { position: relative; display: flex; flex-direction: column; align-items: center; margin-top: -4vh; }
+.su-splash__owl { position: relative; z-index: 2; width: clamp(104px, 26vw, 136px); transform-origin: 50% 70%;
+  animation: suPop .66s .04s cubic-bezier(.3,1.55,.5,1) backwards; }
+.su-splash__owl svg { display: block; width: 100%; height: auto; overflow: visible; transform-origin: 50% 85%; animation: suHop 1.35s both; }
+.su-splash .s-eye { transform-box: fill-box; transform-origin: center; animation: suEyes 1.35s both, suIdleBlink 2.8s 1.6s infinite; }
+.su-splash .s-eye--l { animation-name: suEyeL, suIdleBlink; }
+.su-splash .s-look { animation: suLook 1.35s both, suIdleLook 4.2s 1.6s ease-in-out infinite; }
+.su-splash__shadow { width: 62%; height: 12px; margin-top: 6px; border-radius: 50%; background: radial-gradient(closest-side, rgba(4,0,14,.55), transparent);
+  animation: suShadow 1.35s both; }
+.su-splash__word { display: flex; gap: .02em; margin-top: 18px; font-size: clamp(1.7rem, 6vw, 2.15rem); font-weight: 700; letter-spacing: -.01em; line-height: 1; white-space: nowrap; }
+.su-splash__word span { display: inline-block; animation: suLetter .55s cubic-bezier(.2,.8,.2,1) backwards; }
+.su-splash__word span:nth-child(1) { animation-delay: .40s; } .su-splash__word span:nth-child(2) { animation-delay: .44s; } .su-splash__word span:nth-child(3) { animation-delay: .48s; }
+.su-splash__word span:nth-child(4) { animation-delay: .52s; } .su-splash__word span:nth-child(5) { animation-delay: .56s; } .su-splash__word span:nth-child(6) { width: .26em; }
+.su-splash__word span:nth-child(7) { animation-delay: .64s; color: #ede60f; } .su-splash__word span:nth-child(8) { animation-delay: .68s; color: #ede60f; }
+.su-splash__bar { width: 128px; height: 3px; margin-top: 18px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; animation: suFade .4s .3s backwards; }
+.su-splash__bar i { display: block; height: 100%; border-radius: inherit; background: #ede60f; transform-origin: left; animation: suBar 2.2s .2s cubic-bezier(.22,.7,.3,1) both; }
+
+/* ---------- leaving: a circle opens from the owl, the owl flies to its place ---------- */
+.su-splash.is-out { pointer-events: none; }
+.su-splash.is-out .su-splash__bg { --su-r: 0px; -webkit-mask: radial-gradient(circle at var(--su-x, 50%) var(--su-y, 45%), transparent var(--su-r), #000 calc(var(--su-r) + 2px));
+  mask: radial-gradient(circle at var(--su-x, 50%) var(--su-y, 45%), transparent var(--su-r), #000 calc(var(--su-r) + 2px)); }
+.su-splash.is-gone .su-splash__bg { --su-r: 160vmax; transition: --su-r .78s cubic-bezier(.65,0,.25,1); }
+.su-splash.is-out .su-splash__word, .su-splash.is-out .su-splash__bar { opacity: 0; translate: 0 8px; transition: opacity .25s, translate .3s; }
+.su-splash.is-out .su-splash__bar i { animation: suBarEnd .22s forwards; }
+.su-splash.is-out .su-splash__shadow { animation: none; opacity: 0; transition: opacity .2s; }
+.su-splash.is-out .su-splash__owl { transition: transform .74s cubic-bezier(.5,-0.12,.2,1), opacity .3s .5s; }
+.su-splash.is-out .su-splash__owl.is-free { opacity: 0; transition: transform .6s cubic-bezier(.3,0,.2,1), opacity .45s .1s; transform: scale(1.35); }
+.su-splash.is-out .su-splash__owl.is-landed { opacity: 0; transition: opacity .12s; }
+[data-su-landing] { opacity: 0 !important; }
+
+/* ---------- second page in a visit: a short hello ---------- */
+.su-splash.is-quick .su-splash__owl, .su-splash.is-quick .su-splash__owl svg, .su-splash.is-quick .s-look, .su-splash.is-quick .su-splash__word span,
+.su-splash.is-quick .su-splash__shadow, .su-splash.is-quick .su-splash__bar, .su-splash.is-quick .su-splash__bg::before { animation: none; }
+.su-splash.is-quick .s-eye { animation: suQuickBlink .3s .05s both; }
+.su-splash.is-quick .su-splash__bar i { animation: suBar .5s cubic-bezier(.22,.7,.3,1) both; }
+.su-splash.is-quick.is-gone .su-splash__bg { transition-duration: .42s; }
+.su-splash.is-quick.is-out .su-splash__owl { transition-duration: .42s, .15s; transition-delay: 0s, .3s; }
+
+@keyframes suAuto { to { opacity: 0; visibility: hidden; } }
+@keyframes suLamp { from { opacity: 0; scale: .7; } 60% { opacity: 1; } to { opacity: 1; scale: 1; } }
+@keyframes suPop { from { opacity: 0; transform: translateY(22px) scale(.35); } 55% { opacity: 1; } }
+@keyframes suFade { from { opacity: 0; } }
+@keyframes suLetter { from { opacity: 0; transform: translateY(.55em) rotate(6deg); } }
+@keyframes suBar { from { transform: scaleX(0); } to { transform: scaleX(.9); } }
+@keyframes suBarEnd { from { transform: scaleX(var(--su-p, .9)); } to { transform: scaleX(1); } }
+/* eyes: closed, open, look left, look right, a double blink, then (left only) a wink */
+@keyframes suEyes { 0%, 22% { transform: scaleY(.08); } 29% { transform: scaleY(1.06); } 32%, 57% { transform: scaleY(1); } 60.5% { transform: scaleY(.08); } 64%, 68% { transform: scaleY(1); } 71% { transform: scaleY(.08); } 74.5%, 100% { transform: scaleY(1); } }
+@keyframes suEyeL { 0%, 22% { transform: scaleY(.08); } 29% { transform: scaleY(1.06); } 32%, 57% { transform: scaleY(1); } 60.5% { transform: scaleY(.08); } 64%, 68% { transform: scaleY(1); } 71% { transform: scaleY(.08); } 74.5%, 84% { transform: scaleY(1); } 88%, 92% { transform: scaleY(.08); } 96%, 100% { transform: scaleY(1); } }
+@keyframes suLook { 0%, 30% { transform: translate(0, 0); } 39%, 50% { transform: translate(-21px, 4px); } 60%, 72% { transform: translate(21px, -3px); } 82%, 100% { transform: translate(0, 0); } }
+@keyframes suHop { 0%, 78% { transform: none; } 85% { transform: translateY(-10%) rotate(-8deg); } 92% { transform: translateY(1.5%) rotate(3deg); } 97%, 100% { transform: none; } }
+@keyframes suShadow { from { opacity: 0; transform: scale(.4); } 20%, 78% { opacity: 1; transform: none; } 85% { opacity: .45; transform: scale(.72); } 93%, 100% { opacity: 1; transform: none; } }
+@keyframes suIdleBlink { 0%, 90% { transform: scaleY(1); } 94% { transform: scaleY(.08); } 98%, 100% { transform: scaleY(1); } }
+@keyframes suIdleLook { 0%, 20% { transform: translate(0, 0); } 32%, 46% { transform: translate(-14px, 8px); } 60%, 74% { transform: translate(15px, 2px); } 88%, 100% { transform: translate(0, 0); } }
+@keyframes suQuickBlink { 0% { transform: scaleY(1); } 45% { transform: scaleY(.08); } 100% { transform: scaleY(1); } }
+
+/* still owl and a plain fade for "reduce motion" */
+@media (prefers-reduced-motion: reduce) {
+  .su-splash *, .su-splash *::before, .su-splash *::after, .su-splash__bg::before { animation: none !important; transition: none !important; }
+  .su-splash__bar i { transform: scaleX(1); }
+  .su-splash.is-out { opacity: 0; transition: opacity .25s !important; }
+  .su-splash.is-out .su-splash__bg { -webkit-mask: none; mask: none; }
+  .su-splash.is-out .su-splash__owl { transform: none !important; opacity: 1; }
+  .su-splash.is-out .su-splash__word, .su-splash.is-out .su-splash__bar { opacity: 1; translate: none; }
+}
+@media (scripting: none) { .su-splash { display: none; } }
+@media print { .su-splash { display: none !important; } }
+/* the portal hides its body until it has started; the splash covers it meanwhile */
+body.booting:has(> .su-splash) { opacity: 1 !important; }
