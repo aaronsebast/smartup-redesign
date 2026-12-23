@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /portal/
+Disallow: /login.html
+Disallow: /portal.html
+
+Sitemap: https://aaronsebast.github.io/smartup-redesign/sitemap.xml
