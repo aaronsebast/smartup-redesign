@@ -419,6 +419,12 @@ function init() {
     }
     if (btn.matches(".tab")) setTimeout(() => syncTabs(v), 0);
   }, true);
+  // "Larger text" changes every width: re-measure the sliding markers
+  let lastLarge = root.classList.contains("large");
+  new MutationObserver(() => {
+    const l = root.classList.contains("large"); if (l === lastLarge) return; lastLarge = l;
+    requestAnimationFrame(() => { const v = view(); if (v) syncTabs(v); tabbarMarker(); });
+  }).observe(root, { attributes: true, attributeFilter: ["class"] });
   document.addEventListener("pointerdown", ripple, { passive: true });
   document.addEventListener("click", chips);
 }
