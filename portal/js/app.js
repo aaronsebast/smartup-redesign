@@ -34,7 +34,7 @@ async function boot() {
   addEventListener("hashchange", () => D.me && route());
   addEventListener("online", net); addEventListener("offline", net); net();
   setInterval(tickBoards, 15e3);
-  const s = D.restore();
+  const s = await D.restore();
   if (s && ((s.role !== "parent" && s.role !== "student") || D.yearAccessOpen())) await enter();
   else showLogin();
   document.body.classList.remove("booting");
@@ -329,7 +329,8 @@ $("#view")?.addEventListener("input", e => { if (e.target.closest("[data-keep]")
 function idleGuard() {
   if (D.me.role !== "staff" && D.me.role !== "admin") return;
   let last = Date.now();
-  ["pointerdown", "keydown", "scroll"].forEach(ev => addEventListener(ev, () => (last = Date.now()), { passive: true }));
+  D.touch();
+  ["pointerdown", "keydown", "scroll"].forEach(ev => addEventListener(ev, () => { last = Date.now(); D.touch(); }, { passive: true }));
   timers.push(setInterval(() => {
     if (Date.now() - last > 30 * 60e3) { D.logout(); alert("You were signed out after 30 minutes of inactivity."); location.reload(); }
   }, 30e3));

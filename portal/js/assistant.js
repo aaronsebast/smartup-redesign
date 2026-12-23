@@ -24,7 +24,8 @@ const DAYN = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", 
 
 export function initAssistant(o) {
   go = o.go; role = o.role;
-  history = JSON.parse(sessionStorage.getItem(KEY()) || "[]");
+  try { history = JSON.parse(sessionStorage.getItem(KEY()) || "[]"); } catch { history = []; }
+  if (!Array.isArray(history)) history = [];
   const open = q => { show(); if (q) ask(q); };
   $("#askBtn").onclick = () => open();
   document.addEventListener("su-ask", e => open(e.detail));
@@ -81,7 +82,7 @@ function runAct(a) {
     } catch (e) { history.push({ me: false, html: `<p>${esc(e.message)}</p>` }); }
     save(); paint();
   }
-  if (a.viewAs) { const [ro, re] = a.viewAs.split("|"); try { D.viewAs(ro, re); history.replaceState(null, "", location.pathname); location.reload(); } catch (e) { toast(e.message, "err"); } }
+  if (a.viewAs) { const [ro, re] = a.viewAs.split("|"); D.viewAs(ro, re).then(() => { history.replaceState(null, "", location.pathname); location.reload(); }, e => toast(e.message, "err")); }
   if (a.copy) { navigator.clipboard?.writeText(a.copy).then(() => toast("Copied — paste it into WhatsApp."), () => toast("Couldn't copy on this browser — select the text and copy it.", "info")); }
   if (a.report) { D.reportIncident({ level: "warning", source: "Reported by user", message: a.report, who: `${role} · ${D.me.name}`, page: location.hash }); toast("Reported to the administrator. Thank you!"); history.push({ me: false, html: `<p>Done — I've sent this to the administrator with the page you were on. You'll be contacted if they need more details.</p>` }); save(); paint(); }
 }

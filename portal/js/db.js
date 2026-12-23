@@ -9,7 +9,8 @@
    ===================================================================== */
 import { demoEvents, buildSeed, DEMO_ACCOUNTS, academicYear } from "./seed.js";
 import { classify, scoreLead } from "./brain.js";
-import { uid, today, addDays, dow, eachDay, sha256, isURL, monthKey, fmtTime, fmtDate, toMin, nowHM, hashStr, avatar } from "./util.js";
+import { hashPassword, checkPassword, isLegacy, tagUser, userOk, signSession, sessionOk, keyIsNew } from "./vault.js";
+import { uid, today, addDays, dow, eachDay, isURL, monthKey, fmtTime, fmtDate, toMin, nowHM, hashStr, avatar } from "./util.js";
 
 const AKEY = "su-portal-actor", KEY = "su-portal-db-v7", UKEY = "su-portal-users-v7", IKEY = "su-leads-inbox", SKEY = "su-portal-session", PKEY = "su-portal-presence", LKEY = "su-portal-lock";
 export let db = null;
@@ -21,15 +22,17 @@ const bus = "BroadcastChannel" in self ? new BroadcastChannel("smartup-portal") 
 /* ---------------- boot ---------------- */
 export async function init() {
   db = read(KEY);
-  users = read(UKEY) || [];
+  users = read(UKEY);
+  if (!Array.isArray(users)) users = [];
   if (!db || db.v !== 7 || !users.length) await reseed();
+  else if (await keyIsNew()) { await Promise.all(users.map(tagUser)); write(UKEY, users); } // first run with signed records: trust what is already saved once
   upgrade(db);
   bus && (bus.onmessage = e => {
     if (e.data?.type === "change") { db = upgrade(read(KEY) || db); users = read(UKEY) || users; emit(e.data, true); }
     if (e.data?.type === "lead") ingestLeads();
   });
   addEventListener("storage", e => {
-    if (e.key === KEY && e.newValue) { db = upgrade(JSON.parse(e.newValue)); emit({ type: "change", remote: true }, true); }
+    if (e.key === KEY && e.newValue) { const v = parse(e.newValue); if (v) { db = upgrade(v); emit({ type: "change", remote: true }, true); } }
     if (e.key === IKEY && e.newValue) ingestLeads();
   });
   ingestLeads();
@@ -38,11 +41,10 @@ export async function init() {
 }
 export async function reseed() {
   db = buildSeed();
-  users = [];
-  for (const a of DEMO_ACCOUNTS) {
+  users = await Promise.all(DEMO_ACCOUNTS.map(async a => {
     const salt = uid("s");
-    users.push({ u: a.u, salt, h: await sha256(salt + a.p), role: a.role, ref: a.ref, status: a.status || "active", created: Date.now() });
-  }
+    return tagUser({ u: a.u, salt, h: await hashPassword(a.p, salt), role: a.role, ref: a.ref, status: a.status || "active", created: Date.now() });
+  }));
   write(UKEY, users);
   write(KEY, db);
 }
@@ -51,11 +53,21 @@ function upgrade(d) {
   if (!d) return d;
   d.broadcasts ||= [];
   d.events ||= demoEvents();
+  (d.resources || []).forEach(r => { if (r.url && !/^https?:\/\//i.test(r.url)) r.url = ""; }); // links open in a new tab: web addresses only
   const n1 = d.notices?.find(n => n.id === "n1"); // the "exams begin" notice ends once the exams have started
   if (n1 && !n1.fixed) { n1.fixed = true; const first = d.exams.filter(e => e.batchId === "b10k" && e.title === "Christmas Term Exam").map(e => e.date).sort()[0]; if (first) n1.until = first; }
   return d;
 }
-function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
+/** Stored JSON is untrusted: a broken value reads as nothing, and keys that could reach Object.prototype are dropped. */
+const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+function parse(text) { try { return JSON.parse(text, (k, v) => (BAD_KEYS.has(k) ? undefined : v)); } catch { return null; } }
+function read(k, store = localStorage) { try { return parse(store.getItem(k)); } catch { return null; } }
+/** Copy only plain, allowed fields from a form patch (never ids or prototype keys). */
+function clean(patch, deny = []) {
+  const out = {};
+  Object.keys(patch || {}).forEach(k => { if (!BAD_KEYS.has(k) && k !== "id" && !deny.includes(k)) out[k] = patch[k]; });
+  return out;
+}
 function write(k, v) {
   try { localStorage.setItem(k, JSON.stringify(v)); }
   catch (e) { emit({ type: "error", error: "Storage is full — some changes could not be saved." }); throw e; }
@@ -113,44 +125,70 @@ export function nameOf(r) {
   return p ? p.name : r.user || "Unknown";
 }
 export const userOf = (role, ref) => users.find(u => u.role === role && u.ref === ref);
-export const usersList = () => users.map(({ h, salt, ...rest }) => rest);
+export const usersList = () => users.map(({ h, salt, t, ...rest }) => rest);
 
-/* ---------------- sign-in ---------------- */
-export function restore() {
-  // a tab's own session wins over a "remembered" one, so staff and parents can share a device
-  const tabS = JSON.parse(sessionStorage.getItem(SKEY) || "null");
-  const s = tabS || read(SKEY);
-  if (!s || s.exp < Date.now()) { (tabS ? sessionStorage : localStorage).removeItem(SKEY); return null; }
+/* ---------------- sign-in ----------------
+   Sessions and account records are signed with a key that stays in this browser (vault.js).
+   Who you are and your role always come from the signed account record, never from the
+   session blob, so editing localStorage or sessionStorage can't make anyone an admin. */
+const IDLE = 30 * 60e3, ACTIVE = "su-portal-active";
+const STAFFLIKE = r => r === "staff" || r === "admin";
+/** A session is good only if its signature, its account record and (for "view as") the admin's record all check out. */
+async function trusted(s) {
+  if (!s || typeof s !== "object" || !(s.exp > Date.now()) || !(await sessionOk(s))) return null;
   const u = users.find(x => x.u === s.u);
-  if (!u || u.status !== "active") return null;
+  if (!u || u.status !== "active" || u.role !== s.role || u.ref !== s.ref || !(await userOk(u))) return null;
+  let actor;
+  if (s.actor) {
+    const a = users.find(x => x.u === s.actor.u);
+    if (!a || a.role !== "admin" || a.ref !== s.actor.ref || a.status !== "active" || !(await userOk(a))) return null;
+    actor = { ref: a.ref, u: a.u, name: personOf({ role: "admin", ref: a.ref })?.name || a.u };
+  }
+  return { u: u.u, role: u.role, ref: u.ref, name: personOf({ role: u.role, ref: u.ref })?.name || u.u, sid: String(s.sid), exp: s.exp, at: s.at, sig: s.sig, ...(actor ? { actor } : {}) };
+}
+export async function restore() {
+  // a tab's own session wins over a "remembered" one, so staff and parents can share a device
+  const tabS = read(SKEY, sessionStorage);
+  const store = tabS ? sessionStorage : localStorage;
+  const s = await trusted(tabS || read(SKEY));
+  const idle = s && STAFFLIKE(s.role) && Date.now() - (+sessionStorage.getItem(ACTIVE) || Date.now()) > IDLE;
+  if (!s || idle) { store.removeItem(SKEY); if (!tabS) localStorage.removeItem(SKEY); return null; }
   me = s;
   return me;
 }
+/** Staff and admin activity, so the 30-minute idle sign-out also holds across reloads. */
+let touched = 0;
+export function touch() { const n = Date.now(); if (n - touched > 15e3) { touched = n; try { sessionStorage.setItem(ACTIVE, String(n)); } catch { /* ignore */ } } }
 export function yearAccessOpen() {
   const y = db.settings.year;
   return !y.archived && today() <= (y.accessUntil || y.end);
 }
 export async function login(username, password, remember) {
-  const uname = String(username || "").trim().toLowerCase();
+  const uname = String(username || "").trim().toLowerCase().slice(0, 80);
+  password = String(password || "").slice(0, 200);
   const locks = read(LKEY) || {};
-  const L = locks[uname];
+  const L = Object.hasOwn(locks, uname) ? locks[uname] : null;
   if (L && L.until > Date.now()) throw new Error(`Too many attempts. Try again in ${Math.ceil((L.until - Date.now()) / 60000)} min.`);
-  const u = users.find(x => x.u === uname);
-  const ok = u && (await sha256(u.salt + password)) === u.h;
+  const u = BAD_KEYS.has(uname) ? null : users.find(x => x.u === uname);
+  const ok = (await checkPassword(password, u)) && (await userOk(u));
   if (!ok) {
     const n = (L && L.until < Date.now() ? 0 : L?.n || 0) + 1;
-    locks[uname] = { n, until: n >= 5 ? Date.now() + 5 * 60e3 : 0 };
-    write(LKEY, locks);
+    if (!BAD_KEYS.has(uname)) { locks[uname] = { n, until: n >= 5 ? Date.now() + 5 * 60e3 : 0 }; write(LKEY, locks); }
     tx("login-fail", d => d.logins.unshift({ at: Date.now(), role: u?.role || "unknown", ref: u?.ref || null, user: uname, ok: false, device: device() }));
+    await new Promise(r => setTimeout(r, Math.min(250 * 2 ** n, 4000))); // each wrong try waits a little longer
     throw new Error(n >= 5 ? "Too many attempts. Your sign-in is paused for 5 minutes." : "That username and password don't match. Please check and try again.");
   }
   delete locks[uname]; write(LKEY, locks);
   if (u.status === "pending") throw new Error("This account is waiting for admin approval. You'll be able to sign in once it's approved.");
   if (u.status !== "active") throw new Error("This account is disabled. Please contact the Smart Up office.");
   if ((u.role === "student" || u.role === "parent") && !yearAccessOpen()) throw new Error("Access for this academic year has ended. Please contact the Smart Up office.");
+  if (isLegacy(u)) { u.h = await hashPassword(password, u.salt); await tagUser(u); write(UKEY, users); } // old SHA-256 record: move it to PBKDF2 now we have the password
   const person = personOf({ role: u.role, ref: u.ref });
+  remember = !!remember && !STAFFLIKE(u.role); // only families may stay signed in; staff and admin sessions end with the tab
   const ttl = u.role === "parent" || u.role === "student" ? (remember ? 30 * 86400e3 : 12 * 3600e3) : 10 * 3600e3;
-  me = { u: u.u, role: u.role, ref: u.ref, name: person?.name || u.u, sid: uid("sid"), exp: Date.now() + ttl, at: Date.now() };
+  me = await signSession({ u: u.u, role: u.role, ref: u.ref, name: person?.name || u.u, sid: uid("sid"), exp: Date.now() + ttl, at: Date.now() });
+  sessionStorage.removeItem(SKEY); localStorage.removeItem(SKEY);
+  if (STAFFLIKE(u.role)) { touched = 0; touch(); }
   (remember ? localStorage : sessionStorage).setItem(SKEY, JSON.stringify(me));
   tx("login", d => {
     d.logins.unshift({ at: Date.now(), role: u.role, ref: u.ref, ok: true, device: device() });
@@ -162,26 +200,27 @@ export async function login(username, password, remember) {
   return me;
 }
 /** Admin opens any account without its password (audited; a banner shows on every page). */
-export function viewAs(role, ref) {
+export async function viewAs(role, ref) {
   need("admin");
   if (me.actor) throw new Error("Return to your admin account first.");
   const u = users.find(x => x.role === role && x.ref === ref);
   if (!u) throw new Error("This person doesn't have a portal account.");
   if (u.status !== "active") throw new Error("This account isn't active yet — approve it first.");
   const person = personOf({ role, ref });
+  const next = await signSession({ u: u.u, role, ref, name: person?.name || u.u, sid: uid("sid"), exp: Date.now() + 2 * 3600e3, at: Date.now(), actor: { ref: me.ref, name: me.name, u: me.u } });
   tx("view-as", d => audit(d, "Opened an account (view as)", `${person?.name || u.u} (${role})`));
-  sessionStorage.setItem(AKEY, JSON.stringify(me));
-  me = { u: u.u, role, ref, name: person?.name || u.u, sid: uid("sid"), exp: Date.now() + 2 * 3600e3, at: Date.now(), actor: { ref: me.ref, name: me.name, u: me.u } };
+  sessionStorage.setItem(AKEY, JSON.stringify(me)); // the admin's own signed session, checked again on the way back
+  me = next;
   sessionStorage.setItem(SKEY, JSON.stringify(me));
   return me;
 }
 export function exitViewAs() {
-  const prev = JSON.parse(sessionStorage.getItem(AKEY) || "null");
+  const prev = read(AKEY, sessionStorage);
   if (!prev || !me?.actor) return null;
   const who = me.name;
   tx("view-as", d => audit(d, "Returned to admin account", `after viewing as ${who}`)); // before switching, so open pages don't redraw with the wrong person
   sessionStorage.removeItem(AKEY);
-  me = prev; sessionStorage.setItem(SKEY, JSON.stringify(prev));
+  me = prev; sessionStorage.setItem(SKEY, JSON.stringify(prev)); // the page reloads next, and restore() checks this signature
   return me;
 }
 export function logout() {
@@ -191,6 +230,7 @@ export function logout() {
     if (me.role === "staff") tx("logout", d => { const l = d.staffLog.find(x => x.staffId === me.ref && x.date === today()); if (l) l.out = nowHM(); });
   }
   if (sessionStorage.getItem(SKEY)) sessionStorage.removeItem(SKEY); else localStorage.removeItem(SKEY);
+  sessionStorage.removeItem(ACTIVE);
   me = null;
 }
 function device() {
@@ -201,9 +241,9 @@ function device() {
 }
 export async function changePassword(oldP, newP) {
   const u = users.find(x => x.u === me.u);
-  if ((await sha256(u.salt + oldP)) !== u.h) throw new Error("Your current password is not correct.");
-  if (newP.length < 8) throw new Error("Use at least 8 characters.");
-  u.salt = uid("s"); u.h = await sha256(u.salt + newP); write(UKEY, users);
+  if (!u || !(await checkPassword(String(oldP || ""), u))) throw new Error("Your current password is not correct.");
+  if (String(newP || "").length < 8) throw new Error("Use at least 8 characters.");
+  u.salt = uid("s"); u.h = await hashPassword(newP, u.salt); await tagUser(u); write(UKEY, users);
   tx("password", d => audit(d, "Changed password", me.u));
 }
 
@@ -266,6 +306,8 @@ function canSeeStudent(id) { return myStudents().some(s => s.id === id); }
 function staffTeaches(batchId) { return me.role === "admin" || (me.role === "staff" && myBatchIds().includes(batchId)); }
 
 /* ---------------- schedule ---------------- */
+/** Meeting links are shown as buttons, so anything that isn't https:// (javascript:, data:…) is dropped even if storage was edited. */
+const meetLink = v => (v && isURL(v) ? v : "");
 export function sessions({ batchIds, staffId } = {}, from = today(), to = addDays(today(), 30)) {
   const out = [];
   const H = db.settings.holidays || {};
@@ -276,7 +318,7 @@ export function sessions({ batchIds, staffId } = {}, from = today(), to = addDay
       if (batchIds && !batchIds.includes(t.batchId)) return;
       const key = `${t.id}|${d}`;
       const o = db.overrides[key] || {};
-      const s = { key, ttId: t.id, batchId: t.batchId, date: d, subject: t.subject, staffId: o.staffId || t.staffId, start: o.start || t.start, end: o.end || t.end, mode: o.mode || t.mode, link: o.link ?? t.link, room: o.room ?? t.room, cancelled: !!o.cancelled || !!H[d], holiday: H[d] || "", note: o.note || "", changed: !!(o.start || o.end || o.mode || o.cancelled || o.link || o.room), changedAt: o.at };
+      const s = { key, ttId: t.id, batchId: t.batchId, date: d, subject: t.subject, staffId: o.staffId || t.staffId, start: o.start || t.start, end: o.end || t.end, mode: o.mode || t.mode, link: meetLink(o.link ?? t.link), room: o.room ?? t.room, cancelled: !!o.cancelled || !!H[d], holiday: H[d] || "", note: o.note || "", changed: !!(o.start || o.end || o.mode || o.cancelled || o.link || o.room), changedAt: o.at };
       if (staffId && s.staffId !== staffId) return;
       out.push(s);
     });
@@ -284,7 +326,7 @@ export function sessions({ batchIds, staffId } = {}, from = today(), to = addDay
       if (x.date !== d) return;
       if (batchIds && !batchIds.includes(x.batchId)) return;
       if (staffId && x.staffId !== staffId) return;
-      out.push({ ...x, key: `${x.id}|${d}`, extra: true, changed: true });
+      out.push({ ...x, link: meetLink(x.link), key: `${x.id}|${d}`, extra: true, changed: true });
     });
   });
   return out.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
@@ -316,6 +358,7 @@ export function updateSession(s, patch) {
   const mode = patch.mode || s.mode;
   if (mode === "online" && !isURL(patch.link ?? s.link)) throw new Error("Online classes need a meeting link starting with https://");
   if (patch.start && patch.end && toMin(patch.end) <= toMin(patch.start)) throw new Error("End time must be after the start time.");
+  if (me.role === "staff") patch = clean(patch, ["batchId", "staffId", "key", "extra", "ttId"]); else patch = clean(patch, ["key", "extra", "ttId"]);
   const msg = describeChange(s, patch);
   tx("session", d => {
     if (s.extra) { const x = d.extra.find(e => e.id === s.key.split("|")[0]); Object.assign(x, patch); }
@@ -330,6 +373,7 @@ export function updateRecurring(ttId, patch) {
   need("staff", "admin");
   const t = db.timetable.find(x => x.id === ttId);
   if (me.role === "staff" && t.staffId !== me.ref) throw new Error("You can only change your own classes.");
+  patch = clean(patch, me.role === "staff" ? ["batchId", "staffId", "subject", "dow"] : ["batchId"]);
   const mode = patch.mode || t.mode;
   if (mode === "online" && !isURL(patch.link ?? t.link)) throw new Error("Online classes need a meeting link starting with https://");
   tx("timetable", d => {
@@ -349,7 +393,7 @@ export function addExtraSession(x) {
   if (toMin(x.end) <= toMin(x.start)) throw new Error("End time must be after the start time.");
   tx("extra", d => {
     d.extra = d.extra || [];
-    const rec = { id: uid("x"), ...x, staffId: me.role === "staff" ? me.ref : x.staffId, room: x.mode === "offline" ? x.room || batch(x.batchId).room : "", link: x.mode === "online" ? x.link : "", by: me.ref, at: Date.now() };
+    const rec = { id: uid("x"), ...clean(x, ["by", "at"]), staffId: me.role === "staff" ? me.ref : x.staffId, room: x.mode === "offline" ? x.room || batch(x.batchId).room : "", link: x.mode === "online" ? x.link : "", by: me.ref, at: Date.now() };
     d.extra.push(rec);
     const msg = `Extra ${x.subject} class on ${fmtDate(x.date, { day: true, noYear: true })}, ${fmtTime(x.start)}–${fmtTime(x.end)}${x.mode === "online" ? " (online)" : ""}.`;
     notifyBatch(d, x.batchId, ["student", "parent"], msg, "schedule");
@@ -383,6 +427,7 @@ export function saveAttendance(batchId, date, row) {
   need("staff", "admin");
   if (!staffTeaches(batchId)) throw new Error("You don't teach this class.");
   if (date > today()) throw new Error("Attendance can't be marked for a future date.");
+  row = Object.fromEntries(Object.entries(row || {}).filter(([sid, st]) => st in ATT && db.students.some(x => x.id === sid && x.batchId === batchId))); // only this class, only real marks
   tx("attendance", d => {
     d.attendance[batchId] = d.attendance[batchId] || {};
     const prev = d.attendance[batchId][date] || {};
@@ -435,6 +480,7 @@ export function updateExam(id, patch) {
   need("staff", "admin");
   const e = db.exams.find(x => x.id === id);
   if (!staffTeaches(e.batchId)) throw new Error("You don't teach this class.");
+  patch = clean(patch, ["batchId", "marks", "by", "publishedAt", "createdAt"]);
   tx("exam", d => {
     const x = d.exams.find(y => y.id === id);
     const moved = patch.date && patch.date !== x.date;
@@ -586,7 +632,7 @@ export async function createAdmission(f) {
   const sp = tempPass(), pp = tempPass();
   for (const [u, p, role, ref] of [[su, sp, "student", sid], [pu, pp, "parent", pid]]) {
     const salt = uid("s");
-    users.push({ u, salt, h: await sha256(salt + p), role, ref, status: pending ? "pending" : "active", created: Date.now(), mustChange: true });
+    users.push(await tagUser({ u, salt, h: await hashPassword(p, salt), role, ref, status: pending ? "pending" : "active", created: Date.now(), mustChange: true }));
   }
   write(UKEY, users);
   tx("admission", d => {
@@ -662,7 +708,7 @@ export function createNotice(n) {
   if (!n.title) throw new Error("Add a title.");
   if (me.role === "staff" && n.batchIds.some(b => b === "all" || !myBatchIds().includes(b))) throw new Error("Staff can post notices only to their own classes.");
   tx("notice", d => {
-    d.notices.unshift({ id: uid("n"), ...n, by: { role: me.role, ref: me.ref }, at: Date.now() });
+    d.notices.unshift({ id: uid("n"), ...clean(n, ["by", "at"]), by: { role: me.role, ref: me.ref }, at: Date.now() });
     const targets = n.batchIds.includes("all") ? d.batches.map(b => b.id) : n.batchIds;
     targets.forEach(b => notifyBatch(d, b, n.roles, (n.level === "urgent" ? "URGENT: " : "") + n.title, "home", n.level));
     audit(d, "Published notice", `${n.title} (${n.level}) → ${n.batchIds.includes("all") ? "all classes" : n.batchIds.map(b => batch(b).short).join(", ")}`);
@@ -693,7 +739,7 @@ export function addMaterial(m) {
   need("staff", "admin");
   if (!staffTeaches(m.batchId)) throw new Error("You don't teach this class.");
   tx("material", d => {
-    d.materials.unshift({ id: uid("m"), ...m, by: me.ref, at: Date.now() });
+    d.materials.unshift({ id: uid("m"), ...clean(m, ["by", "at"]), by: me.ref, at: Date.now() });
     notifyBatch(d, m.batchId, ["student", "parent"], `New study material in ${m.subject}${m.chapter ? " · " + m.chapter : ""}: ${m.title}`, "materials");
     audit(d, "Uploaded study material", `${batch(m.batchId).name} · ${m.subject} · ${m.title}`);
   });
@@ -792,7 +838,7 @@ export function createComplaint(c) {
   need("parent");
   if (!canSeeStudent(c.studentId)) throw new Error("Not allowed.");
   tx("complaint", d => {
-    d.complaints.unshift({ id: uid("c"), parentId: me.ref, ...c, status: "open", at: Date.now() });
+    d.complaints.unshift({ id: uid("c"), ...clean(c, ["parentId", "status", "at"]), parentId: me.ref, status: "open", at: Date.now() });
     notifyAdmins(d, `New ${c.priority === "high" ? "high-priority " : ""}complaint from ${me.name}: ${c.category}`, "complaints", c.priority === "high" ? "urgent" : "info");
     audit(d, "Raised complaint", `${c.category} · ${c.priority}`);
   });
@@ -810,15 +856,17 @@ export function submitReview(r) {
   need("parent");
   const m = monthKey(today());
   if (db.reviews.some(x => x.parentId === me.ref && x.staffId === r.staffId && x.month === m)) throw new Error("You've already reviewed this teacher this month.");
-  tx("review", d => { d.reviews.push({ id: uid("rv"), parentId: me.ref, month: m, at: Date.now(), ...r }); audit(d, "Submitted teacher review", staff(r.staffId).name); });
+  tx("review", d => { d.reviews.push({ id: uid("rv"), ...clean(r, ["parentId", "month", "at"]), parentId: me.ref, month: m, at: Date.now() }); audit(d, "Submitted teacher review", staff(r.staffId).name); });
 }
 
 /* ---------------- staff tools ---------------- */
 export function savePlan(p) {
   need("staff", "admin");
   tx("plan", d => {
-    if (p.id) Object.assign(d.plans.find(x => x.id === p.id), p);
-    else d.plans.push({ id: uid("pl"), staffId: me.ref, ...p });
+    const old = p.id ? d.plans.find(x => x.id === p.id) : null;
+    if (p.id && (!old || (me.role !== "admin" && old.staffId !== me.ref))) throw new Error("You can only change your own plans.");
+    if (old) Object.assign(old, clean(p, ["staffId"]));
+    else d.plans.push({ id: uid("pl"), staffId: me.ref, ...clean(p, ["staffId"]) });
     audit(d, p.id ? "Updated lesson plan" : "Added lesson plan", `${batch(p.batchId).short} · ${p.subject} · ${p.chapter || p.objectives}`);
   });
 }
@@ -833,12 +881,16 @@ export function reportIncident(i) {
 export function resolveIncident(id, fix) { need("admin"); tx("incident", d => { const x = d.incidents.find(y => y.id === id); x.status = "resolved"; if (fix) x.fix = fix; audit(d, "Resolved system alert", x.message); }); }
 
 /* ---------------- admin: records, access, academic year ---------------- */
+const EDITABLE = ["students", "parents", "staff", "admins", "batches", "invoices"];
 export function updateRecord(coll, id, patch) {
   need("admin");
-  tx("record", d => { const r = d[coll].find(x => x.id === id); Object.assign(r, patch); audit(d, "Edited " + coll.replace(/s$/, ""), `${r.name || r.title || id}: ${Object.keys(patch).join(", ")}`); });
+  if (!EDITABLE.includes(coll)) throw new Error("You don't have permission to do that.");
+  patch = clean(patch, ["photo", "access"]);
+  tx("record", d => { const r = d[coll].find(x => x.id === id); if (!r) throw new Error("That record no longer exists."); Object.assign(r, patch); audit(d, "Edited " + coll.replace(/s$/, ""), `${r.name || r.title || id}: ${Object.keys(patch).join(", ")}`); });
 }
 export function deleteRecord(coll, id) {
   need("admin");
+  if (!EDITABLE.includes(coll) && !["exams", "materials", "notices", "events", "plans"].includes(coll)) throw new Error("You don't have permission to do that.");
   tx("record", d => {
     const r = d[coll].find(x => x.id === id);
     d[coll] = d[coll].filter(x => x.id !== id);
@@ -857,12 +909,13 @@ export async function resetPassword(role, ref) {
   const u = users.find(x => x.role === role && x.ref === ref);
   if (!u) throw new Error("This person has no sign-in account yet.");
   const p = tempPass();
-  u.salt = uid("s"); u.h = await sha256(u.salt + p); u.mustChange = true; write(UKEY, users);
+  u.salt = uid("s"); u.h = await hashPassword(p, u.salt); u.mustChange = true; await tagUser(u); write(UKEY, users);
   tx("user", d => audit(d, "Reset password", `${nameOf({ role, ref })} (${role})`));
   return { u: u.u, p };
 }
 export function setYear(patch) {
   need("admin");
+  patch = clean(patch);
   tx("settings", d => { Object.assign(d.settings.year, patch); audit(d, "Changed academic year settings", Object.entries(patch).map(([k, v]) => `${k}: ${v || "—"}`).join(", ")); });
 }
 /** End the academic year: archive this year's records, close student/parent access. */
@@ -902,7 +955,7 @@ export async function createStaff(f) {
   let u = (dept === "teaching" ? "staff" : dept) + id.slice(1);
   while (users.some(x => x.u === u)) u += "x";
   const p = tempPass(), salt = uid("s");
-  users.push({ u, salt, h: await sha256(salt + p), role: "staff", ref: id, status: "active", created: Date.now(), mustChange: true });
+  users.push(await tagUser({ u, salt, h: await hashPassword(p, salt), role: "staff", ref: id, status: "active", created: Date.now(), mustChange: true }));
   write(UKEY, users);
   tx("staff", d => {
     const rec = { id, dept, name: f.name.trim(), designation: f.designation || (dept === "teaching" ? "Faculty" : DEPTS[dept] + " executive"), subjects: dept === "teaching" ? f.accessSubjects : [], phone: f.phone || "", email: f.email || "", joined: f.joined || today(), base: +f.base || 0, allowance: +f.allowance || 0, qual: f.qual || "", photo: avatar(f.name), status: "active" };
@@ -987,10 +1040,10 @@ export function ingestLeads() {
   const clean = v => String(v ?? "").slice(0, 1000);
   tx("lead", d => {
     d.leads ||= [];
-    box.forEach(l => {
-      if (!l || !l.id || d.leads.some(x => x.id === l.id)) return;
+    box.slice(-50).forEach(l => { // the inbox is written by public pages: plain text only, short, with a safe id
+      if (!l || typeof l !== "object" || !/^[\w-]{1,40}$/.test(String(l.id || "")) || d.leads.some(x => x.id === l.id)) return;
       const at = Math.min(+l.at || Date.now(), Date.now());
-      d.leads.unshift({ id: clean(l.id), at, lastAt: at, source: clean(l.source || "Website enquiry form"), name: clean(l.name).slice(0, 80), phone: clean(l.phone).slice(0, 16), email: clean(l.email).slice(0, 120), interest: clean(l.interest).slice(0, 80), question: clean(l.question), studentName: clean(l.studentName).slice(0, 80), school: clean(l.school).slice(0, 120), status: "pending", shared: false, claimedBy: null, calls: 0, history: [{ at, by: { role: "system", ref: null }, action: "Enquiry received", remark: "" }] });
+      d.leads.unshift({ id: clean(l.id), at, lastAt: at, source: clean(l.source || "Website enquiry form"), name: clean(l.name).slice(0, 80), phone: clean(l.phone).slice(0, 16), email: clean(l.email).slice(0, 120), interest: clean(l.interest).slice(0, 80), question: clean(l.question), studentName: clean(l.studentName).slice(0, 80), school: clean(l.school).slice(0, 120), ...(l.consent ? { consent: clean(l.consent).slice(0, 80), consentAt: at } : {}), status: "pending", shared: false, claimedBy: null, calls: 0, history: [{ at, by: { role: "system", ref: null }, action: "Enquiry received", remark: "" }] });
       autoLead(d, d.leads[0]);
       audit(d, "New website enquiry", `${clean(l.name).slice(0, 60)} · ${clean(l.interest).slice(0, 60)}`);
     });
