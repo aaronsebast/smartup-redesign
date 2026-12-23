@@ -4,7 +4,7 @@ A premium redesign concept for **Smart Up** (K-12 tuition · Kerala State Board 
 
 > **This is an independent redesign proposal**, built to pitch a new website. It is **not** the official Smart Up site and is not affiliated with Smart Up. Website content mirrors the public site; the portal runs on demo data only (fictional names, numbers and marks).
 
-- Website: `index.html` (home) · `syllabus.html` (chapter-wise syllabus)
+- Website: `index.html` (home) · `syllabus.html` (chapter-wise syllabus) · `privacy.html` (privacy notice)
 - Portal: [`portal/`](portal/) — a separate, bookmarkable web app (installable on phones). Old `login.html` / `portal.html` links redirect to it.
 
 ## Portal demo accounts
@@ -132,16 +132,40 @@ The Smartup Learning website (the rebuild of smartuplearning.in) now lives in it
 | `portal/js/views/autopilot.js` · `approve.js` | AI autopilot page and feed; human approvals (admissions for admins, fee approvals for Finance) |
 | `portal/js/assistant.js` · `sentinel.js` | Smart Up AI and the operations agent |
 | `portal/js/ui.js` · `util.js` · `files.js` | Components, charts, helpers, file storage |
+| `portal/js/vault.js` | Password hashing (PBKDF2) and the per-browser signing key for sessions and account records |
+| `assets/js/boot.js` · `redirect.js` | Runs first on every page: frame guard and saved theme; redirects for the old portal links |
+| `privacy.html` | Privacy notice linked from the footer and the enquiry form |
 | `assets/js/owl.js` | Living owl logo used on every page |
-| `portal/manifest.webmanifest` · `portal/sw.js` | Install to home screen; network-first offline cache |
+| `portal/manifest.webmanifest` · `portal/sw.js` | Install to home screen; network-first offline cache of the app shell only |
 
 ## Security notes
 
-- The portal is a **front-end demonstration**. Demo passwords are stored only as salted SHA-256 hashes; sessions, lockout (5 tries → 5 minutes), idle sign-out for staff/admin, a strict Content-Security-Policy and permission checks on every action are all implemented in the browser.
-- **For production**, the same design must run against a real server: server-side authentication (secure HttpOnly cookies, rate limiting, second factor for staff/admin), a database with row-level security (for example Postgres/Supabase policies so a parent can only ever read their own child's rows), files in private storage with signed URLs, and the AI assistant calling a language model through the server with the same per-user data scoping.
-- **Website enquiry form → portal:** in this demo the form hands enquiries to the portal through the browser (same device). In production the form must post to a server endpoint (with spam protection and rate limiting) that writes into the enquiries table.
-- **Open any account** is audited in the demo (banner, 2-hour limit, activity log). In production it must be a server-side impersonation session, limited to admins, with the same audit trail.
-- **AI autopilot** acts only on routing (who handles a request). Money and access decisions — admissions, payslips, year end, fee approvals — always need a person.
+The portal is a **front-end demonstration**: its data lives in the browser, so anyone with the browser's developer tools can still change it. What the code enforces today, and what needs a server before real families use it:
+
+**Enforced in the browser now**
+- **Content-Security-Policy** on every page (`<meta>`): scripts only from this site (`script-src 'self'`, no inline scripts, no `eval`), no plugins (`object-src 'none'`), `base-uri 'self'`, `form-action 'self'`, no frames, `upgrade-insecure-requests`, fonts only from Google Fonts. The theme bootstrap and the old-link redirects are small files (`assets/js/boot.js`, `assets/js/redirect.js`); there are no inline event handlers or `javascript:` links. `style-src` keeps `'unsafe-inline'` because the owl logo adds a `<style>` element and the pages use inline `style` attributes for layout values; styles can't run code.
+- **Clickjacking:** `frame-ancestors` is ignored in a `<meta>` CSP, so `boot.js` hides the page and tries to break out if another site frames it.
+- **XSS:** everything people type (names, messages, remarks, enquiries, notices, the website announcement line, file names, searches, the AI assistant) is escaped with `esc()` or set with `textContent`. Meeting links must be `https://`, other links `http(s)://`, and anything else (`javascript:`, `data:`) is dropped when shown, even if storage was edited.
+- **Passwords:** PBKDF2-SHA-256 (100,000 rounds, per-user salt) via WebCrypto, compared in constant time. Older saved demo data with single SHA-256 hashes still signs in and is upgraded on that sign-in.
+- **Sessions:** signed with an HMAC key that is created non-extractable and kept in IndexedDB (`portal/js/vault.js`). Each account record is signed too. Role and identity always come from the signed account record, never from the session blob, so editing `localStorage`/`sessionStorage` can't turn a parent into an admin. *Open any account* sessions are signed with the admin's identity and checked again on the way back.
+- **Lockout and idle sign-out:** 5 wrong passwords pause that username for 5 minutes, each wrong try waits a little longer, and staff/admin are signed out after 30 minutes without activity (also across reloads). *Keep me signed in* is only offered to, and only honoured for, parents and students.
+- **Permissions:** every action checks the role from the signed account and scopes data to that person (a parent only their children, a teacher only the assigned classes). Edits copy only allowed fields, so a form can't change an id, owner or class it shouldn't.
+- **Stored data:** JSON from storage is parsed defensively (a broken value can't stop the portal starting) and `__proto__` / `constructor` / `prototype` keys are dropped. Website enquiries arriving in the portal are cut to plain, short text with a safe id.
+- **Uploads:** PDF, JPG, PNG or WEBP only, up to 15 MB, and the first bytes must match the type (a renamed SVG or HTML file is refused). Files are only opened in a tab as PDF or image; anything else downloads.
+- **Enquiry form:** explicit consent from a parent, guardian or adult student, a link to the [privacy notice](privacy.html), no date of birth or school asked, a hidden spam field, a minimum time on the form, at most 3 enquiries per 10 minutes from one browser, length limits, and name and phone checks.
+- **Service worker:** caches only same-origin `GET` requests for the portal's own files and shared assets; never data. Cache version bumped so old caches are removed.
+- **Links** that open a new tab use `rel="noopener noreferrer"`. `.well-known/security.txt`, `robots.txt`, `sitemap.xml` and `.nojekyll` (so GitHub Pages serves `.well-known`) are included.
+
+**Needs a server in production**
+- **HTTP headers** that a `<meta>` tag can't set: `Strict-Transport-Security`, `Content-Security-Policy` with `frame-ancestors 'none'` (and a report endpoint), `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` (for example `camera=(), microphone=(), geolocation=()`), and `Cross-Origin-Opener-Policy`. GitHub Pages can't send custom headers; Cloudflare, Netlify or the app server can.
+- **Server-side authentication:** secure `HttpOnly; SameSite` cookies, rate limiting and lockout on the server, a second factor for staff and admin, password reset by a verified channel.
+- **Database with row-level security** (for example Postgres/Supabase policies) so a parent can only ever read their own child's rows; unguessable ids for private records; every permission check above repeated on the server.
+- **Files** in private storage with short-lived signed URLs, virus scanning, and type checks on the server.
+- **Enquiry form → portal:** in this demo the form hands enquiries over inside the same browser. In production it must post to a server endpoint that validates the input again, rate-limits by IP, adds a CAPTCHA if spam appears, and records the consent with a timestamp.
+- **Open any account** must be a server-side impersonation session, limited to admins, with the same banner, time limit and audit trail.
+- **AI assistant:** calls to a language model go through the server, with the same per-user data scoping.
+- **AI autopilot** acts only on routing (who handles a request). Money and access decisions (admissions, payslips, year end, fee approvals) always need a person.
+- `robots.txt` only works at the root of a domain; on a custom domain it applies as written. The portal pages also carry `noindex`.
 - No real Smart Up user data or credentials are in this repository.
 
 ## Syllabus sources (academic year 2026–27)

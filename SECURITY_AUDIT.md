@@ -80,3 +80,20 @@ OTP passwordless login is good UX. Verify (with authorisation): OTP **rate limit
 \* needs authorised testing to confirm.
 
 **Headline for the CEO:** *"Your current site is well-built. There are a handful of low-effort security and privacy hardening steps (headers, infra exposure, children's-data consent) worth closing, and one item — how private records are identified and access-controlled — that we'd confirm under a proper, authorised review. Our rebuild bakes all of these in by default."*
+
+---
+
+## How the redesign addresses each finding
+
+The redesign is a static site plus a browser-only demo portal, so some fixes are built in and some are listed as server work for go-live (see README → Security notes).
+
+| # | Finding | In the redesign |
+|---|---|---|
+| 1 | Missing security headers | Strict CSP on every page as a `<meta>` tag (scripts from this site only, no inline scripts or `eval`, no plugins, no frames, `base-uri`/`form-action` locked, `upgrade-insecure-requests`), `Referrer-Policy` as a `<meta>` tag, and a frame guard in `assets/js/boot.js` against clickjacking. HSTS, `frame-ancestors`, `nosniff` and `Permissions-Policy` need real response headers: add them at the host or CDN at launch. |
+| 2 | Framework disclosure | Nothing to disclose: plain HTML, CSS and ES modules, no framework or server banner. |
+| 3 | Railway origin exposed | One origin for site and portal (`/portal/`), no redirects to raw hosting URLs. In production, put the app behind the branded domain and CDN only. |
+| 4 | Guessable ids / IDOR | Portal ids are random, and every read and write is scoped to the signed-in person (a parent only their children, a teacher only assigned classes); edits can't change ids or owners. The server must repeat this with row-level security. |
+| 5 | Children's data on a public form | The form asks for a name, a phone number and the class only; email, question and the student's first name are optional, and date of birth and school are no longer asked. Explicit consent from a parent, guardian or adult student, a privacy notice (`privacy.html`) linked at the point of collection, a hidden spam field, a minimum fill time, at most 3 enquiries per 10 minutes per browser, and length and phone checks. Server-side rate limiting and consent records are needed at launch. |
+| 6 | Authentication hardening | Demo portal: PBKDF2 password hashes compared in constant time, signed sessions whose role comes from a signed account record, lockout after 5 tries with growing delays, 30-minute idle sign-out for staff and admin, "keep me signed in" only for families, and an audited, time-limited "Open any account". Production needs server-side sessions in `HttpOnly; Secure; SameSite` cookies, server rate limits and a second factor for staff and admin. |
+| 7 | No security.txt | `.well-known/security.txt` added (with `.nojekyll` so GitHub Pages serves it). |
+| 8 | Empty sitemap | `sitemap.xml` lists the home, syllabus and privacy pages; `robots.txt` keeps the portal out of search, and portal pages carry `noindex`. |
