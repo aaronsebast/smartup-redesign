@@ -7,7 +7,7 @@
    In production these functions map 1:1 onto server API endpoints with
    row-level security; nothing here is trusted on its own.
    ===================================================================== */
-import { demoEvents, buildSeed, DEMO_ACCOUNTS, academicYear } from "./seed.js";
+import { demoEvents, samplePapers, buildSeed, DEMO_ACCOUNTS, academicYear } from "./seed.js";
 import { classify, scoreLead } from "./brain.js";
 import { hashPassword, checkPassword, isLegacy, tagUser, userOk, signSession, sessionOk, keyIsNew } from "./vault.js";
 import { uid, today, addDays, dow, eachDay, isURL, monthKey, fmtTime, fmtDate, toMin, nowHM, hashStr, avatar } from "./util.js";
@@ -54,6 +54,9 @@ function upgrade(d) {
   d.broadcasts ||= [];
   d.events ||= demoEvents();
   d.settings.city ||= "Kochi";
+  d.settings.urgentSecs ||= 10;
+  d.questionPapers ||= samplePapers(d.batches);
+  (d.notifications || []).forEach(n => { if (n.link === "papers" && n.text.includes("answer script")) n.link = n.to.role === "staff" ? "exams" : "results"; }); // "papers" is now the question bank
   (d.resources || []).forEach(r => { if (r.url && !/^https?:\/\//i.test(r.url)) r.url = ""; }); // links open in a new tab: web addresses only
   const n1 = d.notices?.find(n => n.id === "n1"); // the "exams begin" notice ends once the exams have started
   if (n1 && !n1.fixed) { n1.fixed = true; const first = d.exams.filter(e => e.batchId === "b10k" && e.title === "Christmas Term Exam").map(e => e.date).sort()[0]; if (first) n1.until = first; }
@@ -522,7 +525,7 @@ export function requestPaper(examId, studentId) {
   const e = db.exams.find(x => x.id === examId);
   tx("paper-req", d => {
     d.paperReq.push({ id: uid("pr"), examId, studentId, by: { role: me.role, ref: me.ref }, at: Date.now(), status: "pending" });
-    notify(d, { role: "staff", ref: e.by }, `${me.name} requested the ${e.subject} answer script of ${student(studentId).name} (${e.title}).`, "papers");
+    notify(d, { role: "staff", ref: e.by }, `${me.name} requested the ${e.subject} answer script of ${student(studentId).name} (${e.title}).`, "exams");
     audit(d, "Requested answer script", `${student(studentId).name} · ${e.subject} · ${e.title}`);
   });
 }
@@ -535,7 +538,7 @@ export function decidePaper(reqId, approve) {
   tx("paper-req", d => {
     const x = d.paperReq.find(y => y.id === reqId);
     x.status = approve ? "approved" : "declined"; x.decidedBy = me.ref; x.decidedAt = Date.now();
-    notify(d, x.by, approve ? `The ${e.subject} answer script (${e.title}) is ready to view.` : `Your request for the ${e.subject} answer script was declined. Please contact the teacher.`, "papers");
+    notify(d, x.by, approve ? `The ${e.subject} answer script (${e.title}) is ready to view.` : `Your request for the ${e.subject} answer script was declined. Please contact the teacher.`, "results");
     audit(d, approve ? "Shared answer script" : "Declined script request", `${student(x.studentId).name} · ${e.subject} · ${e.title}`);
   });
 }
@@ -767,6 +770,8 @@ export function urgentForMe() {
   db.broadcasts.forEach(b => { if (b.level === "urgent" && b.status === "sent" && b.by.role === "admin" && got.has(b.id) && Date.now() - b.sentAt < 14 * 864e5) out.push({ kind: "message", id: b.id, title: b.title, text: b.text, by: b.by, at: b.sentAt, seen: b.seen?.[k], ack: b.reads?.[k] }); });
   return out.filter(x => !x.ack).sort((a, b) => b.at - a.at);
 }
+/** How long an urgent notice stays open full screen. The admin sets it in Centre details. */
+export const urgentSecs = () => Math.min(30, Math.max(3, +db?.settings?.urgentSecs || 10));
 /** A notification that only repeats an urgent notice already shown in red (so it isn't listed twice). */
 export const isUrgentNote = n => !!n.nt || n.text.startsWith("URGENT: ") || (!!n.bc && db.broadcasts.find(b => b.id === n.bc)?.by.role === "admin");
 /** what: "seen" once it has been shown full screen, "ack" when the person confirms they have read it. */
@@ -798,6 +803,63 @@ export function deleteMaterial(id) {
   const m = db.materials.find(x => x.id === id);
   if (me.role === "staff" && m.by !== me.ref) throw new Error("You can remove only your own uploads.");
   tx("material", d => { d.materials = d.materials.filter(x => x.id !== id); audit(d, "Removed study material", m.title); });
+}
+
+/* ---------------- question bank ----------------
+   Past question papers by class, exam and year. Families, teachers and admins can download every
+   paper; only teachers and admins can add them. Finance, IT and marketing don't have this page. */
+export const PAPER_EXAMS = { onam: "Onam exam", christmas: "Christmas exam", model: "Model exam", final: "Final exam" };
+export const BOARDS = { kerala: "Kerala State", cbse: "CBSE" };
+export const canSeePapers = () => !!me && (me.role !== "staff" || deptOf() === "teaching");
+export const canAddPapers = () => !!me && !me.actor && (me.role === "admin" || (me.role === "staff" && deptOf() === "teaching"));
+export const canEditPaper = p => canAddPapers() && (me.role === "admin" || (p.by?.role === "staff" && p.by.ref === me.ref));
+export const papers = () => (canSeePapers() ? db.questionPapers : []);
+export const paperClass = p => `${p.cls === 11 ? "Plus One" : p.cls === 12 ? "Plus Two" : "Class " + p.cls}, ${BOARDS[p.board]}`;
+export const paperName = p => `${p.subject}${p.part ? ", " + p.part : ""}, ${PAPER_EXAMS[p.exam]} ${p.year}`;
+function paperFields(f) {
+  const v = { cls: +f.cls, board: f.board, subject: String(f.subject || "").trim().slice(0, 60), exam: f.exam, year: String(f.year || ""), part: String(f.part || "").trim().slice(0, 40) };
+  if (!(v.cls >= 1 && v.cls <= 12) || !Object.hasOwn(BOARDS, v.board)) throw new Error("Choose a class.");
+  if (!Object.hasOwn(PAPER_EXAMS, v.exam)) throw new Error("Choose which exam it is from.");
+  if (!/^20\d\d–\d\d$/.test(v.year)) throw new Error("Choose the year.");
+  if (!v.subject) throw new Error("Enter the subject.");
+  return v;
+}
+const samePaper = (a, b) => a.cls === b.cls && a.board === b.board && a.exam === b.exam && a.year === b.year && a.subject.toLowerCase() === b.subject.toLowerCase() && (a.part || "").toLowerCase() === (b.part || "").toLowerCase();
+/** Checked before the file is stored, so a refused paper never leaves a file behind. */
+export function checkPaper(f, id = "") {
+  if (!canAddPapers()) throw new Error("Only teachers and admins can add question papers.");
+  const v = paperFields(f);
+  if (db.questionPapers.some(p => p.id !== id && !p.sample && samePaper(p, v))) throw new Error("This paper is already in the question bank. If this is a second one, write “Paper 2” or “Set B” under Part.");
+  return v;
+}
+export function addPaper(f) {
+  const v = checkPaper(f);
+  if (!f.file?.id) throw new Error("Choose the question paper.");
+  tx("paper", d => {
+    d.questionPapers = d.questionPapers.filter(p => !(p.sample && samePaper(p, v))); // the real one takes the sample's place
+    d.questionPapers.unshift({ id: uid("qp"), ...v, file: f.file, key: f.key || null, by: { role: me.role, ref: me.ref }, at: Date.now() });
+    if (f.tell) d.batches.filter(b => b.cls === v.cls && b.board === v.board).forEach(b => notifyBatch(d, b.id, ["student", "parent"], `New in the question bank: ${paperName(v)}`, "papers"));
+    audit(d, "Added a question paper", `${paperClass(v)}: ${paperName(v)}`);
+  });
+}
+export function updatePaper(id, f) {
+  const old = db.questionPapers.find(p => p.id === id);
+  if (!old || !canEditPaper(old)) throw new Error("You can change only the papers you added.");
+  const v = checkPaper(f, id);
+  tx("paper", d => {
+    const p = d.questionPapers.find(x => x.id === id), was = `${paperClass(p)}: ${paperName(p)}`;
+    Object.assign(p, v); if (f.file) { p.file = f.file; delete p.sample; } if (f.key) p.key = f.key; if (f.dropKey) p.key = null;
+    audit(d, "Changed a question paper", `${was} → ${paperClass(p)}: ${paperName(p)}${f.file ? ", new file" : ""}`);
+  });
+}
+export function deletePaper(id) {
+  const p = db.questionPapers.find(x => x.id === id);
+  if (!p || !canEditPaper(p)) throw new Error("You can remove only the papers you added.");
+  tx("paper", d => { d.questionPapers = d.questionPapers.filter(x => x.id !== id); audit(d, "Removed a question paper", `${paperClass(p)}: ${paperName(p)}`); });
+}
+export function removeSamplePapers() {
+  need("admin");
+  tx("paper", d => { d.questionPapers = d.questionPapers.filter(p => !p.sample); audit(d, "Removed the sample question papers", ""); });
 }
 
 /* ---------------- anonymous class feedback ---------------- */
@@ -951,7 +1013,7 @@ export function deleteRecord(coll, id) {
    read-only on purpose: the activity log and the sign-in history, because they show who did what. */
 const RUPEE = n => "₹" + Number(n).toLocaleString("en-IN");
 const EDIT = {
-  settings: ["name", "branch", "city", "phone"],
+  settings: ["name", "branch", "city", "phone", "urgentSecs"],
   year: ["label", "start", "end", "accessUntil", "purgeOn"],
   students: ["name", "batchId", "admNo", "dob", "school", "joined", "status"],
   parents: ["name", "phone", "email", "status"],
@@ -970,7 +1032,7 @@ const EDIT = {
   plans: ["subject", "week", "chapter", "objectives", "status"],
   resources: ["title", "kind", "body", "url"]
 };
-const NUMERIC = new Set(["fee", "base", "allowance", "basic", "bonus", "pf", "pt", "lop", "amount", "max"]);
+const NUMERIC = new Set(["urgentSecs", "fee", "base", "allowance", "basic", "bonus", "pf", "pt", "lop", "amount", "max"]);
 const show = v => v == null || v === "" ? "empty" : typeof v === "object" ? "updated" : String(v).slice(0, 60);
 export function saveRecord(coll, id, patch) {
   need("admin");
@@ -982,6 +1044,7 @@ export function saveRecord(coll, id, patch) {
   return tx("record", d => {
     const r = coll === "settings" ? d.settings : coll === "year" ? d.settings.year : d[coll].find(x => x.id === id);
     if (!r) throw new Error("That record no longer exists.");
+    if ("urgentSecs" in v && (v.urgentSecs < 3 || v.urgentSecs > 30)) throw new Error("An urgent notice can stay open for 3 to 30 seconds.");
     if (coll === "year" && (v.end || r.end) <= (v.start || r.start)) throw new Error("The year must end after it starts.");
     if (coll === "exams") {
       const top = Math.max(0, ...Object.values(r.marks || {}));

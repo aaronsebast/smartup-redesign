@@ -1,7 +1,7 @@
 /* Smart Up portal — app shell: sign-in, navigation, live updates. */
 import * as D from "./db.js";
 import { $, $$, esc, fmtTime, today, toMin, nowHM, debounce } from "./util.js";
-import { icon, toast, modal, avatarImg, popover, centre } from "./ui.js";
+import { icon, toast, modal, avatarImg, popover, centre, confirm1 } from "./ui.js";
 import { openPalette, remember } from "./palette.js";
 import { openInbox, drawInbox } from "./inbox.js";
 import { actionsFor } from "./actions.js";
@@ -134,7 +134,7 @@ const refresh = () => renderView(true);
 function renderChrome() {
   const p = D.personOf(D.me), shut = closedGroups();
   $("#side").innerHTML = `
-    <a class="brand" href="#/${mod.home}" aria-label="Smart Up portal home"><img src="../assets/img/smartup-logo.png" alt="" width="40" height="35"><span><b>Smart Up</b><small>${esc(portalName())} portal</small></span></a>
+    <a class="brand" href="#/${mod.home}" aria-label="Smart Up portal home"><img src="../assets/img/smartup-logo.png" alt="" width="40" height="35"><span><b>Smart Up</b><small>${esc(portalName())} portal</small></span></a><button type="button" class="icon-btn side__x" id="sideX" aria-label="Close menu">${icon("x")}</button>
     <nav class="nav" aria-label="Portal sections">${mod.nav.map((g, i) => `<div class="nav__s ${g.group && shut.includes(g.group) ? "is-shut" : ""}">${g.group ? `<button type="button" class="nav__g" data-grp="${esc(g.group)}" aria-expanded="${!shut.includes(g.group)}" aria-controls="grp${i}"><span>${esc(g.group)}</span><b class="nav__n" hidden></b>${icon("chevron")}</button>` : ""}<div class="nav__l" id="grp${i}"><div>${g.items.map(it => `<a class="nav__a" href="#/${it.id}" data-nav="${it.id}" title="${esc(it.label)}">${icon(it.icon)}<span>${esc(it.label)}</span><b class="nav__n" data-badge="${it.id}" hidden></b></a>`).join("")}</div></div></div>`).join("")}</nav>
     <div class="side__foot"><a class="nav__a" href="../index.html" title="Back to website">${icon("back")}<span>Back to website</span></a><button type="button" class="nav__a nav__out" data-signout title="Sign out">${icon("logout")}<span>Sign out</span></button></div>`;
   $$("[data-grp]").forEach(b => b.onclick = () => {
@@ -161,6 +161,8 @@ function renderChrome() {
   });
   $("#themeBtn").onclick = () => { root.classList.add("theming"); root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; localStorage.setItem("su-theme", root.dataset.theme); setTimeout(() => root.classList.remove("theming"), 400); };
   $("#menuBtn").onclick = () => { if (innerWidth <= 960) { document.body.classList.toggle("nav-open"); return; } const min = document.body.classList.toggle("side-min"); localStorage.setItem("su-side", min ? "min" : "full"); setTimeout(() => slideMarker($(".nav")), 320); };
+  $("#sideX").onclick = () => { document.body.classList.remove("nav-open"); $("#tabMenu")?.focus({ preventScroll: true }); };
+  $("#pageX").onclick = closePage;
   $("#scrim").onclick = () => document.body.classList.remove("nav-open");
   $("#bellBtn").onclick = () => openInbox(go);
   $("#findBtn").onclick = search;
@@ -177,9 +179,15 @@ function renderChrome() {
 const TABS = { admin: ["home", "people", "send", "calendar"], teaching: ["home", "attendance", "schedule", "students"], finance: ["home", "approvals", "fees", "payroll"], it: ["home", "tickets", "calendar", "messages"], marketing: ["home", "leads", "requests", "messages"], parent: ["home", "attendance", "results", "fees"], student: ["home", "schedule", "materials", "results"] };
 const SHORT = { home: "Home", schedule: "Classes", materials: "Notes", results: "Results", send: "Message", leads: "Enquiries", students: "Students", fees: "Fees", approvals: "Approvals", tickets: "Tickets", requests: "Requests" };
 const search = () => openPalette({ nav: mod.nav, go, refresh });
+/** The X beside a page's name: back to the list it came from, or home. */
+async function closePage() {
+  if (dirty && !(await confirm1("Close without saving?", "What you typed on this page will be lost.", "Close page", true))) return;
+  dirty = false;
+  current?.id === "student" ? go(D.me.role === "admin" ? "people" : "students") : go(mod.home);
+}
 function openNew() {
   const list = actionsFor(go, refresh);
-  popover($("#newBtn"), `<div class="pop__g ${list.length > 5 ? "two" : ""}">${list.map((a, i) => `<button type="button" class="pop__i" data-a="${i}">${icon(a.icon)}<span>${esc(a.label)}${a.hint ? `<small>${esc(a.hint)}</small>` : ""}</span></button>`).join("")}</div>`, (el, close) => $$("[data-a]", el).forEach(b => b.onclick = () => { close(); list[+b.dataset.a].run(); }));
+  popover($("#newBtn"), `<div class="pop__h"><b>Start something new</b></div><div class="pop__g ${list.length > 5 ? "two" : ""}">${list.map((a, i) => `<button type="button" class="pop__i" data-a="${i}">${icon(a.icon)}<span>${esc(a.label)}${a.hint ? `<small>${esc(a.hint)}</small>` : ""}</span></button>`).join("")}</div>`, (el, close) => $$("[data-a]", el).forEach(b => b.onclick = () => { close(); list[+b.dataset.a].run(); }));
 }
 function keys(e) {
   if (!D.me || !mod) return;
@@ -232,12 +240,15 @@ function tour() {
     const [q, t, d] = steps[i], r = $(q).getBoundingClientRect(), last = i === steps.length - 1;
     const w = Math.min(300, innerWidth - 24), tall = r.height > innerHeight / 2, below = !tall && r.bottom + 190 < innerHeight;
     const top = tall ? Math.max(20, r.top + 40) : below ? r.bottom + 14 : r.top - 180, left = tall ? r.right + 16 : Math.max(12, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 12));
-    el.innerHTML = `<div class="tour__o" style="left:${r.left - 6}px;top:${r.top - 6}px;width:${r.width + 12}px;height:${r.height + 12}px"></div><div class="tour__c" style="left:${left}px;top:${top}px;width:${w}px"><b>${esc(t)}</b><p>${esc(d)}</p><div><small>${i + 1} of ${steps.length}</small><button type="button" class="btn btn--ghost btn--sm" data-e>Close</button>${last ? "" : `<button type="button" class="btn btn--primary btn--sm" data-g>Next</button>`}</div></div>`;
-    $("[data-e]", el).onclick = end; if (!last) $("[data-g]", el).onclick = () => { i++; show(); }; ($("[data-g]", el) || $("[data-e]", el)).focus();
+    el.innerHTML = `<div class="tour__o" style="left:${r.left - 6}px;top:${r.top - 6}px;width:${r.width + 12}px;height:${r.height + 12}px"></div><div class="tour__c" style="left:${left}px;top:${top}px;width:${w}px"><button type="button" class="icon-btn tour__x" data-ex aria-label="Close the tour">${icon("x")}</button><b>${esc(t)}</b><p>${esc(d)}</p><div><small>${i + 1} of ${steps.length}</small><button type="button" class="btn btn--ghost btn--sm" data-e>Close</button>${last ? "" : `<button type="button" class="btn btn--primary btn--sm" data-g>Next</button>`}</div></div>`;
+    $("[data-e]", el).onclick = $("[data-ex]", el).onclick = end; if (!last) $("[data-g]", el).onclick = () => { i++; show(); }; ($("[data-g]", el) || $("[data-e]", el)).focus();
   };
   show();
 }
 
+/* A red strip can be closed until the next sign-in. It comes back sooner if what it says changes. */
+const HK = () => `su-strips-${D.me?.sid || ""}`;
+const hiddenStrips = () => { try { const l = JSON.parse(sessionStorage.getItem(HK()) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
 function updateChrome() {
   if (!D.me) return;
   const unread = D.myNotifications().filter(n => !n.read).length;
@@ -256,10 +267,10 @@ function updateChrome() {
     });
     const gb = g.group && $(`[data-grp="${CSS.escape(g.group)}"] .nav__n`); if (gb) { gb.hidden = !sum; gb.textContent = sum; gb.classList.toggle("is-urgent", hot); }
   });
-  const urgent = mod.urgent ? mod.urgent() : [], strip = $("#urgent");
+  const urgent = (mod.urgent ? mod.urgent() : []).filter(u => !hiddenStrips().includes(u.title + (u.text || ""))), strip = $("#urgent");
   strip.hidden = !urgent.length;
-  const html = urgent.slice(0, 3).map(u => `<div class="urg"><span class="urg__i">${icon("flag")}</span><span class="urg__t"><b>${esc(u.title)}</b>${u.text ? ` <span>${esc(u.text)}</span>` : ""}</span>${u.go ? `<a class="urg__go" href="#/${u.go}">Open</a>` : ""}</div>`).join("");
-  if (strip._h !== html) { strip._h = html; strip.innerHTML = html; }
+  const html = urgent.slice(0, 3).map(u => `<div class="urg"><span class="urg__i">${icon("flag")}</span><span class="urg__t"><b>${esc(u.title)}</b>${u.text ? ` <span>${esc(u.text)}</span>` : ""}</span>${u.go ? `<a class="urg__go" href="#/${u.go}">Open</a>` : ""}<button type="button" class="icon-btn urg__x" aria-label="Hide this for now">${icon("x")}</button></div>`).join("");
+  if (strip._h !== html) { strip._h = html; strip.innerHTML = html; $$(".urg__x", strip).forEach((b, i) => b.onclick = () => { const u = urgent[i]; try { sessionStorage.setItem(HK(), JSON.stringify([...hiddenStrips(), u.title + (u.text || "")].slice(-30))); } catch { /* fine */ } updateChrome(); }); }
   drawUrgent();
   drawInbox();
 }
@@ -287,6 +298,7 @@ function route() {
   const grp = $(".nav__a.on")?.closest(".nav__s"); if (grp?.classList.contains("is-shut")) { grp.classList.remove("is-shut"); $(".nav__g", grp)?.setAttribute("aria-expanded", "true"); }
   slideMarker($(".nav")); setTimeout(() => slideMarker($(".nav")), 280);
   $("#crumb").textContent = item ? item.label : current.id === "profile" ? "My profile" : "";
+  { const x = $("#pageX"), nm = $("#crumb").textContent; x.hidden = current.id === mod.home; x.setAttribute("aria-label", `Close ${nm || "this page"}`); x.title = "Close this page"; }
   if (item) remember(item.id, item.label);
   const hint = $(".hint"); if (hint) hint.hidden = current.id !== mod.home;
   drawUrgent();
@@ -335,7 +347,7 @@ function onData(evt) {
   });
   updateChrome();
   if (loud.size) checkUrgent(150);
-  if (!urgentOpen()) rerender(); else setTimeout(rerender, 5600);
+  if (!urgentOpen()) rerender(); else setTimeout(rerender, D.urgentSecs() * 1000 + 700);
 }
 $("#stale")?.addEventListener("click", () => renderView(true));
 $("#view")?.addEventListener("input", e => { if (e.target.closest("[data-keep]")) dirty = true; });

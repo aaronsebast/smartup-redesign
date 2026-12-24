@@ -13,6 +13,14 @@ export function academicYear(ref = today()) {
 const MEET = ["https://meet.google.com/qvx-bkpd-rta", "https://meet.google.com/hzt-mmsc-wpe", "https://meet.google.com/ycg-oqfn-kda"];
 
 /** A few centre events around the day the demo starts (fictional). */
+/** Clearly marked samples, so the question bank isn't empty in the demo. An admin removes them in one click. */
+export function samplePapers(batches) {
+  const out = [], y0 = +academicYear(today()).start.slice(0, 4);
+  batches.forEach(b => Object.keys(b.subjects).filter(x => chaptersOf(b, x).length).slice(0, 2).forEach(subject => [1, 2].forEach(back => ["onam", "christmas", "final"].forEach(exam => {
+    const y = y0 - back; out.push({ id: `qs_${b.id}_${subject.replace(/\W/g, "")}_${exam}_${y}`, cls: b.cls, board: b.board, subject, exam, year: `${y}–${String(y + 1).slice(2)}`, part: "", sample: true, file: null, key: null, by: { role: "admin", ref: "a1" }, at: Date.now() });
+  }))));
+  return out;
+}
 export function demoEvents() {
   const T = today(), next = (wd, min) => { let d = addDays(T, min); while (dow(d) !== wd) d = addDays(d, 1); return d; };
   return [

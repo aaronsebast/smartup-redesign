@@ -1,4 +1,5 @@
 /* Admin portal — owner view: approvals, people, classes, reports, finance, logs, health, academic year. */
+import { papersView } from "./papers.js";
 import * as D from "../db.js";
 import { $, $$, esc, fmtDate, fmtTime, fmtMonth, today, addDays, monthStart, monthEnd, addMonths, ago, money, pct, grade, fmtStamp, monthKey, dow, download, iso } from "../util.js";
 import { icon, card, empty, pill, status, stat, tabs, table, wireTables, modal, formModal, field, sel, toast, avatarImg, confirm1, confirm2, attDot, attBar, attLegend, attCalendar, hbars, columns, line, ring, ATT_LABEL } from "../ui.js";
@@ -84,7 +85,8 @@ export const nav = [
     { id: "people", label: "People", icon: "users" },
     { id: "classes", label: "Classes and timetable", icon: "clock" },
     { id: "attendance", label: "Attendance", icon: "checks" },
-    { id: "exams", label: "Exams and results", icon: "clipboard" }
+    { id: "exams", label: "Exams and results", icon: "clipboard" },
+    { id: "papers", label: "Question bank", icon: "file" }
   ] },
   { group: "Office", items: [
     { id: "enquiries", label: "Enquiries", icon: "phone", badge: () => odLeads().length || newLeads().length, urgent: () => odLeads().length > 0 },
@@ -140,6 +142,7 @@ export function openPerson(role, ref, after) { const p = D.personOf({ role, ref 
 
 /* =============================== views =============================== */
 export const views = {
+  papers(el, params, ctx) { papersView(el, params, ctx); },
   home(el, params, ctx) {
     const t = today(), h = new Date().getHours(), st = active(), on = D.online();
     const tc = { P: 0, L: 0, A: 0, NJ: 0 }; D.db.batches.map(b => D.db.attendance[b.id]?.[t]).filter(Boolean).forEach(row => Object.values(row).forEach(v => tc[v]++));
@@ -385,7 +388,7 @@ export const views = {
 
   notices(el) {
     const render = () => {
-      el.innerHTML = `${head("Notices", "Post to all classes or selected classes. An urgent notice opens full screen for 5 seconds, then stays in red on their home page until they confirm it.", `<button class="btn btn--primary" data-new>${icon("plus")} New notice</button>`)}${siteCard()}${card("In the portal", noticeList(D.noticesForMe(), { canDelete: true }))}`;
+      el.innerHTML = `${head("Notices", `Post to all classes or selected classes. An urgent notice opens full screen for ${D.urgentSecs()} seconds, then stays in red on their home page until they confirm it.`, `<button class="btn btn--primary" data-new>${icon("plus")} New notice</button>`)}${siteCard()}${card("In the portal", noticeList(D.noticesForMe(), { canDelete: true }))}`;
       wireSite(el, render);
       $("[data-new]", el).onclick = () => noticeModal(D.db.batches.map(b => b.id), render, true);
       $$("[data-en]", el).forEach(b => b.onclick = () => noticeModal(D.db.batches.map(x => x.id), render, true, D.db.notices.find(n => n.id === b.dataset.en)));

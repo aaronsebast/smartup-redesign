@@ -1,14 +1,14 @@
 /* Smart Up portal — urgent notices from the admin.
-   Each one opens as a full-screen letter for five seconds. Nothing else on the page works while
+   Each one opens as a full-screen letter for ten seconds (Centre details can change this). Nothing else on the page works while
    it is open. It then shrinks into the red notice at the top of the page, which stays until the
-   person confirms they have read it. The five seconds count only while the page is in view, so
+   person confirms they have read it. The seconds count only while the page is in view, so
    an urgent notice is never missed in a background tab. */
 import * as D from "./db.js";
 import { $, $$, esc, fmtDate, fmtStamp, fmtTime, iso, ago } from "./util.js";
 import { icon, modal, toast } from "./ui.js";
 import { calm } from "./motion.js";
 
-const HOLD = 5000, MAX_QUEUE = 3;
+const MAX_QUEUE = 3;
 const EASE = "cubic-bezier(.16, 1, .3, 1)";
 let open = null, starting = 0;
 export const urgentOpen = () => !!open;
@@ -36,6 +36,8 @@ export function letterHtml(x, to = toLine()) {
 const EVENTS = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "touchstart", "touchmove", "touchend", "wheel", "keydown", "keyup", "keypress", "dragstart", "submit"];
 function block(e) {
   if (!e.isTrusted && e.type === "click") return; // the portal's own code, not a person
+  if (e.target?.closest?.("[data-ulx]")) return; // the X on a preview
+  if (e.type === "keydown" && e.key === "Escape") $("[data-ulx]", open?.el)?.click();
   e.stopImmediatePropagation();
   const browserKey = e.type.startsWith("key") && (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)); // leave the browser's own shortcuts alone
   if (e.cancelable && !browserKey) e.preventDefault();
@@ -58,13 +60,14 @@ function lock(el) {
   };
 }
 
-/* ---------------- full screen for five seconds ---------------- */
+/* ---------------- full screen, everything else locked ---------------- */
 function takeover(x, { n = 1, of = 1, to, preview = false, done }) {
-  const el = document.createElement("div");
+  const secs = D.urgentSecs(), HOLD = secs * 1000, el = document.createElement("div");
   el.className = "ul"; el.tabIndex = -1;
   el.setAttribute("role", "alertdialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "ulT");
   el.innerHTML = `<i class="ul__glow" aria-hidden="true"></i><article class="ul__p">${letterHtml(x, to)}</article>
-    <div class="ul__c"><span class="ul__n" aria-hidden="true">5</span><p><b>${of > 1 ? `Urgent notice ${n} of ${of}` : "Urgent notice"}</b><small>${preview ? "This is how it opens for them." : "Please read this. It then moves to the top of your page."}</small></p><span class="ul__bars" aria-hidden="true">${"<i><u></u></i>".repeat(5)}</span></div>`;
+    <div class="ul__c"><span class="ul__n" aria-hidden="true">${secs}</span><p><b>${of > 1 ? `Urgent notice ${n} of ${of}` : "Urgent notice"}</b><small>${preview ? "This is how it opens for them." : "Please read this. It then moves to the top of your page."}</small></p><span class="ul__bars" aria-hidden="true">${"<i><u></u></i>".repeat(secs)}</span></div>${preview ? `<button type="button" class="ul__x" data-ulx aria-label="Close the preview">${icon("x")}</button>` : ""}`;
+  $(".ul__bars", el).style.gridTemplateColumns = `repeat(${secs}, 1fr)`;
   document.body.append(el);
   const sheet = $(".ul__p", el), body = $(".ul__b", el);
   // long letters: smaller type first, then a fade; the whole text stays on the page afterwards
@@ -76,10 +79,13 @@ function takeover(x, { n = 1, of = 1, to, preview = false, done }) {
   requestAnimationFrame(() => el.classList.add("in"));
   if (navigator.vibrate && !preview) try { navigator.vibrate([90, 60, 90]); } catch { /* not allowed before a tap */ }
 
-  let spent = 0, last = performance.now(), sec = 5;
+  let closed = false; // only the admin's own preview can be closed early
+  if (preview) { $("[data-ulx]", el).onclick = () => { closed = true; }; }
+  let spent = 0, last = performance.now(), sec = secs;
   const bars = $$(".ul__bars u", el), num = $(".ul__n", el);
   const t = setInterval(() => {
     const now = performance.now();
+    if (closed) spent = HOLD;
     if (!document.hidden) spent += Math.min(now - last, 400);
     last = now;
     bars.forEach((b, i) => { b.style.transform = `scaleX(${Math.max(0, Math.min(1, (spent - i * 1000) / 1000))})`; });
@@ -113,7 +119,7 @@ function shrink(el, sheet, x, end) {
 
 /** Open whatever is waiting. Safe to call often; it does nothing while one is already open. */
 export function checkUrgent(delay = 0) {
-  if (!D.me || D.me.role === "admin" || D.me.actor) return; // "view as": the admin sees the red notice, never uses up the person's own five seconds
+  if (!D.me || D.me.role === "admin" || D.me.actor) return; // "view as": the admin sees the red notice, never uses up the person's own showing
   clearTimeout(starting);
   starting = setTimeout(() => {
     if (open || !D.me) return;

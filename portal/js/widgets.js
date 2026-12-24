@@ -8,7 +8,7 @@
    and stops when it is off screen, in a background tab, or when the person prefers less movement. */
 import * as D from "./db.js";
 import { $, $$, esc, fmtDate, today, addDays, daysBetween } from "./util.js";
-import { icon, popover } from "./ui.js";
+import { icon, popover, toast } from "./ui.js";
 import { calm } from "./motion.js";
 
 /* ---------------- choices, kept per account on this device ---------------- */
@@ -195,10 +195,11 @@ function makeScene(cv) {
 
 /* ---------------- the widgets ---------------- */
 let row = null, rowFor = "", widgetPrefsNow = { move: true };
+const shut = (k, name) => `<button type="button" class="icon-btn wcard__x" data-wx="${k}" aria-label="Close ${name}">${icon("x")}</button>`;
 const skyHtml = () => `<section class="wsky" aria-label="Time and weather in India"><canvas aria-hidden="true"></canvas>
   <div class="wsky__l"><p class="wsky__d" data-wd></p><p class="wsky__c" role="timer" aria-live="off"><span data-wh></span><i data-ws></i><em data-wa></em></p><p class="wsky__p">India, ${esc(city()[1])}</p></div>
   <div class="wsky__r" data-ww></div><p class="wsky__f" data-wf></p>
-  <button type="button" class="wsky__b" data-wset aria-label="Widget settings" aria-haspopup="menu">${icon("settings")}</button></section>`;
+  <button type="button" class="wsky__b" data-wset aria-label="Widget settings" aria-haspopup="menu">${icon("settings")}</button><button type="button" class="wsky__b wsky__x" data-wx="sky" aria-label="Close time and weather">${icon("x")}</button></section>`;
 function drawWeather() {
   const el = row && $("[data-ww]", row); if (!el) return;
   const w = weather;
@@ -229,12 +230,12 @@ function coming() {
   if (D.me.role === "parent") D.invoicesFor(D.myStudents().map(s => s.id)).filter(i => i.status === "unpaid" && i.due >= t).forEach(i => out.push({ d: i.due, t: i.title, s: "Fee due", c: "fee" }));
   return out.sort((a, b) => a.d.localeCompare(b.d)).slice(0, 3);
 }
-const nextHtml = () => { const l = coming(); return `<section class="wcard wnext"><header><h3>Coming up</h3><a class="link small" href="#/calendar">Calendar</a></header>${l.length ? `<ul>${l.map(x => { const n = daysBetween(today(), x.d); return `<li class="is-${x.c}"><b class="wnext__n">${n || ""}<small>${n === 0 ? "Today" : n === 1 ? "day" : "days"}</small></b><div><b>${esc(x.t)}</b><small>${esc(x.s)}, ${fmtDate(x.d, { day: true, noYear: true })}</small></div></li>`; }).join("")}</ul>` : `<p class="muted">Nothing in the next four months.</p>`}</section>`; };
+const nextHtml = () => { const l = coming(); return `<section class="wcard wnext"><header><h3>Coming up</h3><a class="link small" href="#/calendar">Calendar</a>${shut("next", "Coming up")}</header>${l.length ? `<ul>${l.map(x => { const n = daysBetween(today(), x.d); return `<li class="is-${x.c}"><b class="wnext__n">${n || ""}<small>${n === 0 ? "Today" : n === 1 ? "day" : "days"}</small></b><div><b>${esc(x.t)}</b><small>${esc(x.s)}, ${fmtDate(x.d, { day: true, noYear: true })}</small></div></li>`; }).join("")}</ul>` : `<p class="muted">Nothing in the next four months.</p>`}</section>`; };
 
 const NK = () => `su-notes-${D.me?.role}-${D.me?.ref}`;
 const notes = () => { try { const n = JSON.parse(localStorage.getItem(NK()) || "[]"); return Array.isArray(n) ? n.slice(0, 40) : []; } catch { return []; } };
 const saveNotes = n => { try { localStorage.setItem(NK(), JSON.stringify(n.slice(0, 40))); } catch { /* full */ } };
-const notesHtml = () => `<section class="wcard wnote"><header><h3>My notes</h3></header><ul data-nl></ul><form data-nf><input name="t" maxlength="140" placeholder="Only you see these" aria-label="New note" autocomplete="off"><button class="icon-btn" aria-label="Add note">${icon("plus")}</button></form></section>`;
+const notesHtml = () => `<section class="wcard wnote"><header><h3>My notes</h3>${shut("notes", "My notes")}</header><ul data-nl></ul><form data-nf><input name="t" maxlength="140" placeholder="Only you see these" aria-label="New note" autocomplete="off"><button class="icon-btn" aria-label="Add note">${icon("plus")}</button></form></section>`;
 function drawNotes(fresh) {
   const ul = row && $("[data-nl]", row); if (!ul) return;
   const l = notes();
@@ -262,6 +263,7 @@ function build(force) {
   row.innerHTML = any ? `${p.sky ? skyHtml() : ""}${p.next ? `<div data-wnx>${nextHtml()}</div>` : ""}${p.notes ? notesHtml() : ""}${p.sky ? "" : `<button type="button" class="wrow__s icon-btn" data-wset aria-label="Widget settings" title="Widget settings">${icon("settings")}</button>`}` : `<button type="button" class="btn btn--ghost btn--sm" data-wset>${icon("sun")} Turn on home widgets</button>`;
   row.classList.toggle("is-off", !any);
   $$("[data-wset]", row).forEach(b => b.onclick = () => settings(b));
+  row.addEventListener("click", e => { const b = e.target.closest("[data-wx]"); if (b) { setWidget(b.dataset.wx, false); toast("Closed. Turn it on again from the settings button, or from your name at the top.", "info"); } });
   const f = $("[data-nf]", row); if (f) f.onsubmit = e => { e.preventDefault(); const v = f.t.value.trim(); if (!v) return; saveNotes([{ t: v }, ...notes()]); f.reset(); drawNotes(true); };
   drawNotes();
   if (force && old?.isConnected) old.replaceWith(row);

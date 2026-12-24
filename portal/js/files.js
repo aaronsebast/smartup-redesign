@@ -27,6 +27,10 @@ export async function getFile(id) {
     r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error);
   });
 }
+export async function deleteFile(id) {
+  const db = await open();
+  return new Promise(res => { const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).delete(id); tx.oncomplete = tx.onerror = () => res(); });
+}
 export async function clearFiles() {
   const db = await open();
   return new Promise(res => { const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).clear(); tx.oncomplete = () => res(); });

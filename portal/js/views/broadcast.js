@@ -44,7 +44,7 @@ export function broadcastView(el, params, ctx) {
       <label class="fld"><span class="fld__l">Message</span><textarea name="text" rows="7" maxlength="1500" required></textarea></label>
       <div class="row"><fieldset><legend class="fld__l">Importance</legend><div class="seg" role="radiogroup"><button type="button" role="radio" data-lv="info" class="on">Normal</button><button type="button" role="radio" data-lv="urgent">Urgent</button></div></fieldset>
         <fieldset><legend class="fld__l">When</legend><div class="seg" role="radiogroup"><button type="button" role="radio" data-wh="now" class="on">Send now</button><button type="button" role="radio" data-wh="later">Choose a time</button></div><input type="datetime-local" name="at" style="margin-top:8px" hidden aria-label="Send at"></fieldset></div>
-      ${isAdmin ? `<div class="uhint" id="bcU" hidden>${icon("flag")}<p>Opens over everything for 5 seconds. Then it stays in red on their home page until they confirm they have read it.</p><button type="button" class="btn btn--ghost btn--sm" data-pv>Preview</button></div>` : ""}
+      ${isAdmin ? `<div class="uhint" id="bcU" hidden>${icon("flag")}<p>Opens over everything for ${D.urgentSecs()} seconds. Then it stays in red on their home page until they confirm they have read it.</p><button type="button" class="btn btn--ghost btn--sm" data-pv>Preview</button></div>` : ""}
       <p class="form__err" role="alert" hidden></p>
       <div class="snd__go"><div id="bcN"></div><button class="btn btn--primary btn--lg">${icon("send")} <span>Send message</span></button></div>
     </div></form>

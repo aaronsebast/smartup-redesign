@@ -3,7 +3,7 @@ import * as D from "./db.js";
 import { $, $$, esc, ago, fmtStamp, today, iso, addDays, fmtDate } from "./util.js";
 import { icon, modal, pill } from "./ui.js";
 
-const KIND = [[/^messages/, "chat"], [/^(fees|approvals|finance|expenses)/, "wallet"], [/^(results|exams|reviews|progress)/, "clipboard"], [/^(schedule|calendar|classes)/, "calendar"], [/^(attendance)/, "checks"], [/^(materials)/, "book"], [/^(enquiries|leads)/, "phone"], [/^(tickets|requests)/, "tool"], [/^(payroll|salary)/, "briefcase"], [/^(help|feedback)/, "help"], [/^autopilot/, "spark"]];
+const KIND = [[/^messages/, "chat"], [/^(fees|approvals|finance|expenses)/, "wallet"], [/^(results|exams|reviews|progress)/, "clipboard"], [/^(schedule|calendar|classes)/, "calendar"], [/^(attendance)/, "checks"], [/^(materials|papers)/, "book"], [/^(enquiries|leads)/, "phone"], [/^(tickets|requests)/, "tool"], [/^(payroll|salary)/, "briefcase"], [/^(help|feedback)/, "help"], [/^autopilot/, "spark"]];
 const kindIcon = n => n.bc ? "send" : n.level === "urgent" ? "flag" : (KIND.find(([r]) => r.test(n.link || "")) || [0, "bell"])[1];
 let el = null, filter = "all";
 

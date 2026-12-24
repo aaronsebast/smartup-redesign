@@ -1,4 +1,5 @@
 /* Student portal — own classes, notes, exams and help. No fee or payment information. */
+import { papersView } from "./papers.js";
 import * as D from "../db.js";
 import { $, $$, esc, fmtDate, fmtTime, today, addDays, monthStart, ago, pct, grade, fmtStamp } from "../util.js";
 import { icon, card, empty, pill, status, stat, tabs, ring, formModal, field, sel, toast, avatarImg } from "../ui.js";
@@ -18,6 +19,7 @@ export const nav = [
     { id: "calendar", label: "Calendar", icon: "calendar" },
     { id: "schedule", label: "Class schedule", icon: "clock", badge: () => D.sessions({ batchIds: [me().batchId] }, today(), addDays(today(), 7)).filter(s => s.changed && D.sessionStatus(s) !== "done").length },
     { id: "materials", label: "Notes & materials", icon: "book" },
+    { id: "papers", label: "Question bank", icon: "file" },
     { id: "progress", label: "My progress (AI)", icon: "trend" },
     { id: "reviews", label: "Teacher reviews", icon: "chat", badge: () => D.reviewsFor(D.me.ref).filter(r => !r.seen).length },
     { id: "results", label: "Exams & results", icon: "chart", badge: () => D.examsFor([me().batchId]).filter(e => e.status === "upcoming" && e.date >= today() && e.date <= addDays(today(), 7)).length }
@@ -37,6 +39,7 @@ export function urgent() {
 }
 
 export const views = {
+  papers(el, params, ctx) { papersView(el, params, ctx); },
   home(el, params, ctx) {
     const s = me(), b = D.batch(s.batchId);
     const todays = D.sessions({ batchIds: [s.batchId] }, today(), today());

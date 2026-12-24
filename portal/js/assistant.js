@@ -140,6 +140,10 @@ function answer(raw) {
   const kid = kidFor(q);
   const batchIds = D.myBatchIds();
 
+  if (D.canSeePapers() && has(q, "question bank", "question paper", "question papers", "old paper", "old papers", "past paper", "past papers", "previous year", "previous years")) {
+    const n = D.papers().filter(p => D.db.batches.some(b => batchIds.includes(b.id) && b.cls === p.cls && b.board === p.board)).length;
+    return { html: `<p>Old question papers are in the <b>question bank</b>, by class, exam and year. ${n ? `There ${n === 1 ? "is 1 paper" : `are ${n} papers`} for ${role === "admin" ? "your classes" : role === "staff" ? "the classes you teach" : role === "parent" ? "your child's class" : "your class"}.` : ""}</p>`, acts: [{ label: "Open question bank", go: "papers" }] };
+  }
   { const a = brainAnswer(raw, q); if (a) return a; }
   if (role === "admin" || (role === "staff" && D.deptOf() !== "teaching")) { const a = opsAnswer(q); if (a) return a; }
   if (role === "admin") { const a = adminAnswer(q); if (a) return a; }

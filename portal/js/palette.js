@@ -34,6 +34,7 @@ function build(nav, go, refresh) {
   if (admin || dept === "marketing") D.leadsForMe().forEach(l => add("Enquiries", l.name, `${l.interest || ""}, ${l.phone}`, "phone", async () => (await import("./views/ops.js")).openLead(l.id, refresh)));
   if (admin || (role === "staff" && !teacher)) D.ticketsForMe().forEach(t => add("Requests", t.title, `${D.REQ_DEPTS[D.tdept(t)]}, ${D.TICKET_STATUS[t.status]}`, "tool", async () => (await import("./views/ops.js")).openTicket(t.id, refresh)));
   if (role === "parent" || role === "student" || teacher) D.db.materials.filter(m => D.myBatchIds().includes(m.batchId)).forEach(m => add("Notes", m.title, `${m.subject}${m.chapter ? ", " + m.chapter : ""}`, "book", () => go("materials")));
+  D.papers().forEach(p => add("Question papers", D.paperName(p), D.paperClass(p), "file", async () => (await import("./views/papers.js")).paperSheet(p.id, refresh), { more: "question bank previous year" }));
   return out;
 }
 /** Best matches first: starts with, then a word starts with, then contains; every typed word must match. */
@@ -53,7 +54,7 @@ export function openPalette({ nav, go, refresh }) {
   const list = build(nav, go, refresh), prev = document.activeElement;
   const el = document.createElement("div");
   el.className = "pal"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Search the portal");
-  el.innerHTML = `<div class="pal__bg"></div><div class="pal__c"><label class="pal__q">${icon("search")}<input id="palQ" autocomplete="off" spellcheck="false" placeholder="${D.me.role === "admin" ? "Search people, classes, invoices, or type what you want to do" : "Search pages, exams, notes or actions"}" role="combobox" aria-expanded="true" aria-controls="palL" aria-label="Search"><kbd>Esc</kbd></label><div class="pal__l" id="palL" role="listbox"></div><div class="pal__f"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span></div></div>`;
+  el.innerHTML = `<div class="pal__bg"></div><div class="pal__c"><label class="pal__q">${icon("search")}<input id="palQ" autocomplete="off" spellcheck="false" placeholder="${D.me.role === "admin" ? "Search people, classes, invoices, or type what you want to do" : "Search pages, exams, notes or actions"}" role="combobox" aria-expanded="true" aria-controls="palL" aria-label="Search"><button type="button" class="icon-btn pal__x" aria-label="Close search">${icon("x")}</button></label><div class="pal__l" id="palL" role="listbox"></div><div class="pal__f"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span></div></div>`;
   document.body.append(el); document.body.classList.add("has-modal");
   requestAnimationFrame(() => el.classList.add("in"));
   const inp = $("#palQ", el), box = $("#palL", el);
@@ -88,5 +89,6 @@ export function openPalette({ nav, go, refresh }) {
   box.addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) pick(+b.dataset.i); });
   box.addEventListener("pointermove", e => { const b = e.target.closest("[data-i]"); if (b && +b.dataset.i !== at) { at = +b.dataset.i; sel(); } });
   $(".pal__bg", el).onclick = close;
+  $(".pal__x", el).onclick = e => { e.preventDefault(); close(); };
   draw(); inp.focus();
 }

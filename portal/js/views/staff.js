@@ -1,4 +1,5 @@
 /* Staff (teacher) portal. Teachers work only with the classes they teach. */
+import { papersView } from "./papers.js";
 import * as D from "../db.js";
 import { heroize as _hero } from "../ui.js";
 import { $, $$, esc, fmtDate, fmtTime, fmtMonth, today, addDays, monthStart, addMonths, ago, money, pct, grade, fmtStamp, monthKey, dow, toMin, isURL } from "../util.js";
@@ -40,6 +41,7 @@ export const nav = [
   { group: "Teaching", items: [
     { id: "send", label: "Send a message", icon: "send" },
     { id: "materials", label: "Upload materials", icon: "upload" },
+    { id: "papers", label: "Question bank", icon: "file" },
     { id: "notices", label: "Notices", icon: "bell" },
     { id: "feedback", label: "Class feedback", icon: "star" },
     { id: "help", label: "Student questions", icon: "help", badge: () => openAssist().length },
@@ -244,6 +246,7 @@ export { invStatus };
 
 /* =============================== views =============================== */
 export const views = {
+  papers(el, params, ctx) { papersView(el, params, ctx); },
   home(el, params, ctx) {
     const t = T();
     const todays = D.sessions({ staffId: t.id }, today(), today());
@@ -563,7 +566,7 @@ export function noticeModal(batchIds, after, all = false, n = null) {
     title: n ? "Edit notice" : "New notice", submitLabel: n ? "Save changes" : "Publish",
     fields: `${field("Title", `<input name="title" required maxlength="120" value="${esc(n?.title || "")}">`)}${field("Details", `<textarea name="body" maxlength="1500" rows="5">${esc(n?.body || "")}</textarea>`)}
       <div class="row">${field("Importance", sel("level", [["info", "Normal"], ["urgent", all ? "Urgent, opens full screen" : "Urgent, highlighted in red"]], n?.level || "info"))}${field("Show until", `<input type="date" name="until" value="${n ? n.until || "" : addDays(today(), 7)}" ${n ? "" : `min="${today()}"`}>`)}</div>
-      ${all ? `<div class="uhint" data-uh hidden>${icon("flag")}<p>Opens over everything for 5 seconds. Then it stays in red on their home page until they confirm they have read it.</p><button type="button" class="btn btn--ghost btn--sm" data-pv>Preview</button></div>` : ""}
+      ${all ? `<div class="uhint" data-uh hidden>${icon("flag")}<p>Opens over everything for ${D.urgentSecs()} seconds. Then it stays in red on their home page until they confirm they have read it.</p><button type="button" class="btn btn--ghost btn--sm" data-pv>Preview</button></div>` : ""}
       ${field("Classes", `<div class="btns">${all ? `<label class="chk"><input type="checkbox" name="b_all" ${every || !n ? "checked" : ""}> All classes</label>` : ""}${batchIds.map(b => `<label class="chk"><input type="checkbox" name="b_${b}" ${on(n?.batchIds || [], b, !all)}> ${esc(D.batch(b).short)}</label>`).join("")}</div>`)}
       ${field("Who should see it", `<div class="btns"><label class="chk"><input type="checkbox" name="r_student" ${on(n?.roles || [], "student", true)}> Students</label><label class="chk"><input type="checkbox" name="r_parent" ${on(n?.roles || [], "parent", true)}> Parents</label>${all ? `<label class="chk"><input type="checkbox" name="r_staff" ${on(n?.roles || [], "staff", false)}> Staff</label>` : ""}</div>`)}
       ${n ? `<label class="chk"><input type="checkbox" name="again"><span>Send it again to everyone as new</span></label>` : ""}`,

@@ -1,4 +1,5 @@
 /* Parent portal — sees only their own child's records. */
+import { papersView } from "./papers.js";
 import * as D from "../db.js";
 import { $, $$, esc, fmtDate, fmtTime, today, addDays, monthStart, ago, money, pct, grade, fmtStamp, monthKey } from "../util.js";
 import { icon, card, empty, pill, status, stat, tabs, table, wireTables, ring, modal, formModal, field, sel, toast, avatarImg, printDoc, confirm1 } from "../ui.js";
@@ -23,7 +24,8 @@ export const nav = [
     { id: "progress", label: "Progress report (AI)", icon: "trend" },
     { id: "reviews", label: "Teacher reviews", icon: "chat", badge: () => D.myStudents().reduce((a, k) => a + D.reviewsFor(k.id).filter(r => !r.seen).length, 0) },
     { id: "results", label: "Exams & results", icon: "chart" },
-    { id: "materials", label: "Study materials", icon: "book" }
+    { id: "materials", label: "Study materials", icon: "book" },
+    { id: "papers", label: "Question bank", icon: "file" }
   ] },
   { group: "Fees & contact", items: [
     { id: "fees", label: "Fees & receipts", icon: "wallet", badge: () => D.invoicesFor(kidIds()).filter(i => invStatus(i) === "overdue").length, urgent: () => true },
@@ -44,6 +46,7 @@ function contacts() {
 }
 
 export const views = {
+  papers(el, params, ctx) { papersView(el, params, ctx); },
   home(el, params, ctx) {
     const s = child(params);
     if (!s) { el.innerHTML = card("", empty("No active student is linked to this account. Please contact the office.")); return; }

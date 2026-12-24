@@ -79,10 +79,12 @@ export function toast(msg, type = "ok", ms = 4200) {
   const t = document.createElement("div");
   t.className = `toast toast--${type}`;
   t.style.setProperty("--ms", ms + "ms");
-  t.innerHTML = `${icon(type === "err" ? "alert" : type === "urgent" ? "flag" : type === "info" ? "bell" : "check")}<span>${esc(msg)}</span>`;
+  t.innerHTML = `${icon(type === "err" ? "alert" : type === "urgent" ? "flag" : type === "info" ? "bell" : "check")}<span>${esc(msg)}</span><button type="button" class="toast__x" aria-label="Close message">${icon("x")}</button>`;
   box.appendChild(t);
+  const bye = () => { t.classList.remove("in"); setTimeout(() => t.remove(), 300); };
+  $(".toast__x", t).onclick = bye;
   requestAnimationFrame(() => t.classList.add("in"));
-  setTimeout(() => { t.classList.remove("in"); setTimeout(() => t.remove(), 300); }, ms);
+  setTimeout(bye, ms);
 }
 
 /* ---------------- modal ---------------- */
@@ -354,6 +356,15 @@ export async function openFile(id, fallbackName = "file") {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+/** Save an uploaded file under a readable name. */
+export async function saveFile(id, name) {
+  const rec = await getFile(id);
+  if (!rec) { toast("This file was uploaded on another device. In the live portal it is stored on the server and opens everywhere.", "info", 6000); return false; }
+  const type = ACCEPT.split(",").includes(rec.type) && (await sniff(rec.blob)) === rec.type ? rec.type : "application/octet-stream";
+  const ext = { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }[type] || "bin";
+  download(`${fileSafe(name)}.${ext}`, new Blob([rec.blob], { type }));
+  return true;
+}
 export const fileSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 
 /** Printable document (invoice, receipt, report card, payslip) shown inside the page — no pop-ups,
@@ -365,12 +376,19 @@ const DOC_CSS = `body{font:14px/1.55 system-ui,"Segoe UI",sans-serif;color:#1712
   .muted{color:#655b7a}.stamp{display:inline-block;border:2px solid #1f7a47;color:#1f7a47;padding:4px 12px;border-radius:8px;font-weight:700;transform:rotate(-4deg)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}
   @media (max-width:560px){main{margin:0;border-radius:0;padding:20px 16px}.grid{grid-template-columns:1fr}th,td{padding:6px}}
   @media print{body{background:#fff}main{box-shadow:none;margin:0}}`;
-const fileSafe = t => String(t).replace(/[·•–—]/g, "-").replace(/[^\w .()-]+/g, "-").replace(/\s*-\s*/g, " - ").replace(/\s+/g, " ").trim().slice(0, 80) || "document";
-export function printDoc(title, inner) {
-  document.querySelector(".docv")?.remove();
+const fileSafe = t => String(t).replace(/[·•–—]/g, "-").replace(/[^\w .()-]+/g, "-").replace(/(\d)-(?=\d)/g, "$1~").replace(/\s*-\s*/g, " - ").replace(/~/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "document";
+function docMarkup(title, inner) {
   const logo = new URL("../assets/img/smartup-logo.png", location.href).href;
   const docHtml = `<div class="hd"><div style="display:flex;gap:12px;align-items:center"><img src="${logo}" alt=""><div><h1>${esc(centre.name)}</h1><div class="muted">${esc([[centre.branch, centre.city].filter(Boolean).join(", "), centre.phone, "smartupedu.in"].filter(Boolean).join(" · "))}</div></div></div><div class="k">${esc(title)}</div></div>
   ${inner}<p class="muted" style="margin-top:28px;font-size:12px">Computer-generated document from the Smart Up portal.</p>`;
+  return docHtml;
+}
+const PDF_CSS = ".pdfsrc .grid{grid-template-columns:1fr 1fr!important}.pdfsrc th,.pdfsrc td{padding:8px 10px!important}.pdfsrc{font-size:14px!important}";
+/** The same document, saved straight away as a PDF. */
+export async function savePdf(title, inner) { const { htmlToPdf } = await import("./pdf.js"); download(`${fileSafe(title)}.pdf`, await htmlToPdf(docMarkup(title, inner), PDF_CSS, title)); }
+export function printDoc(title, inner) {
+  document.querySelector(".docv")?.remove();
+  const docHtml = docMarkup(title, inner);
   const v = document.createElement("div");
   v.className = "docv"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", title);
   v.innerHTML = `<div class="docv__bar"><button type="button" class="btn btn--ghost btn--sm" data-close aria-label="Close">${icon("x")} Close</button><b>${esc(title)}</b>
@@ -383,7 +401,7 @@ export function printDoc(title, inner) {
   v.querySelector("[data-print]").onclick = () => { document.body.classList.add("printing"); const done = () => { document.body.classList.remove("printing"); window.removeEventListener("afterprint", done); }; window.addEventListener("afterprint", done); setTimeout(() => window.print(), 50); };
   v.querySelector("[data-dl]").onclick = async e => {
     const btn = e.currentTarget; btn.disabled = true; btn.classList.add("busy");
-    try { const { htmlToPdf } = await import("./pdf.js"); download(`${fileSafe(title)}.pdf`, await htmlToPdf(docHtml, ".pdfsrc .grid{grid-template-columns:1fr 1fr!important}.pdfsrc th,.pdfsrc td{padding:8px 10px!important}.pdfsrc{font-size:14px!important}", title)); }
+    try { const { htmlToPdf } = await import("./pdf.js"); download(`${fileSafe(title)}.pdf`, await htmlToPdf(docHtml, PDF_CSS, title)); }
     catch (ex) { console.warn(ex); download(`${fileSafe(title)}.html`, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${DOC_CSS}</style></head><body><main>${docHtml}</main></body></html>`, "text/html"); }
     finally { btn.disabled = false; btn.classList.remove("busy"); }
   };
@@ -433,6 +451,8 @@ export function popover(anchor, html, onMount) {
   popOpen = { el, anchor, close };
   addEventListener("pointerdown", out, true); addEventListener("keydown", key, true);
   requestAnimationFrame(() => el.classList.add("in"));
+  const x = document.createElement("button"); x.type = "button"; x.className = "icon-btn pop__x"; x.setAttribute("aria-label", "Close"); x.innerHTML = icon("x"); x.onclick = () => { close(); anchor.focus?.(); };
+  el.append(x);
   onMount?.(el, close); $("a,button", el)?.focus({ preventScroll: true });
   return close;
 }
