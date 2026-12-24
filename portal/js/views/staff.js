@@ -54,7 +54,7 @@ export const nav = [
 
 export function urgent() {
   const out = [];
-  D.myNotifications().filter(n => !n.read && n.level === "urgent").slice(0, 2).forEach(n => out.push({ title: n.text, go: n.link }));
+  D.myNotifications().filter(n => !n.read && n.level === "urgent" && !D.isUrgentNote(n)).slice(0, 2).forEach(n => out.push({ title: n.text, go: n.link }));
   const late = unmarked().filter(u => u.date < today());
   if (late.length) out.push({ title: `Attendance not marked for ${late.length} past class day${late.length > 1 ? "s" : ""}`, text: late.map(u => `${D.batch(u.batchId).short} · ${fmtDate(u.date, { noYear: true })}`).join(", "), go: "attendance" });
   return out;
@@ -557,19 +557,31 @@ export function contactAdmin(ctx) {
     submit(d) { if (!d.subject.trim()) throw new Error("Add a subject."); D.newThread({ role: "admin", ref: "a1" }, d.subject, d.text, d.priority); toast(d.priority === "urgent" ? "Urgent request sent to admin." : "Message sent to admin."); ctx?.refresh?.(); }
   });
 }
-export function noticeModal(batchIds, after, all = false) {
+export function noticeModal(batchIds, after, all = false, n = null) {
+  const on = (list, x, d) => (n ? list.includes(x) : d) ? "checked" : "", every = n?.batchIds.includes("all");
   formModal({
-    title: "New notice", submitLabel: "Publish",
-    fields: `${field("Title", `<input name="title" required maxlength="120">`)}${field("Details", `<textarea name="body" maxlength="800"></textarea>`)}
-      <div class="row">${field("Importance", sel("level", [["info", "Normal"], ["urgent", "Urgent — highlight in red"]]))}${field("Show until", `<input type="date" name="until" value="${addDays(today(), 7)}" min="${today()}">`)}</div>
-      ${field("Classes", `<div class="btns">${all ? `<label class="chk"><input type="checkbox" name="b_all"> All classes</label>` : ""}${batchIds.map(b => `<label class="chk"><input type="checkbox" name="b_${b}" checked> ${esc(D.batch(b).short)}</label>`).join("")}</div>`)}
-      ${field("Audience", `<div class="btns"><label class="chk"><input type="checkbox" name="r_student" checked> Students</label><label class="chk"><input type="checkbox" name="r_parent" checked> Parents</label></div>`)}`,
+    title: n ? "Edit notice" : "New notice", submitLabel: n ? "Save changes" : "Publish",
+    fields: `${field("Title", `<input name="title" required maxlength="120" value="${esc(n?.title || "")}">`)}${field("Details", `<textarea name="body" maxlength="1500" rows="5">${esc(n?.body || "")}</textarea>`)}
+      <div class="row">${field("Importance", sel("level", [["info", "Normal"], ["urgent", all ? "Urgent, opens full screen" : "Urgent, highlighted in red"]], n?.level || "info"))}${field("Show until", `<input type="date" name="until" value="${n ? n.until || "" : addDays(today(), 7)}" ${n ? "" : `min="${today()}"`}>`)}</div>
+      ${all ? `<div class="uhint" data-uh hidden>${icon("flag")}<p>Opens over everything for 5 seconds. Then it stays in red on their home page until they confirm they have read it.</p><button type="button" class="btn btn--ghost btn--sm" data-pv>Preview</button></div>` : ""}
+      ${field("Classes", `<div class="btns">${all ? `<label class="chk"><input type="checkbox" name="b_all" ${every || !n ? "checked" : ""}> All classes</label>` : ""}${batchIds.map(b => `<label class="chk"><input type="checkbox" name="b_${b}" ${on(n?.batchIds || [], b, !all)}> ${esc(D.batch(b).short)}</label>`).join("")}</div>`)}
+      ${field("Who should see it", `<div class="btns"><label class="chk"><input type="checkbox" name="r_student" ${on(n?.roles || [], "student", true)}> Students</label><label class="chk"><input type="checkbox" name="r_parent" ${on(n?.roles || [], "parent", true)}> Parents</label>${all ? `<label class="chk"><input type="checkbox" name="r_staff" ${on(n?.roles || [], "staff", false)}> Staff</label>` : ""}</div>`)}
+      ${n ? `<label class="chk"><input type="checkbox" name="again"><span>Send it again to everyone as new</span></label>` : ""}`,
+    onMount(m) {
+      const f = $("#mf", m), box = $("[data-uh]", m); if (!all) return;
+      const sync = () => { box.hidden = f.level.value !== "urgent"; }; f.level.onchange = sync; sync();
+      const each = $$("[name^=b_]:not([name=b_all])", f), al = f.b_all, tie = () => each.forEach(c => { c.disabled = al.checked; if (al.checked) c.checked = false; }); al.onchange = tie; tie();
+      $("[data-pv]", m).onclick = async () => (await import("../urgent.js")).previewUrgent({ title: f.title.value, text: f.body.value });
+      if (n) $(".mdl__foot", m).insertAdjacentHTML("afterbegin", `<button type="button" class="btn btn--ghost btn--lefty" style="color:var(--bad)" data-del>${icon("trash")} Remove</button>`);
+      $("[data-del]", m) && ($("[data-del]", m).onclick = () => { D.deleteNotice(n.id); toast("Notice removed."); $("[data-close]", m).click(); after?.(); });
+    },
     submit(d) {
       const ids = d.b_all ? ["all"] : batchIds.filter(b => d["b_" + b]);
-      const roles = ["student", "parent"].filter(r => d["r_" + r]);
-      if (!ids.length) throw new Error("Choose at least one class."); if (!roles.length) throw new Error("Choose students and/or parents.");
-      D.createNotice({ title: d.title.trim(), body: d.body.trim(), level: d.level, until: d.until, batchIds: ids, roles });
-      toast("Notice published."); after?.();
+      const roles = ["student", "parent", "staff"].filter(r => d["r_" + r]);
+      if (!ids.length) throw new Error("Choose at least one class."); if (!roles.length) throw new Error("Choose who should see it.");
+      const v = { title: d.title.trim(), body: d.body.trim(), level: d.level, until: d.until, batchIds: ids, roles };
+      if (n) D.updateNotice(n.id, v, !!d.again); else D.createNotice(v);
+      toast(n ? "Notice changed." : "Notice published."); after?.();
     }
   });
 }

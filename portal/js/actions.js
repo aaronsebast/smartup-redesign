@@ -9,6 +9,8 @@ const S = () => import("./views/staff.js"), A = () => import("./views/admin.js")
 export function actionsFor(go, refresh) {
   const role = D.me.role, dept = D.deptOf();
   if (role === "admin") return [
+    { id: "urg", label: "Send an urgent notice", hint: "Opens full screen for 5 seconds", icon: "flag", run: () => go("send", { to: "everyone", level: "urgent" }) },
+    { id: "edit", label: "Edit any record", hint: "People, fees, exams, everything", icon: "edit", run: () => go("edit") },
     { id: "msg", label: "Message a group", hint: "Class, team or everyone", icon: "send", run: () => go("send") },
     { id: "adm", label: "New admission", hint: "Student and parent accounts", icon: "user", run: async () => (await S()).admissionModal(all(), refresh) },
     { id: "notice", label: "Post a notice", hint: "Shown on home pages", icon: "bell", run: async () => (await S()).noticeModal(all(), refresh, true) },

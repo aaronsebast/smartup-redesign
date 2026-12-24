@@ -34,8 +34,8 @@ export const nav = [
 ];
 
 export function urgent() {
-  const out = D.noticesForMe().filter(n => n.level === "urgent").map(n => ({ title: n.title, text: n.body, go: "notices" }));
-  D.myNotifications().filter(n => !n.read && n.level === "urgent").slice(0, 2).forEach(n => out.push({ title: n.text, go: n.link }));
+  const out = D.noticesForMe().filter(n => n.level === "urgent" && n.by.role !== "admin").map(n => ({ title: n.title, text: n.body, go: "notices" }));
+  D.myNotifications().filter(n => !n.read && n.level === "urgent" && !D.isUrgentNote(n)).slice(0, 2).forEach(n => out.push({ title: n.text, go: n.link }));
   return out;
 }
 

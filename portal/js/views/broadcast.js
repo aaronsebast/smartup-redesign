@@ -3,8 +3,9 @@
    then "Open in my e-mail app" fills the same message into the sender's own e-mail program. */
 import * as D from "../db.js";
 import { $, $$, esc, ago, fmtStamp } from "../util.js";
-import { icon, card, empty, pill, toast, modal, confirm1, avatarImg, table, wireTables } from "../ui.js";
+import { icon, card, empty, pill, toast, modal, formModal, field, sel, confirm1, avatarImg, table, wireTables } from "../ui.js";
 import { head } from "./shared.js";
+import { previewUrgent } from "../urgent.js";
 
 const WHO_ICON = { families: "users", students: "user", parents: "users", batch: "calendar", overdue: "wallet", dept: "briefcase", staff: "briefcase", person: "user", everyone: "megaphone" };
 const TEMPLATES = [
@@ -43,6 +44,7 @@ export function broadcastView(el, params, ctx) {
       <label class="fld"><span class="fld__l">Message</span><textarea name="text" rows="7" maxlength="1500" required></textarea></label>
       <div class="row"><fieldset><legend class="fld__l">Importance</legend><div class="seg" role="radiogroup"><button type="button" role="radio" data-lv="info" class="on">Normal</button><button type="button" role="radio" data-lv="urgent">Urgent</button></div></fieldset>
         <fieldset><legend class="fld__l">When</legend><div class="seg" role="radiogroup"><button type="button" role="radio" data-wh="now" class="on">Send now</button><button type="button" role="radio" data-wh="later">Choose a time</button></div><input type="datetime-local" name="at" style="margin-top:8px" hidden aria-label="Send at"></fieldset></div>
+      ${isAdmin ? `<div class="uhint" id="bcU" hidden>${icon("flag")}<p>Opens over everything for 5 seconds. Then it stays in red on their home page until they confirm they have read it.</p><button type="button" class="btn btn--ghost btn--sm" data-pv>Preview</button></div>` : ""}
       <p class="form__err" role="alert" hidden></p>
       <div class="snd__go"><div id="bcN"></div><button class="btn btn--primary btn--lg">${icon("send")} <span>Send message</span></button></div>
     </div></form>
@@ -79,7 +81,10 @@ export function broadcastView(el, params, ctx) {
   };
   $$("[data-k]", el).forEach(b => b.onclick = () => { if (T.kind !== b.dataset.k) { T.kind = b.dataset.k; T.ids = []; } pick(); });
   $$("[data-t]", el).forEach(b => b.onclick = () => { const t = TEMPLATES[+b.dataset.t]; f.title.value = t[1]; f.text.value = t[2]; preview(); f.text.focus(); const i = t[2].indexOf("["); if (i >= 0) f.text.setSelectionRange(i, t[2].indexOf("]") + 1); });
-  $$("[data-lv]", el).forEach(b => b.onclick = () => { level = b.dataset.lv; $$("[data-lv]", el).forEach(x => x.classList.toggle("on", x === b)); preview(); });
+  const setLevel = v => { level = v; $$("[data-lv]", el).forEach(x => { x.classList.toggle("on", x.dataset.lv === v); x.setAttribute("aria-checked", x.dataset.lv === v); }); if (isAdmin) $("#bcU", el).hidden = v !== "urgent"; preview(); };
+  $$("[data-lv]", el).forEach(b => b.onclick = () => setLevel(b.dataset.lv));
+  if (isAdmin) $("[data-pv]", el).onclick = () => previewUrgent({ title: f.title.value, text: f.text.value });
+  if (params.level === "urgent") setLevel("urgent");
   $$("[data-wh]", el).forEach(b => b.onclick = () => { later = b.dataset.wh === "later"; $$("[data-wh]", el).forEach(x => x.classList.toggle("on", x === b)); f.at.hidden = !later; $(".snd__go .btn span", el).textContent = later ? "Schedule message" : "Send message"; if (later && !f.at.value) { const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); f.at.value = new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); } });
   f.oninput = preview;
   f.onsubmit = async e => {
@@ -87,19 +92,31 @@ export function broadcastView(el, params, ctx) {
     try {
       if (/\[[a-z]+\]/i.test(f.title.value + f.text.value)) throw new Error("Fill in the parts in [brackets] first.");
       const n = D.recipients(target()).length;
-      if (n > 20 && !(await confirm1(later ? "Schedule this message?" : "Send this message?", `<b>${n} people</b> will get “${esc(f.title.value.trim())}”.`, later ? "Schedule message" : "Send message"))) return;
+      if ((n > 20 || (isAdmin && level === "urgent")) && !(await confirm1(later ? "Schedule this message?" : "Send this message?", `<b>${n} ${n === 1 ? "person" : "people"}</b> will get “${esc(f.title.value.trim())}”.${isAdmin && level === "urgent" ? " It opens full screen for each of them." : ""}`, later ? "Schedule message" : "Send message"))) return;
       const b = D.sendBroadcast({ title: f.title.value, text: f.text.value, level, target: target(), sendAt: later ? new Date(f.at.value).getTime() : 0 });
       toast(b.status === "sent" ? `Sent to ${b.to} ${b.to === 1 ? "person" : "people"}.` : `Scheduled for ${fmtStamp(b.sendAt)}.`);
-      f.reset(); preview(); history();
+      f.reset(); setLevel("info"); history();
     } catch (x) { err.textContent = x.message; err.hidden = false; }
   };
   const history = () => {
     const L = D.broadcastsForMe().slice(0, 12);
-    $("#bcH", el).innerHTML = card("Sent and scheduled", L.length ? `<ul class="sent">${L.map(b => { const r = readCount(b), p = b.to ? Math.round((r / b.to) * 100) : 0; return `<li><button type="button" data-b="${b.id}"><b>${esc(b.title)}${b.level === "urgent" ? " " + pill("Urgent", "urgent") : ""}</b><small>${esc(D.audienceLabel(b.target))}, ${b.status === "sent" ? ago(b.sentAt) : "goes out " + fmtStamp(b.sendAt)}</small>${b.status === "sent" ? `<span class="sent__r"><i style="--w:${p}%"></i></span><small>${r} of ${b.to} read</small>` : pill("Scheduled", "info")}</button></li>`; }).join("")}</ul>` : empty("Messages you send will be listed here, with how many people have read them.", "send"));
+    $("#bcH", el).innerHTML = card("Sent and scheduled", L.length ? `<ul class="sent">${L.map(b => { const r = readCount(b), p = b.to ? Math.round((r / b.to) * 100) : 0; return `<li><button type="button" data-b="${b.id}"><b>${esc(b.title)}${b.level === "urgent" ? " " + pill("Urgent", "urgent") : ""}</b><small>${esc(D.audienceLabel(b.target))}, ${b.status === "sent" ? ago(b.sentAt) : "goes out " + fmtStamp(b.sendAt)}</small>${b.status === "sent" ? `<span class="sent__r"><i style="--w:${p}%"></i></span><small>${r} of ${b.to} read${b.level === "urgent" && b.by.role === "admin" ? `, opened full screen for ${Object.keys(b.seen || {}).length}` : ""}</small>` : pill("Scheduled", "info")}</button></li>`; }).join("")}</ul>` : empty("Messages you send will be listed here, with how many people have read them.", "send"));
     $$("[data-b]", el).forEach(x => x.onclick = () => detail(x.dataset.b, history));
   };
   pick(); preview(); history();
   ctx.own(history); // live read counts without disturbing what is being typed
+}
+/** Correct a message that was sent or is waiting to go out. */
+export function editBroadcast(id, after) {
+  const b = D.broadcast(id); if (!b) return;
+  const wait = b.status === "scheduled", at = wait ? new Date(b.sendAt - new Date(b.sendAt).getTimezoneOffset() * 60e3).toISOString().slice(0, 16) : "";
+  formModal({
+    title: "Edit message", kicker: D.audienceLabel(b.target), submitLabel: "Save changes",
+    note: wait ? "" : "People who already have it will see the corrected text when they open it.",
+    fields: `${field("Subject", `<input name="title" maxlength="100" required value="${esc(b.title)}">`)}${field("Message", `<textarea name="text" rows="8" maxlength="1500" required>${esc(b.text)}</textarea>`)}<div class="row">${field("Importance", sel("level", [["info", "Normal"], ["urgent", "Urgent"]], b.level))}${wait ? field("Goes out", `<input type="datetime-local" name="at" value="${at}">`) : ""}</div>${wait ? "" : `<label class="chk"><input type="checkbox" name="again"><span>Send it again to everyone as new</span></label>`}`,
+    onMount(m) { $(".mdl__foot", m).insertAdjacentHTML("afterbegin", `<button type="button" class="btn btn--ghost btn--lefty" style="color:var(--bad)" data-del>${icon("trash")} Delete</button>`); $("[data-del]", m).onclick = async () => { if (await confirm1("Delete this message?", "It disappears from everyone's notifications.", "Delete", true)) { D.deleteBroadcast(id); toast("Message deleted."); $("[data-close]", m).click(); after?.(); } }; },
+    submit(d) { D.updateBroadcast(id, { title: d.title, text: d.text, level: d.level, sendAt: d.at ? new Date(d.at).getTime() : 0 }, !!d.again); toast(d.again ? "Changed and sent again." : "Message changed."); after?.(); }
+  });
 }
 function detail(id, after) {
   const b = D.broadcast(id); if (!b) return;
@@ -107,9 +124,10 @@ function detail(id, after) {
   modal({
     title: b.title, kicker: `${D.nameOf(b.by)}, ${fmtStamp(b.sentAt || b.sendAt)}`, wide: b.status === "sent",
     body: `<div class="letter">${esc(b.text)}</div>${b.status === "sent" ? table([{ l: "Name", r: r => `<b>${esc(D.nameOf(r))}</b>` }, { l: "Role", r: r => esc(r.role[0].toUpperCase() + r.role.slice(1)) }, { l: "Read", r: r => rd[`${r.role}|${r.ref}`] ? `${pill("Read", "ok")} <small class="muted">${ago(rd[`${r.role}|${r.ref}`])}</small>` : pill("Not yet") }], to.sort((x, y) => !!rd[`${y.role}|${y.ref}`] - !!rd[`${x.role}|${x.ref}`]), { searchable: true, dense: true, csv: "message-readers" }) : `<p class="note">This goes out at the chosen time while the portal is open on any screen at the office.</p>`}`,
-    foot: `${b.status === "sent" ? `<button class="btn btn--ghost" data-mail>${icon("send")} Open in my e-mail app</button>` : `<button class="btn btn--danger" data-cancel>Cancel this message</button>`}<button class="btn btn--primary" data-close>Close</button>`,
+    foot: `${b.status === "sent" ? `<button class="btn btn--ghost" data-mail>${icon("send")} Open in my e-mail app</button>` : `<button class="btn btn--danger" data-cancel>Cancel this message</button>`}${D.me.role === "admin" ? `<button class="btn btn--ghost" data-edb>${icon("edit")} Edit</button>` : ""}<button class="btn btn--primary" data-close>Close</button>`,
     onMount(m, close) {
       wireTables(m);
+      $("[data-edb]", m) && ($("[data-edb]", m).onclick = () => { close(); editBroadcast(b.id, after); });
       $("[data-mail]", m) && ($("[data-mail]", m).onclick = () => mailApp(b));
       $("[data-cancel]", m) && ($("[data-cancel]", m).onclick = () => { try { D.cancelBroadcast(b.id); toast("Message cancelled."); close(); after(); } catch (e) { toast(e.message, "err"); } });
     }

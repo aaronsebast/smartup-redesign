@@ -31,7 +31,7 @@ export const nav = [
   ] }
 ];
 export function urgent() {
-  const out = D.myNotifications().filter(n => !n.read && n.level === "urgent").slice(0, 2).map(n => ({ title: n.text, go: n.link }));
+  const out = D.myNotifications().filter(n => !n.read && n.level === "urgent" && !D.isUrgentNote(n)).slice(0, 2).map(n => ({ title: n.text, go: n.link }));
   const back = D.db.payslips.filter(p => p.status === "rejected");
   if (back.length) out.push({ title: `${back.length} payslip${back.length > 1 ? "s were" : " was"} sent back by the admin`, text: back.map(p => `${D.staff(p.staffId)?.name}: ${p.rejectNote}`).join(" · "), go: "payroll" });
   return out;

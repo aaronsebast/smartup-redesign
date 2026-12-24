@@ -305,9 +305,10 @@ export function newMessage(contacts, allowPriority, done, preset = {}) {
 }
 
 /* ---------------- notices ---------------- */
+const heard = n => { const a = Object.keys(n.ack || {}).length, s = Object.keys(n.seen || {}).length; return D.me.role === "admin" && n.level === "urgent" && n.by.role === "admin" ? `<small>Opened full screen for ${s} ${s === 1 ? "person" : "people"}, ${a} confirmed</small>` : ""; };
 export function noticeList(list, { canDelete = false } = {}) {
   if (!list.length) return empty("No notices right now.", "bell");
-  return `<ul class="list">${list.map(n => `<li style="align-items:flex-start"><span class="stat__i" style="${n.level === "urgent" ? "background:var(--bad);color:#fff" : ""}">${icon(n.level === "urgent" ? "flag" : "bell")}</span><div class="list__main"><b>${n.level === "urgent" ? pill("Urgent", "urgent") + " " : ""}${esc(n.title)}</b><small>${esc(n.body || "")}</small><small>${esc(D.nameOf(n.by))} · ${ago(n.at)}${n.batchIds ? " · " + (n.batchIds.includes("all") ? "All classes" : n.batchIds.map(b => esc(D.batch(b)?.short)).join(", ")) : ""}</small></div>${canDelete && (D.me.role === "admin" || n.by.ref === D.me.ref) ? `<button class="icon-btn" data-dn="${n.id}" aria-label="Remove notice">${icon("trash")}</button>` : ""}</li>`).join("")}</ul>`;
+  return `<ul class="list">${list.map(n => `<li style="align-items:flex-start"><span class="stat__i" style="${n.level === "urgent" ? "background:var(--bad);color:#fff" : ""}">${icon(n.level === "urgent" ? "flag" : "bell")}</span><div class="list__main"><b>${n.level === "urgent" ? pill("Urgent", "urgent") + " " : ""}${esc(n.title)}</b><small>${esc(n.body || "")}</small><small>${esc(D.nameOf(n.by))} · ${ago(n.at)}${n.batchIds ? " · " + (n.batchIds.includes("all") ? "All classes" : n.batchIds.map(b => esc(D.batch(b)?.short)).join(", ")) : ""}</small>${heard(n)}</div>${canDelete && D.me.role === "admin" ? `<button class="icon-btn" data-en="${n.id}" aria-label="Edit notice">${icon("edit")}</button>` : ""}${canDelete && (D.me.role === "admin" || n.by.ref === D.me.ref) ? `<button class="icon-btn" data-dn="${n.id}" aria-label="Remove notice">${icon("trash")}</button>` : ""}</li>`).join("")}</ul>`;
 }
 
 /* ---------------- profile & settings ---------------- */

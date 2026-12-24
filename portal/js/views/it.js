@@ -26,7 +26,7 @@ export const nav = [
   ] }
 ];
 export function urgent() {
-  const out = D.myNotifications().filter(n => !n.read && n.level === "urgent").slice(0, 2).map(n => ({ title: n.text, go: n.link }));
+  const out = D.myNotifications().filter(n => !n.read && n.level === "urgent" && !D.isUrgentNote(n)).slice(0, 2).map(n => ({ title: n.text, go: n.link }));
   const od = active().filter(D.ticketOverdue);
   if (od.length) out.push({ title: `${od.length} ticket${od.length > 1 ? "s are" : " is"} over 3 days old — escalated to admin`, text: od.map(t => t.title).join(" · "), go: "tickets" });
   return out;

@@ -5,6 +5,7 @@ import { $, $$, esc, fmtDate, fmtTime, fmtMonth, today, addDays, monthStart, mon
 import { icon, card, empty, pill, stat, tabs, table, wireTables, modal, formModal, field, sel, toast, avatarImg, confirm1, hbars } from "../ui.js";
 import { head } from "./shared.js";
 import { payslipDoc } from "./staff.js";
+const edit = async (k, id, after) => (await import("./editor.js")).editRecord(k, id, after);
 import { xlsx } from "../xlsx.js";
 
 const isAdmin = () => D.me.role === "admin";
@@ -195,7 +196,7 @@ export function openLead(id, after, justCalled = false) {
         <label class="fld"><span class="fld__l">Remarks <b class="req" data-req>* required for Pending</b></span><textarea name="remark" maxlength="500" placeholder="e.g. No answer — call back after 6 PM / Demo class booked for Saturday"></textarea></label>
         <p class="form__err" role="alert" hidden></p>
         <button class="btn btn--primary" style="width:100%">${icon("check")} Save outcome</button></form>`) : card("Outcome", `<p class="muted">${l.status === "completed" ? "This enquiry is completed." : `${esc(handler?.name || "Another team member")} is handling this enquiry.`}</p>`)}</div>
-      <div>${card("History", timeline(l.history))}${admin ? `<button class="btn btn--ghost btn--sm" data-del style="margin-top:10px;color:var(--bad)">${icon("trash")} Delete enquiry</button>` : ""}</div>
+      <div>${card("History", timeline(l.history))}${admin ? `<button class="btn btn--ghost btn--sm" data-edl style="margin-top:10px">${icon("edit")} Edit details</button> <button class="btn btn--ghost btn--sm" data-del style="margin-top:10px;color:var(--bad)">${icon("trash")} Delete enquiry</button>` : ""}</div>
     </div>`,
     onMount(m, close) {
       const done = msg => { toast(msg); close(); after?.(); };
@@ -210,6 +211,7 @@ export function openLead(id, after, justCalled = false) {
           catch (ex) { err.textContent = ex.message; err.hidden = false; f.remark.focus(); }
         };
       }
+      $("[data-edl]", m) && ($("[data-edl]", m).onclick = () => { close(); edit("leads", l.id, after); });
       $("[data-claim]", m) && ($("[data-claim]", m).onclick = () => { try { D.claimLead(l.id); done("It's yours — call when ready."); } catch (ex) { toast(ex.message, "err"); } });
       $("[data-release]", m) && ($("[data-release]", m).onclick = () => { D.releaseLead(l.id); done("Returned to the team pool."); });
       $("[data-share1]", m) && ($("[data-share1]", m).onclick = () => { D.shareLeads([l.id]); done("Sent to the marketing team."); });
@@ -303,10 +305,11 @@ export function openTicket(id, after) {
   modal({
     title: t.title, kicker: `${team} · ${D.TICKET_STATUS[t.status]} · raised ${fmtStamp(t.at)}`, wide: true,
     body: `${t.status === "returned" ? `<div class="errbox"><span class="errbox__i">${icon("flagx")}</span><div><b>${esc(D.nameOf(t.returned.by))} reported an error</b><p>“${esc(t.returned.reason)}”</p>${isAdmin() ? `<small>Choose the right team, or complete it yourself.</small><div class="btns" style="margin-top:8px">${Object.entries(D.REQ_DEPTS).map(([k, v]) => `<button class="btn btn--${k === D.tdept(t) ? "ghost" : "primary"} btn--sm" data-rr="${k}">${icon(TEAM_ICON[k] || "send")} Send to ${esc(v)}</button>`).join("")}<button class="btn btn--ghost btn--sm" data-done>${icon("check")} Complete it myself</button></div>` : `<small>An admin will decide where it goes.</small>`}</div></div>` : ""}<div class="lead__top">${t.priority === "urgent" ? pill("Urgent", "urgent") : ""} ${ticketPill(t)} ${t.claimedBy ? `<span class="muted small">Assigned to <b>${esc(D.staff(t.claimedBy)?.name)}</b></span>` : ""}</div>
-    <div class="grid g2" style="margin-top:12px"><div>${card("Request", `<p>${esc(t.detail || "—")}</p><dl class="kv" style="margin-top:10px"><dt>Raised by</dt><dd>${esc(who(t.reporter))}</dd><dt>Sent to ${esc(team)}</dt><dd>${fmtStamp(t.forwardedAt)} by ${t.forwardedBy === "ai" ? "Smart Up AI (automatic)" : esc(D.admin(t.forwardedBy)?.name || "admin")}</dd>${t.ai ? `<dt>Smart Up AI</dt><dd>${t.ai.auto ? "Sent automatically" : "Suggested " + esc(D.REQ_DEPTS[t.ai.dept] || "admin")} (${Math.round(t.ai.confidence * 100)}% sure${t.ai.reasons?.length ? " — " + esc(t.ai.reasons.join(", ")) : ""})${t.ai.auto ? "" : t.ai.followed ? " · followed" : " · admin chose another team"}</dd>` : ""}${t.resolution ? `<dt>Result</dt><dd>${esc(t.resolution)}</dd>` : ""}</dl>`)}
+    <div class="grid g2" style="margin-top:12px"><div>${card("Request", `<p>${esc(t.detail || "—")}</p>${isAdmin() ? `<button class="btn btn--ghost btn--sm" data-edt style="margin-top:10px">${icon("edit")} Edit</button>` : ""}<dl class="kv" style="margin-top:10px"><dt>Raised by</dt><dd>${esc(who(t.reporter))}</dd><dt>Sent to ${esc(team)}</dt><dd>${fmtStamp(t.forwardedAt)} by ${t.forwardedBy === "ai" ? "Smart Up AI (automatic)" : esc(D.admin(t.forwardedBy)?.name || "admin")}</dd>${t.ai ? `<dt>Smart Up AI</dt><dd>${t.ai.auto ? "Sent automatically" : "Suggested " + esc(D.REQ_DEPTS[t.ai.dept] || "admin")} (${Math.round(t.ai.confidence * 100)}% sure${t.ai.reasons?.length ? " — " + esc(t.ai.reasons.join(", ")) : ""})${t.ai.auto ? "" : t.ai.followed ? " · followed" : " · admin chose another team"}</dd>` : ""}${t.resolution ? `<dt>Result</dt><dd>${esc(t.resolution)}</dd>` : ""}</dl>`)}
       ${work && !["done", "returned"].includes(t.status) ? card("Add an update", `<form class="form" id="tn"><textarea name="remark" maxlength="500" placeholder="e.g. Part ordered, arriving tomorrow" required></textarea><p class="form__err" hidden></p><div class="btns" style="margin-top:8px">${t.status === "open" ? `<button type="button" class="btn btn--ghost" data-pick>Pick up</button>` : ""}<button class="btn btn--ghost">Save update</button><button type="button" class="btn btn--primary" data-done>${icon("check")} Complete</button></div></form><div class="errhint"><span>Not for ${esc(team)}?</span><button type="button" class="btn btn--ghost btn--sm" data-err>${icon("flagx")} Report an error</button></div>`) : ""}</div>
       <div>${card("History", timeline(t.history))}</div></div>`,
     onMount(m, close) {
+      $("[data-edt]", m) && ($("[data-edt]", m).onclick = () => { close(); edit("tickets", t.id, after); });
       const f = $("#tn", m);
       f && (f.onsubmit = e => { e.preventDefault(); try { D.noteTicket(t.id, f.remark.value); toast("Update saved."); close(); after?.(); } catch (ex) { const er = $(".form__err", f); er.textContent = ex.message; er.hidden = false; } });
       $("[data-pick]", m) && ($("[data-pick]", m).onclick = () => { D.claimTicket(t.id); toast("Picked up."); close(); after?.(); });
@@ -363,9 +366,10 @@ export function slipModal(p, after) {
       <tr><td><b>Gross</b></td><td class="r"><b>${money(p.basic + p.allowance + p.bonus)}</b></td><td><b>Net pay</b></td><td class="r"><b>${money(p.net)}</b></td></tr></tbody></table>
       ${p.note ? `<p class="note" style="margin-top:10px">${esc(p.note)}</p>` : ""}${p.rejectNote ? `<p class="note note--warn" style="margin-top:10px">Sent back: ${esc(p.rejectNote)}</p>` : ""}
       <p class="muted small" style="margin-top:10px">Prepared by ${esc(D.staff(p.preparedBy)?.name || "finance")}${p.submittedAt ? ` · sent ${fmtStamp(p.submittedAt)}` : ""}${p.approvedAt ? ` · approved by ${esc(D.admin(p.approvedBy)?.name)} ${fmtStamp(p.approvedAt)}` : ""}</p>`,
-    foot: admin && p.status === "submitted" ? `<button class="btn btn--ghost" data-back>Send back</button><button class="btn btn--primary" data-ok>${icon("check")} Approve & send</button>` : `<button class="btn btn--ghost" data-close>Close</button>${p.status === "paid" ? `<button class="btn btn--primary" data-print>${icon("print")} Print</button>` : ""}`,
+    foot: admin && p.status === "submitted" ? `<button class="btn btn--ghost" data-ep>${icon("edit")} Edit</button><button class="btn btn--ghost" data-back>Send back</button><button class="btn btn--primary" data-ok>${icon("check")} Approve & send</button>` : `<button class="btn btn--ghost" data-close>Close</button>${p.status === "paid" ? `<button class="btn btn--primary" data-print>${icon("print")} Print</button>` : ""}`,
     onMount(m, close) {
       $("[data-ok]", m) && ($("[data-ok]", m).onclick = () => { D.approvePayslips([p.id]); toast(`Approved — ${s.name} can see the payslip now.`); close(); after?.(); });
+      $("[data-ep]", m) && ($("[data-ep]", m).onclick = () => { close(); edit("payslips", p.id, after); });
       $("[data-back]", m) && ($("[data-back]", m).onclick = () => { close(); sendBack(p, after); });
       $("[data-print]", m) && ($("[data-print]", m).onclick = () => payslipDoc(p));
     }

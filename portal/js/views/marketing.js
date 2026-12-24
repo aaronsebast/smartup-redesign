@@ -27,7 +27,7 @@ export const nav = [
   ] }
 ];
 export function urgent() {
-  const out = D.myNotifications().filter(n => !n.read && n.level === "urgent").slice(0, 2).map(n => ({ title: n.text, go: n.link }));
+  const out = D.myNotifications().filter(n => !n.read && n.level === "urgent" && !D.isUrgentNote(n)).slice(0, 2).map(n => ({ title: n.text, go: n.link }));
   const od = pool().filter(l => D.leadOverdue(l) && (!l.claimedBy || l.claimedBy === D.me.ref));
   if (od.length) out.push({ title: `${od.length} enquir${od.length === 1 ? "y is" : "ies are"} pending for more than 3 days`, text: "Admins can see this. Call them today.", go: "leads?status=urgent" });
   return out;

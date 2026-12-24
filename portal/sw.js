@@ -1,7 +1,7 @@
 /* Smart Up portal — network-first service worker: always fresh online, still opens offline.
    Only the app shell is cached: same-origin GET requests for the portal's own files and the shared
    site assets. Portal data lives in localStorage/IndexedDB and is never stored here. */
-const CACHE = "smartup-portal-v6";
+const CACHE = "smartup-portal-v7";
 const SCOPE = new URL("./", self.registration.scope).pathname; // …/portal/
 const ASSETS = new URL("../assets/", self.registration.scope).pathname; // …/assets/
 const SHELL = /\.(html|js|css|webmanifest|png|webp|svg|ico|woff2?)$/i;

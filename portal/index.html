@@ -7,7 +7,7 @@
 <meta name="description" content="Smart Up portal — attendance, class schedule, results, study materials, fees and messages for parents, students, staff and the admin team." />
 <meta name="robots" content="noindex" />
 <meta name="referrer" content="strict-origin-when-cross-origin" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.open-meteo.com; media-src 'self' blob:; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" />
 <meta name="theme-color" content="#25123f" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="../assets/img/favicon-32.png" sizes="32x32" type="image/png" />
@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="../assets/css/loader.css" />
 <link rel="stylesheet" href="css/portal.css" />
 <link rel="stylesheet" href="css/pro.css" />
+<link rel="stylesheet" href="css/live.css" />
 <script src="../assets/js/boot.js"></script>
 <script src="../assets/data/syllabus.js" defer></script>
 <script src="../assets/js/owl.js" defer></script>
@@ -96,6 +97,7 @@
       </div>
     </header>
     <div class="viewas" id="viewas" hidden></div>
+    <div class="ucs" id="urgentBox" hidden></div>
     <div class="urgent" id="urgent" hidden></div>
     <button class="stale" id="stale" hidden>New updates are available — refresh this page</button>
     <main id="view" class="view" tabindex="-1"></main>

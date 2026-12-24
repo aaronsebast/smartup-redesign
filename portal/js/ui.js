@@ -358,6 +358,7 @@ export const fileSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Ma
 
 /** Printable document (invoice, receipt, report card, payslip) shown inside the page — no pop-ups,
  *  so it works on every phone and in-app browser. Print / Save as PDF, or download a copy. */
+export const centre = { name: "Smart Up", branch: "Kakkanad", city: "Kochi", phone: "+91 88919 10919" }; // kept in step with Centre details by app.js
 const DOC_CSS = `body{font:14px/1.55 system-ui,"Segoe UI",sans-serif;color:#17121f;margin:0;background:#f4f1fa}main{max-width:780px;margin:24px auto;background:#fff;padding:36px 40px;border-radius:14px;box-shadow:0 10px 30px -18px rgba(61,26,114,.4)}
   .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;border-bottom:2px solid #5f2ea8;padding-bottom:14px;margin-bottom:20px}.hd img{width:54px}.hd h1{font-size:20px;margin:0}.k{font-size:11px;letter-spacing:.12em;color:#5f2ea8;font-weight:700;text-transform:uppercase}
   table{width:100%;border-collapse:collapse;margin:12px 0}th,td{padding:8px 10px;border-bottom:1px solid #ebe6f3;text-align:left}th{background:#f6f2fc;font-size:12px;text-transform:uppercase;letter-spacing:.05em}.r{text-align:right}.tot td{font-weight:700;border-top:2px solid #17121f}
@@ -368,7 +369,7 @@ const fileSafe = t => String(t).replace(/[·•–—]/g, "-").replace(/[^\w .()
 export function printDoc(title, inner) {
   document.querySelector(".docv")?.remove();
   const logo = new URL("../assets/img/smartup-logo.png", location.href).href;
-  const docHtml = `<div class="hd"><div style="display:flex;gap:12px;align-items:center"><img src="${logo}" alt=""><div><h1>Smart Up</h1><div class="muted">Kakkanad, Kochi · +91 88919 10919 · smartupedu.in</div></div></div><div class="k">${esc(title)}</div></div>
+  const docHtml = `<div class="hd"><div style="display:flex;gap:12px;align-items:center"><img src="${logo}" alt=""><div><h1>${esc(centre.name)}</h1><div class="muted">${esc([[centre.branch, centre.city].filter(Boolean).join(", "), centre.phone, "smartupedu.in"].filter(Boolean).join(" · "))}</div></div></div><div class="k">${esc(title)}</div></div>
   ${inner}<p class="muted" style="margin-top:28px;font-size:12px">Computer-generated document from the Smart Up portal.</p>`;
   const v = document.createElement("div");
   v.className = "docv"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", title);

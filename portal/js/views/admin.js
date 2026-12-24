@@ -18,6 +18,8 @@ import { broadcastView } from "./broadcast.js";
 import { calendarView } from "./calendar.js";
 import { student360 } from "./student360.js";
 import { celebrate } from "../motion.js";
+import { editorView, editRecord, editYear } from "./editor.js";
+import { arrange, homeModal } from "./arrange.js";
 
 export const home = "home";
 const pendingAp = () => D.approvalsForMe().filter(a => a.status === "pending");
@@ -69,7 +71,8 @@ export const nav = [
   { items: [
     { id: "home", label: "Dashboard", icon: "grid" },
     { id: "calendar", label: "Calendar", icon: "calendar" },
-    { id: "send", label: "Send a message", icon: "send", badge: () => D.db.broadcasts.filter(b => b.status === "scheduled").length }
+    { id: "send", label: "Send a message", icon: "send", badge: () => D.db.broadcasts.filter(b => b.status === "scheduled").length },
+    { id: "edit", label: "Edit any record", icon: "edit" }
   ] },
   { group: "To approve", items: [
     { id: "approvals", label: "New admissions", icon: "shield", badge: () => pendingAp().length, urgent: () => pendingAp().length > 0 },
@@ -148,7 +151,7 @@ export const views = {
     const q = queue(ctx), day = boardDay(), all = params.all === "1";
     const teams = ["it", "finance", "marketing"].map(d => { const l = D.db.tickets.filter(x => D.tdept(x) === d && !["done", "returned"].includes(x.status)); return { d, open: l.filter(x => x.status === "open").length, prog: l.filter(x => x.status === "progress").length, late: l.filter(D.ticketOverdue).length, done: D.db.tickets.filter(x => D.tdept(x) === d && x.status === "done" && Date.now() - x.doneAt < 7 * 864e5).length }; });
     el.innerHTML = `
-    ${head(`Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}, ${esc(D.personOf(D.me).name.split(" ")[0])}`, `${fmtDate(t, { day: true, long: true })}. ${q.length ? `${q.length} ${q.length === 1 ? "thing needs" : "things need"} you` : "Nothing needs you right now"}${aiDay ? `, and Smart Up AI has already handled ${aiDay} request${aiDay === 1 ? "" : "s"} today` : ""}.`, `<button class="btn btn--ghost" data-find>${icon("enter")} Open an account</button><a class="btn btn--primary" href="#/send">${icon("send")} Send a message</a>`)}
+    ${head(`Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}, ${esc(D.personOf(D.me).name.split(" ")[0])}`, `${fmtDate(t, { day: true, long: true })}. ${q.length ? `${q.length} ${q.length === 1 ? "thing needs" : "things need"} you` : "Nothing needs you right now"}${aiDay ? `, and Smart Up AI has already handled ${aiDay} request${aiDay === 1 ? "" : "s"} today` : ""}.`, `<button class="btn btn--ghost" data-arr>${icon("grid")} Arrange page</button><button class="btn btn--ghost" data-find>${icon("enter")} Open an account</button><a class="btn btn--ghost" href="#/send">${icon("send")} Send a message</a><a class="btn btn--urgent" href="#/send?to=everyone&amp;level=urgent">${icon("flag")} Urgent notice</a>`)}
     <div class="stats">
       ${stat("Students", st.length, `${D.db.batches.length} classes`, "", "users", "people")}
       ${stat("Attendance today", attPct == null ? "—" : attPct + "%", attPct == null ? "Not marked yet" : `${tc.A} absent, ${tc.L} late`, attPct == null ? "" : attPct >= 85 ? "ok" : "warn", "checks", "attendance")}
@@ -174,14 +177,14 @@ export const views = {
     wireFeed(el, ctx.refresh); wireBoard(el, ctx);
     $$("[data-q]", el).forEach(b => b.onclick = () => { const [i, k] = b.dataset.q.split("."); q[+i].acts[+k].run(b); });
     $("[data-find]", el).onclick = () => findAccount();
+    arrange(el); $("[data-arr]", el).onclick = () => homeModal(ctx.refresh);
   },
   calendar(el, params, ctx) { calendarView(el, params, ctx); },
+  edit(el, params, ctx) { editorView(el, params, ctx); },
   send(el, params, ctx) { return broadcastView(el, params, ctx); },
   student(el, params, ctx) {
     const s = D.student(params.id);
-    student360(el, s, ctx, { admin: true, account: s ? `<dl class="kv"><dt>Student sign-in</dt><dd><code>${esc(D.userOf("student", s.id)?.u || "—")}</code> ${status(D.userOf("student", s.id)?.status || "none")}</dd><dt>Parent sign-in</dt><dd><code>${esc(D.userOf("parent", s.parentId)?.u || "—")}</code></dd></dl>${accountActions("student", s.id)}` : "", wire: root => wireAccount(root, () => {}, "student", s.id, "students", s, () => D.student(s.id) ? ctx.refresh() : ctx.go("people"),
-      `<div class="row">${field("Name", `<input name="name" value="${esc(s.name)}" required>`)}${field("Class", sel("batchId", D.db.batches.map(b => [b.id, b.name]), s.batchId))}</div><div class="row">${field("School", `<input name="school" value="${esc(s.school)}">`)}${field("Joined", `<input type="date" name="joined" value="${s.joined}">`)}</div>`,
-      d => D.updateRecord("students", s.id, { name: d.name, batchId: d.batchId, school: d.school, joined: d.joined })) });
+    student360(el, s, ctx, { admin: true, account: s ? `<dl class="kv"><dt>Student sign-in</dt><dd><code>${esc(D.userOf("student", s.id)?.u || "—")}</code> ${status(D.userOf("student", s.id)?.status || "none")}</dd><dt>Parent sign-in</dt><dd><code>${esc(D.userOf("parent", s.parentId)?.u || "—")}</code></dd></dl>${accountActions("student", s.id)}` : "", wire: root => wireAccount(root, () => {}, "student", s.id, "students", s, () => D.student(s.id) ? ctx.refresh() : ctx.go("people")) });
   },
 
   approvals(el, params, ctx) { approvalsView(el, params, ctx); },
@@ -260,7 +263,7 @@ export const views = {
       $$("[data-edit]", el).forEach(b => b.onclick = () => { const d = b.dataset.edit.split("|")[1]; editSession(D.sessions({ batchIds: [bf] }, d, d).find(s => s.key === b.dataset.edit), render); });
       $$("[data-tt]", el).forEach(b => b.onclick = () => slotModal(D.db.timetable.find(t => t.id === b.dataset.tt), render));
       $("[data-slot]", el) && ($("[data-slot]", el).onclick = () => slotModal(null, render, bf));
-      $$("[data-eb]", el).forEach(b => b.onclick = () => { const x = D.batch(b.dataset.eb); formModal({ title: `Edit ${x.name}`, submitLabel: "Save", fields: `<div class="row">${field("Room", `<input name="room" value="${esc(x.room)}">`)}${field("Annual fee (₹)", `<input type="number" name="fee" value="${x.fee}">`)}</div>`, submit(d) { D.updateRecord("batches", x.id, { room: d.room, fee: +d.fee }); toast("Saved."); render(); } }); });
+      $$("[data-eb]", el).forEach(b => b.onclick = () => editRecord("batches", b.dataset.eb, render));
       $("[data-newb]", el).onclick = () => formModal({
         title: "Create a class", submitLabel: "Create", note: "Subjects and chapter-wise study materials are filled in automatically from the chosen syllabus.",
         fields: `<div class="row">${field("Syllabus", sel("board", [["kerala", "Kerala State (SCERT)"], ["cbse", "CBSE (NCERT)"]]))}${field("Class", sel("cls", [7, 8, 9, 10, 11, 12].map(c => [c, c >= 11 ? (c === 11 ? "Plus One" : "Plus Two") : "Class " + c])))}${field("Stream (Plus One/Two)", sel("stream", [["", "—"], ["sci", "Science"], ["com", "Commerce"], ["hum", "Humanities"]]))}</div><div class="row">${field("Room", `<input name="room" value="Room 5">`)}${field("Annual fee (₹)", `<input type="number" name="fee" value="30000">`)}</div>`,
@@ -296,11 +299,12 @@ export const views = {
       ${one ? `<div class="grid g2">${card(`${esc(one.name)} · ${fmtDate(f.mode === "day" ? f.d : from, { noYear: true }).split(" ")[1] || ""}`, attCalendar(D.attendanceOf(one.id, monthStart(from), monthEnd(from)), monthStart(from), { holidays: D.db.settings.holidays }) + attLegend())}${card("Daily trend (last 30 days)", line([{ name: "Attendance", points: trendDays, tone: "ok" }]))}</div>` : `<div class="grid g2">${card("By class", hbars(byClass))}${card("Daily trend (last 30 days)", line([{ name: "Attendance", points: trendDays, tone: "ok" }]))}</div>`}
       ${card(f.mode === "day" ? `Register · ${fmtDate(f.d, { day: true, long: true })}` : "By student", table([
         { l: "Student", r: r => `<b>${esc(r.s.name)}</b><br><small class="muted">${esc(D.batch(r.s.batchId).short)}</small>` },
-        ...(f.mode === "day" ? [{ l: "Status", r: r => { const v = D.attendanceOf(r.s.id, f.d, f.d)[0]?.status; return v === undefined ? '<span class="muted">No class</span>' : `${attDot(v)} ${ATT_LABEL[v] ?? ""}`; } }] : [
+        ...(f.mode === "day" ? [{ l: "Status", r: r => { const v = D.attendanceOf(r.s.id, f.d, f.d)[0]?.status; return v === undefined ? '<span class="muted">No class</span>' : `<div class="mark mark--row" role="radiogroup" aria-label="${esc(r.s.name)}" data-am="${r.s.id}">${["P", "L", "A", "NJ"].map(k => `<button type="button" role="radio" aria-checked="${v === k}" data-v="${k}" class="${v === k ? "on" : ""}" title="${ATT_LABEL[k]}">${k}</button>`).join("")}</div>`; } }] : [
           { l: "Breakdown", r: r => attBar(r.a) }, { l: "P", cls: "r", r: r => r.a.P }, { l: "L", cls: "r", r: r => r.a.L }, { l: "A", cls: "r", r: r => r.a.A }, { l: "NJ", cls: "r", r: r => r.a.NJ },
           { l: "Rate", cls: "r", r: r => r.a.counted ? `<b style="color:${r.a.rate < 75 ? "var(--bad)" : "inherit"}">${r.a.rate}%</b>` : "—" },
           { l: "Progress", cls: "r", r: r => r.delta === null ? "—" : `<span style="color:${r.delta >= 0 ? "var(--ok)" : "var(--bad)"}">${r.delta >= 0 ? "▲" : "▼"} ${Math.abs(r.delta)}%</span>` }])
       ], rows.sort((a, b) => a.a.rate - b.a.rate), { searchable: true, csv: `attendance-${f.mode}-${from}`, dense: true }))}`;
+      $$("[data-am] button", el).forEach(b => b.onclick = () => { const s = D.student(b.parentElement.dataset.am); if (b.classList.contains("on")) return; $$("button", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); try { D.saveAttendance(s.batchId, f.d, { [s.id]: b.dataset.v }); toast(`${s.name}: ${ATT_LABEL[b.dataset.v].toLowerCase()} on ${fmtDate(f.d, { noYear: true })}. The parent is told.`); render(); } catch (e) { toast(e.message, "err"); render(); } });
       const set = (k, v) => { f[k] = v; if (k === "b") f.s = ""; render(); };
       $("#ab", el).onchange = e => set("b", e.target.value); $("#am", el).onchange = e => set("mode", e.target.value); $("#as", el).onchange = e => set("s", e.target.value);
       $("#ad", el) && ($("#ad", el).onchange = e => set("d", e.target.value)); $("#amm", el) && ($("#amm", el).onchange = e => set("m", e.target.value));
@@ -329,12 +333,13 @@ export const views = {
         { l: "Exam", r: e => `<b>${esc(e.subject)} · ${esc(e.title)}</b><br><small class="muted">${esc(D.staff(e.by)?.name || "")} · ${e.max} marks</small>` },
         { l: "Date", r: e => fmtDate(e.date, { day: true }) }, { l: "Status", r: e => status(e.status === "upcoming" && e.date < today() ? "completed" : e.status) },
         { l: "Avg", cls: "r", r: e => { const v = Object.values(e.marks); return v.length ? Math.round((v.reduce((a, x) => a + x, 0) / v.length / e.max) * 100) + "%" : "—"; } },
-        { l: "", r: e => `<div class="btns" style="justify-content:flex-end">${e.date <= today() ? `<button class="btn btn--soft btn--sm" data-marks="${e.id}">${icon("edit")} Marks</button>` : ""}${Object.keys(e.marks).length ? `<button class="btn btn--ghost btn--sm" data-rank="${e.id}">${icon("trend")}</button><button class="btn btn--ghost btn--sm" data-scripts="${e.id}">${icon("file")}</button>` : ""}<button class="icon-btn" data-del="${e.id}" aria-label="Delete exam">${icon("trash")}</button></div>` }
+        { l: "", r: e => `<div class="btns" style="justify-content:flex-end">${e.date <= today() ? `<button class="btn btn--soft btn--sm" data-marks="${e.id}">${icon("edit")} Marks</button>` : ""}${Object.keys(e.marks).length ? `<button class="btn btn--ghost btn--sm" data-rank="${e.id}">${icon("trend")}</button><button class="btn btn--ghost btn--sm" data-scripts="${e.id}">${icon("file")}</button>` : ""}<button class="icon-btn" data-ex="${e.id}" aria-label="Edit exam">${icon("edit")}</button><button class="icon-btn" data-del="${e.id}" aria-label="Delete exam">${icon("trash")}</button></div>` }
       ], ex.slice().reverse(), { searchable: true, csv: "exams" }))}`;
       $("#eb", el).onchange = e => { bf = e.target.value; tt = ""; render(); };
       $("#et", el) && ($("#et", el).onchange = e => { tt = e.target.value; render(); });
       $("[data-new]", el).onclick = () => examModal(D.db.batches.map(b => b.id), render, b => Object.keys(D.batch(b).subjects));
       const X = id => D.db.exams.find(e => e.id === id);
+      $$("[data-ex]", el).forEach(b => b.onclick = () => editRecord("exams", b.dataset.ex, render));
       $$("[data-marks]", el).forEach(b => b.onclick = () => marksModal(X(b.dataset.marks), render));
       $$("[data-rank]", el).forEach(b => b.onclick = () => rankModal(X(b.dataset.rank)));
       $$("[data-scripts]", el).forEach(b => b.onclick = () => scriptsModal(X(b.dataset.scripts), render));
@@ -363,10 +368,11 @@ export const views = {
         { l: "Invoice", r: i => `<b class="mono">${esc(i.no)}</b><br><small class="muted">${esc(i.title)}</small>` }, { l: "Student", r: i => `${esc(D.student(i.studentId)?.name)}<br><small class="muted">${esc(D.batch(D.student(i.studentId)?.batchId)?.short)}</small>` },
         { l: "Issued", r: i => fmtDate(i.issued, { noYear: true }) }, { l: "Due", r: i => fmtDate(i.due, { noYear: true }) }, { l: "Amount", cls: "r", r: i => money(i.total) }, { l: "Status", r: i => status(invStatus(i)) },
         { l: "Payment", r: i => i.payment ? `<small>${esc(i.payment.mode)} · ${esc(i.payment.ref)}<br>${fmtDate(i.payment.date, { noYear: true })}</small>` : "—" },
-        { l: "", r: i => `<div class="btns" style="justify-content:flex-end"><button class="btn btn--ghost btn--sm" data-inv="${i.id}" aria-label="Invoice">${icon("file")}</button>${i.status === "paid" ? `<button class="btn btn--ghost btn--sm" data-rc="${i.id}" aria-label="Receipt">${icon("receipt")}</button>` : ""}${i.status === "unpaid" ? `<button class="btn btn--soft btn--sm" data-pay="${i.id}">Record</button><button class="icon-btn" data-void="${i.id}" aria-label="Cancel invoice">${icon("x")}</button>` : ""}</div>` }
+        { l: "", r: i => `<div class="btns" style="justify-content:flex-end"><button class="btn btn--ghost btn--sm" data-inv="${i.id}" aria-label="Invoice">${icon("file")}</button><button class="icon-btn" data-ei="${i.id}" aria-label="Edit invoice">${icon("edit")}</button>${i.status === "paid" ? `<button class="btn btn--ghost btn--sm" data-rc="${i.id}" aria-label="Receipt">${icon("receipt")}</button>` : ""}${i.status === "unpaid" ? `<button class="btn btn--soft btn--sm" data-pay="${i.id}">Record</button><button class="icon-btn" data-void="${i.id}" aria-label="Cancel invoice">${icon("x")}</button>` : ""}</div>` }
       ], list, { searchable: true, csv: `invoices-${tab}` }))}`;
       $$("[data-tab]", el).forEach(x => x.onclick = () => { tab = x.dataset.tab; render(); });
       $("[data-newinv]", el).onclick = () => invoiceModal(active(), render);
+      $$("[data-ei]", el).forEach(b => b.onclick = () => editRecord("invoices", b.dataset.ei, render));
       $$("[data-inv]", el).forEach(b => b.onclick = () => invoiceDoc(D.db.invoices.find(i => i.id === b.dataset.inv)));
       $$("[data-rc]", el).forEach(b => b.onclick = () => receiptDoc(D.db.invoices.find(i => i.id === b.dataset.rc)));
       $$("[data-pay]", el).forEach(b => b.onclick = () => paymentModal(D.db.invoices.find(i => i.id === b.dataset.pay), render));
@@ -379,9 +385,10 @@ export const views = {
 
   notices(el) {
     const render = () => {
-      el.innerHTML = `${head("Notices", "Post to all classes or selected classes. Urgent notices are highlighted in red on student and parent home screens.", `<button class="btn btn--primary" data-new>${icon("plus")} New notice</button>`)}${siteCard()}${card("In the portal", noticeList(D.noticesForMe(), { canDelete: true }))}`;
+      el.innerHTML = `${head("Notices", "Post to all classes or selected classes. An urgent notice opens full screen for 5 seconds, then stays in red on their home page until they confirm it.", `<button class="btn btn--primary" data-new>${icon("plus")} New notice</button>`)}${siteCard()}${card("In the portal", noticeList(D.noticesForMe(), { canDelete: true }))}`;
       wireSite(el, render);
       $("[data-new]", el).onclick = () => noticeModal(D.db.batches.map(b => b.id), render, true);
+      $$("[data-en]", el).forEach(b => b.onclick = () => noticeModal(D.db.batches.map(x => x.id), render, true, D.db.notices.find(n => n.id === b.dataset.en)));
       $$("[data-dn]", el).forEach(b => b.onclick = async () => { if (await confirm1("Remove notice?", "It disappears for everyone.", "Remove", true)) { D.deleteNotice(b.dataset.dn); render(); } });
     };
     render();
@@ -396,8 +403,9 @@ export const views = {
       const T = tabs([["class", "Class feedback"], ["reviews", "Parent reviews", D.db.reviews.length], ["complaints", "Complaints", D.db.complaints.filter(c => c.status !== "resolved").length]], tab);
       $(".ph", el).insertAdjacentHTML("afterend", T);
       if (tab === "reviews") el.insertAdjacentHTML("beforeend", card("", table([{ l: "Teacher", r: r => `<b>${esc(D.staff(r.staffId)?.name)}</b>` }, { l: "Month", r: r => fmtMonth(r.month + "-01") }, { l: "Overall", r: r => stars(r.rating) }, { l: "Going well", r: r => esc(r.good || "—") }, { l: "Could improve", r: r => esc(r.better || "—") }, { l: "Parent", r: r => esc(D.parent(r.parentId)?.name) }], D.db.reviews.slice().reverse(), { empty: "No parent reviews yet this year." })));
-      if (tab === "complaints") el.insertAdjacentHTML("beforeend", card("", D.db.complaints.length ? `<ul class="list">${D.db.complaints.map(c => `<li style="align-items:flex-start"><div class="list__main"><b>${esc(c.category)} ${c.priority === "high" ? pill("High", "bad") : ""} · ${esc(D.parent(c.parentId)?.name)}</b><small>${esc(c.text)}</small><small>${fmtStamp(c.at)} · about ${esc(D.student(c.studentId)?.name)}</small>${c.response ? `<div class="note" style="margin-top:6px"><b>Response:</b> ${esc(c.response)}</div>` : ""}</div><div class="list__end">${status(c.status)}${c.status !== "resolved" ? `<button class="btn btn--soft btn--sm" data-resp="${c.id}">Respond</button>` : ""}</div></li>`).join("")}</ul>` : empty("No complaints.")));
+      if (tab === "complaints") el.insertAdjacentHTML("beforeend", card("", D.db.complaints.length ? `<ul class="list">${D.db.complaints.map(c => `<li style="align-items:flex-start"><div class="list__main"><b>${esc(c.category)} ${c.priority === "high" ? pill("High", "bad") : ""} · ${esc(D.parent(c.parentId)?.name)}</b><small>${esc(c.text)}</small><small>${fmtStamp(c.at)} · about ${esc(D.student(c.studentId)?.name)}</small>${c.response ? `<div class="note" style="margin-top:6px"><b>Response:</b> ${esc(c.response)}</div>` : ""}</div><div class="list__end">${status(c.status)}${c.status !== "resolved" ? `<button class="btn btn--soft btn--sm" data-resp="${c.id}">Respond</button>` : ""}<button class="icon-btn" data-ec="${c.id}" aria-label="Edit complaint">${icon("edit")}</button></div></li>`).join("")}</ul>` : empty("No complaints.")));
       $$("[data-tab]", el).forEach(x => x.onclick = () => { tab = x.dataset.tab; render(); });
+      $$("[data-ec]", el).forEach(b => b.onclick = () => editRecord("complaints", b.dataset.ec, render));
       $$("[data-resp]", el).forEach(b => b.onclick = () => formModal({ title: "Respond to complaint", submitLabel: "Send", fields: `${field("Response to parent", `<textarea name="r" required></textarea>`)}${field("Status", sel("st", [["in-progress", "In progress"], ["resolved", "Resolved"]]))}`, submit(d) { D.respondComplaint(b.dataset.resp, d.r, d.st); toast("Response sent."); render(); } }));
     };
     render();
@@ -424,7 +432,7 @@ export const views = {
     let who = params.who || "staff", q = "";
     const render = () => {
       const list = D.db.audit.filter(a => who === "all" || a.actor.role === who);
-      el.innerHTML = `${head("Activity log", "Time-stamped record of every change made in the portal — who did what, and when. Entries cannot be edited.")}
+      el.innerHTML = `${head("Activity log", "Time-stamped record of every change made in the portal — who did what, and when. Nobody can edit it, so you can always trust it.")}
       <div class="filters">${sel("who", [["staff", "Changes by staff"], ["admin", "Changes by admin"], ["parent", "Parents"], ["student", "Students"], ["all", "Everyone"]], who, 'id="aw" aria-label="Who"')}</div>
       ${card("", table([{ l: "Time", r: a => `<span class="nowrap">${fmtStamp(a.at)}</span>` }, { l: "Who", r: a => `<div class="person">${avatarImg(D.personOf(a.actor) || { name: D.nameOf(a.actor) }, 28)}<div><b>${esc(D.nameOf(a.actor))}</b><small>${esc(ROLE[a.actor.role])}</small></div></div>` }, { l: "Action", r: a => `<b>${esc(a.action)}</b>` }, { l: "Details", r: a => esc(a.detail) }], list, { searchable: true, csv: "activity-log", dense: true }))}`;
       $("#aw", el).onchange = e => { who = e.target.value; render(); };
@@ -461,12 +469,13 @@ export const views = {
       const sp = D.db.students.filter(s => s.status === "active").length;
       el.innerHTML = `${head("Academic year", "Student and parent data is kept for one academic year (1 April – 31 March). You decide when access ends and when the year is archived.")}
       <div class="grid g2">
-        ${card(`${icon("calendar")} ${esc(y.label)}`, `<dl class="kv"><dt>Starts</dt><dd>${fmtDate(y.start, { day: true })}</dd><dt>Ends</dt><dd>${fmtDate(y.end, { day: true })}</dd><dt>Students</dt><dd>${sp} active</dd><dt>Records</dt><dd>${D.db.invoices.length} invoices · ${D.db.exams.length} exams · ${Object.values(D.db.attendance).reduce((a, b) => a + Object.keys(b).length, 0)} class registers</dd></dl>
+        ${card(`${icon("calendar")} ${esc(y.label)} <button class="icon-btn" data-ey aria-label="Edit academic year">${icon("edit")}</button>`, `<dl class="kv"><dt>Starts</dt><dd>${fmtDate(y.start, { day: true })}</dd><dt>Ends</dt><dd>${fmtDate(y.end, { day: true })}</dd><dt>Students</dt><dd>${sp} active</dd><dt>Records</dt><dd>${D.db.invoices.length} invoices · ${D.db.exams.length} exams · ${Object.values(D.db.attendance).reduce((a, b) => a + Object.keys(b).length, 0)} class registers</dd></dl>
           <form class="form" id="yf" style="margin-top:16px"><div class="row">${field("Student & parent access until", `<input type="date" name="accessUntil" value="${y.accessUntil}" min="${today()}">`, "After this date students and parents can't sign in.")}${field("Schedule year-end on", `<input type="date" name="purgeOn" value="${y.purgeOn || ""}" min="${today()}">`, "You'll be reminded on this date to archive the year.")}</div><div class="btns"><button class="btn btn--primary">Save schedule</button></div></form>`)}
         <div class="card card--urgent"><div class="card__h"><h3 style="color:var(--bad)">${icon("archive")} End academic year</h3></div><div class="card__b"><p>Archives every student and parent record for <b>${esc(y.label)}</b> (attendance, marks, fees, feedback), downloads a backup, removes them from the live portal and closes student/parent access. Staff, classes and the timetable stay.</p><p class="muted small" style="margin-top:8px">Two clicks: review, then confirm.</p><button class="btn btn--danger" style="margin-top:14px" data-end>${icon("archive")} End ${esc(y.label)}…</button></div></div>
       </div>
       ${card("Archives", D.db.archives.length ? table([{ l: "Year", r: a => `<b>${esc(a.label)}</b>` }, { l: "Archived", r: a => fmtStamp(a.at) }, { l: "Size", cls: "r", r: a => Math.round(a.size / 1024) + " KB" }, { l: "", r: a => `<button class="btn btn--ghost btn--sm" data-dl="${esc(a.label)}">${icon("sheet")} Excel</button> <button class="btn btn--ghost btn--sm" data-dlj="${esc(a.label)}">${icon("download")} JSON</button>` }], D.db.archives) : empty("No archived years yet.", "archive"))}
       ${card("Demo tools", `<p class="muted small">Reset all demo data to the original sample (all tabs update).</p><div class="btns" style="margin-top:10px"><button class="btn btn--primary" data-export>${icon("sheet")} Download everything (Excel)</button><button class="btn btn--ghost" data-export-json>${icon("download")} Backup file (JSON)</button><button class="btn btn--ghost" data-reset>${icon("refresh")} Reset demo data</button></div>`)}`;
+      $("[data-ey]", el).onclick = () => editYear(render);
       $("#yf", el).onsubmit = e => { e.preventDefault(); const f = e.target; D.setYear({ accessUntil: f.accessUntil.value, purgeOn: f.purgeOn.value }); toast("Schedule saved."); render(); };
       $("[data-end]", el).onclick = async () => {
         const ok = await confirm2({ title: `End academic year ${y.label}`, danger: true, kicker: "Click 1 of 2", summary: `<p>This will archive and remove from the live portal:</p><ul style="padding-left:18px;margin-top:8px"><li>${sp} students and their parents (access closed)</li><li>All attendance, exams, marks and answer-script requests</li><li>All invoices, payments and receipts</li><li>Feedback, notices and help requests</li></ul><p style="margin-top:8px">A backup file downloads automatically.</p>`, step2: "<b>Click 2 of 2 — this cannot be undone in the live portal.</b>", okLabel: "Archive & remove now" });
@@ -487,7 +496,7 @@ export const views = {
   enquiries(el, params, ctx) { leadsView(el, params, ctx); },
   tickets(el, params, ctx) { ticketsView(el, params, ctx); },
   payroll(el, params, ctx) { payrollApprovals(el, params, ctx); },
-  pl(el) { plView(el, { title: "Profit & loss", actions: `<a class="btn btn--ghost" href="#/payroll">${icon("briefcase")} Payslip approvals</a>` }); },
+  pl(el) { plView(el, { title: "Profit & loss", actions: `<a class="btn btn--ghost" href="#/edit?k=expenses">${icon("edit")} Edit entries</a><a class="btn btn--ghost" href="#/payroll">${icon("briefcase")} Payslip approvals</a>` }); },
 
   profile(el) { profileView(el); }
 };
@@ -579,18 +588,18 @@ function accountActions(role, ref, after) {
   const u = D.userOf(role, ref);
   return `<div class="btns" style="margin-top:14px">${u && u.status === "active" ? `<button class="btn btn--primary btn--sm" data-va>${icon("enter")} Open their portal</button>` : ""}${u ? `${u.status === "active" ? `<button class="btn btn--ghost btn--sm" data-dis>${icon("lock")} Disable sign-in</button>` : `<button class="btn btn--ghost btn--sm" data-ena>${icon("check")} Enable sign-in</button>`}<button class="btn btn--ghost btn--sm" data-rpw>${icon("refresh")} Reset password</button>` : ""}<button class="btn btn--ghost btn--sm" data-edt>${icon("edit")} Edit</button><button class="btn btn--danger btn--sm" data-rm>${icon("trash")} Delete</button></div>`;
 }
-function wireAccount(m, close, role, ref, coll, rec, after, editFields, onEdit) {
+function wireAccount(m, close, role, ref, coll, rec, after) {
   $("[data-va]", m) && ($("[data-va]", m).onclick = () => openAs(role, ref));
   $("[data-dis]", m) && ($("[data-dis]", m).onclick = () => { D.setUserStatus(role, ref, "disabled"); toast("Sign-in disabled."); close(); after(); });
   $("[data-ena]", m) && ($("[data-ena]", m).onclick = () => { D.setUserStatus(role, ref, "active"); toast("Sign-in enabled."); close(); after(); });
   $("[data-rpw]", m) && ($("[data-rpw]", m).onclick = async () => { const r = await D.resetPassword(role, ref); modal({ title: "Temporary password", body: `<dl class="kv"><dt>Username</dt><dd><code>${esc(r.u)}</code></dd><dt>Password</dt><dd><code>${esc(r.p)}</code></dd></dl><p class="note note--warn" style="margin-top:10px">Shown once. Share it privately; they must change it at sign-in.</p>`, foot: `<button class="btn btn--primary" data-close>Done</button>` }); });
-  $("[data-edt]", m).onclick = () => { close(); formModal({ title: `Edit ${rec.name}`, submitLabel: "Save", fields: editFields, submit(d) { onEdit(d); toast("Saved."); after(); } }); };
+  $("[data-edt]", m).onclick = () => { close(); editRecord(coll, ref, after); };
   $("[data-rm]", m).onclick = async () => { const ok = await confirm2({ title: `Delete ${rec.name}?`, danger: true, summary: `<p>This removes ${esc(rec.name)} from the portal${role === "student" ? " (attendance and marks stay in the year archive)" : ""}.</p>`, check: "I understand this cannot be undone.", okLabel: "Delete" }); if (ok) { D.setUserStatus(role, ref, "disabled"); D.deleteRecord(coll, ref); toast("Deleted."); close(); after(); } };
 }
 function parentProfile(p, after) {
   modal({
     title: p.name, kicker: "Parent", body: `<dl class="kv"><dt>Phone</dt><dd>${esc(p.phone)}</dd><dt>Email</dt><dd>${esc(p.email)}</dd><dt>Children</dt><dd>${p.studentIds.map(id => esc(D.student(id)?.name) + " · " + esc(D.batch(D.student(id)?.batchId)?.short)).join("<br>")}</dd><dt>Username</dt><dd><code>${esc(D.userOf("parent", p.id)?.u || "—")}</code></dd></dl>${accountActions("parent", p.id, after)}`,
-    onMount(m, close) { wireAccount(m, close, "parent", p.id, "parents", p, after, `${field("Name", `<input name="name" value="${esc(p.name)}" required>`)}<div class="row">${field("Phone", `<input name="phone" value="${esc(p.phone)}">`)}${field("Email", `<input name="email" value="${esc(p.email)}">`)}</div>`, d => D.updateRecord("parents", p.id, d)); }
+    onMount(m, close) { wireAccount(m, close, "parent", p.id, "parents", p, after); }
   });
 }
 function staffProfile(s, after) {
@@ -612,13 +621,11 @@ function staffProfile(s, after) {
     onMount(m, close) {
       $$("[data-slip]", m).forEach(b => b.onclick = () => payslipDoc(slips.find(p => p.id === b.dataset.slip)));
       $("[data-access]", m).onclick = () => { close(); accessModal(D.staff(s.id), after); };
-      wireAccount(m, close, "staff", s.id, "staff", s, after,
-        `<div class="row">${field("Name", `<input name="name" value="${esc(s.name)}" required>`)}${field("Designation", `<input name="designation" value="${esc(s.designation)}">`)}</div><div class="row">${field("Phone", `<input name="phone" value="${esc(s.phone)}">`)}${field("Basic (₹)", `<input type="number" name="base" value="${s.base}">`)}${field("Allowance (₹)", `<input type="number" name="allowance" value="${s.allowance}">`)}</div>`,
-        d => D.updateRecord("staff", s.id, { name: d.name, designation: d.designation, phone: d.phone, base: +d.base, allowance: +d.allowance }));
+      wireAccount(m, close, "staff", s.id, "staff", s, after);
     }
   });
 }
-function slotModal(t, after, batchId) {
+export function slotModal(t, after, batchId) {
   const b = t ? t.batchId : batchId;
   formModal({
     title: t ? `Edit weekly slot · ${t.subject}` : "Add weekly slot", kicker: D.batch(b).name, submitLabel: "Save & notify",

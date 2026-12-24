@@ -1,7 +1,7 @@
 /* Smart Up portal — app shell: sign-in, navigation, live updates. */
 import * as D from "./db.js";
 import { $, $$, esc, fmtTime, today, toMin, nowHM, debounce } from "./util.js";
-import { icon, toast, modal, avatarImg, popover } from "./ui.js";
+import { icon, toast, modal, avatarImg, popover, centre } from "./ui.js";
 import { openPalette, remember } from "./palette.js";
 import { openInbox, drawInbox } from "./inbox.js";
 import { actionsFor } from "./actions.js";
@@ -10,6 +10,8 @@ import { countUp, snapshot, showChanges, slideMarker } from "./motion.js";
 import { initAssistant } from "./assistant.js";
 import { initSentinel } from "./sentinel.js";
 import { loginDone, swapView, flipBefore } from "./anim.js";
+import { checkUrgent, drawUrgent, setHomeCheck, urgentOpen } from "./urgent.js";
+import { mountWidgets, widgetPrefs, setWidget } from "./widgets.js";
 
 const ROLE_MOD = { parent: "./views/parent.js", student: "./views/student.js", staff: "./views/staff.js", admin: "./views/admin.js" };
 const ROLE_NAME = { parent: "Parent", student: "Student", staff: "Staff", admin: "Admin" };
@@ -30,6 +32,7 @@ boot().catch(err => {
 async function boot() {
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   await D.init();
+  syncCentre();
   initSentinel();
   D.onChange(onData);
   addEventListener("hashchange", () => D.me && route());
@@ -40,6 +43,8 @@ async function boot() {
   else showLogin();
   document.body.classList.remove("booting");
 }
+
+const syncCentre = () => ["name", "branch", "city", "phone"].forEach(k => (centre[k] = D.db.settings[k] || ""));
 
 /* ---------------- sign-in ---------------- */
 function showLogin() {
@@ -68,7 +73,7 @@ function showLogin() {
   $$("[data-demo]").forEach(b => b.onclick = () => { const [u, p] = b.dataset.demo.split("|"); $("#lgU").value = u; $("#lgP").value = p; $("#demoU").textContent = u; $("#demoP").textContent = p; $("#lgBtn").focus(); });
   $("#pwEye").onclick = () => { const p = $("#lgP"); p.type = p.type === "password" ? "text" : "password"; $("#pwEye").setAttribute("aria-pressed", p.type === "text"); };
   $("#lgP").onkeyup = e => { $("#caps").hidden = !e.getModifierState?.("CapsLock"); };
-  $("#forgot").onclick = () => modal({ title: "Forgot your password?", body: `<p>For your security, passwords are reset only by the Smart Up office after confirming who you are.</p><p style="margin-top:10px">Call or WhatsApp <b>+91 88919 10919</b> (Mon–Sat, 9 AM – 7 PM). You'll receive a temporary password and will be asked to set a new one at your next sign-in.</p>` });
+  $("#forgot").onclick = () => modal({ title: "Forgot your password?", body: `<p>For your security, passwords are reset only by the Smart Up office after confirming who you are.</p><p style="margin-top:10px">Call or WhatsApp <b>${esc(centre.phone)}</b> (Mon–Sat, 9 AM – 7 PM). You'll receive a temporary password and will be asked to set a new one at your next sign-in.</p>` });
   $("#lgForm").onsubmit = async e => {
     e.preventDefault();
     const err = $("#lgErr"), btn = $("#lgBtn");
@@ -115,6 +120,8 @@ async function enter() {
     setInterval(() => { D.sweep(); if (!dirty && !own) renderView(true); updateChrome(); remindClasses(); }, 60e3) // keeps "live now", countdowns and 3-day escalations fresh
   ];
   D.heartbeat();
+  setHomeCheck(() => !current || current.id === mod.home);
+  drawUrgent(); checkUrgent(900);
   idleGuard(); remindClasses(); offerTour();
   const u = D.userOf(D.me.role, D.me.ref);
   if (u?.mustChange) setTimeout(() => toast("You're using a temporary password. Please change it in My profile.", "urgent", 7000), 800);
@@ -144,10 +151,12 @@ function renderChrome() {
     <a class="pop__i" href="#/profile" data-p>${icon("user")} My profile and password</a>
     <button type="button" class="pop__i" data-s="large" role="switch" aria-checked="${root.classList.contains("large")}">${icon("eye")} Larger text <i class="tgl"></i></button>
     <button type="button" class="pop__i" data-dark role="switch" aria-checked="${root.dataset.theme === "dark"}">${icon("moon")} Dark colours <i class="tgl"></i></button>
+    <button type="button" class="pop__i" data-w role="switch" aria-checked="${widgetPrefs().sky}">${icon("sun")} Time and weather <i class="tgl"></i></button>
     <button type="button" class="pop__i" data-s="calm" role="switch" aria-checked="${root.classList.contains("calm")}">${icon("pulse")} Less movement <i class="tgl"></i></button>
     <button type="button" class="pop__i" data-tour>${icon("help")} Show me around</button><button type="button" class="pop__i" data-keys>${icon("bolt")} Keyboard shortcuts</button><button type="button" class="pop__i is-out" data-signout>${icon("logout")} Sign out</button>`, (el, close) => {
     $("[data-p]", el).onclick = close; $("[data-tour]", el).onclick = () => { close(); tour(); }; $("[data-keys]", el).onclick = () => { close(); shortcuts(); };
     $("[data-dark]", el).onclick = e => { $("#themeBtn").click(); e.currentTarget.setAttribute("aria-checked", root.dataset.theme === "dark"); };
+    $("[data-w]", el).onclick = e => { const on = !widgetPrefs().sky; setWidget("sky", on); e.currentTarget.setAttribute("aria-checked", on); if (on && current?.id !== mod.home) toast("It is on your home page.", "info"); };
     $$("[data-s]", el).forEach(b => b.onclick = () => { const k = b.dataset.s, on = root.classList.toggle(k); localStorage.setItem(k === "large" ? "su-portal-large" : "su-calm", on ? "1" : "0"); b.setAttribute("aria-checked", on); });
   });
   $("#themeBtn").onclick = () => { root.classList.add("theming"); root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; localStorage.setItem("su-theme", root.dataset.theme); setTimeout(() => root.classList.remove("theming"), 400); };
@@ -251,6 +260,7 @@ function updateChrome() {
   strip.hidden = !urgent.length;
   const html = urgent.slice(0, 3).map(u => `<div class="urg"><span class="urg__i">${icon("flag")}</span><span class="urg__t"><b>${esc(u.title)}</b>${u.text ? ` <span>${esc(u.text)}</span>` : ""}</span>${u.go ? `<a class="urg__go" href="#/${u.go}">Open</a>` : ""}</div>`).join("");
   if (strip._h !== html) { strip._h = html; strip.innerHTML = html; }
+  drawUrgent();
   drawInbox();
 }
 
@@ -279,6 +289,7 @@ function route() {
   $("#crumb").textContent = item ? item.label : current.id === "profile" ? "My profile" : "";
   if (item) remember(item.id, item.label);
   const hint = $(".hint"); if (hint) hint.hidden = current.id !== mod.home;
+  drawUrgent();
   swapView(() => { renderView(false); $("#view").focus({ preventScroll: true }); scrollTo({ top: 0 }); });
 }
 function renderView(soft) {
@@ -292,6 +303,7 @@ function renderView(soft) {
   try {
     el.classList.toggle("enter", !soft); el.classList.toggle("soft", soft);
     cleanup = mod.views[current.id](el, current.params, { go, refresh, setDirty: v => (dirty = v), own: fn => (own = fn) }) || null;
+    if (current.id === mod.home) mountWidgets(el);
     if (soft) { scrollTo({ top: y }); showChanges(el, before); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("soft"))); } else countUp(el);
     if (current.params.q) { const f = $("[data-tsearch]", el); if (f) { f.value = current.params.q; f.dispatchEvent(new Event("input")); } }
   } catch (e) {
@@ -309,6 +321,7 @@ const rerender = debounce(() => {
   renderView(true);
 }, 120);
 function onData(evt) {
+  syncCentre();
   if (!D.me || !mod) return;
   if (evt.type === "error") { toast(evt.error, "err"); return; }
   // was my access revoked (account disabled / year closed)?
@@ -316,11 +329,13 @@ function onData(evt) {
   if (!u || u.status !== "active" || ((D.me.role === "parent" || D.me.role === "student") && !D.yearAccessOpen())) {
     D.logout(); alert("Your access has been changed by the administrator. Please sign in again."); location.reload(); return;
   }
+  const loud = new Set(D.urgentForMe().filter(u => !u.seen).map(u => u.id)); // these open full screen, so no toast as well
   D.myNotifications().forEach(n => {
-    if (!seen.has(n.id)) { seen.add(n.id); if (evt.remote || !evt.by || evt.by.ref !== D.me.ref) toast(n.text, n.level === "urgent" ? "urgent" : "info", 6500); }
+    if (!seen.has(n.id)) { seen.add(n.id); if (loud.has(n.bc) || loud.has(n.nt)) return; if (evt.remote || !evt.by || evt.by.ref !== D.me.ref) toast(n.text, n.level === "urgent" ? "urgent" : "info", 6500); }
   });
   updateChrome();
-  rerender();
+  if (loud.size) checkUrgent(150);
+  if (!urgentOpen()) rerender(); else setTimeout(rerender, 5600);
 }
 $("#stale")?.addEventListener("click", () => renderView(true));
 $("#view")?.addEventListener("input", e => { if (e.target.closest("[data-keep]")) dirty = true; });

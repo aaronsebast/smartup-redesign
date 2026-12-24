@@ -173,8 +173,8 @@ function watchChrome() {
   if (side) new MutationObserver(() => $$(".nav__a", side).forEach((a, i) => a.style.setProperty("--i", Math.min(i, MAX_ANIM)))).observe(side, { childList: true });
   // the bell: a ring of light whenever it starts ringing
   const bell = $("#bellBtn");
-  if (bell) new MutationObserver(() => { if (bell.classList.contains("is-ringing")) { bell.classList.remove("is-ping"); void bell.offsetWidth; bell.classList.add("is-ping"); } })
-    .observe(bell, { attributes: true, attributeFilter: ["class"] });
+  if (bell) new MutationObserver(muts => { if (bell.classList.contains("is-ringing") && muts.some(m => !/is-ringing/.test(m.oldValue || ""))) { bell.classList.remove("is-ping"); void bell.offsetWidth; bell.classList.add("is-ping"); } })
+    .observe(bell, { attributes: true, attributeOldValue: true, attributeFilter: ["class"] }); // only when the ringing starts: this callback changes the class itself, and must not answer its own change
 }
 
 /* tabs: one underline that slides to the open tab, remembered across re-renders */

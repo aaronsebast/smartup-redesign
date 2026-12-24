@@ -53,6 +53,7 @@ function upgrade(d) {
   if (!d) return d;
   d.broadcasts ||= [];
   d.events ||= demoEvents();
+  d.settings.city ||= "Kochi";
   (d.resources || []).forEach(r => { if (r.url && !/^https?:\/\//i.test(r.url)) r.url = ""; }); // links open in a new tab: web addresses only
   const n1 = d.notices?.find(n => n.id === "n1"); // the "exams begin" notice ends once the exams have started
   if (n1 && !n1.fixed) { n1.fixed = true; const first = d.exams.filter(e => e.batchId === "b10k" && e.title === "Christmas Term Exam").map(e => e.date).sort()[0]; if (first) n1.until = first; }
@@ -703,15 +704,35 @@ export function decide(approvalId, approve, note = "") {
 }
 
 /* ---------------- notices & notifications ---------------- */
+/** Tell everyone a notice is for, and link each notification back to it. */
+function announce(d, n) {
+  const all = n.batchIds.includes("all"), targets = all ? d.batches.map(b => b.id) : n.batchIds, text = (n.level === "urgent" ? "URGENT: " : "") + n.title, from = d.notifications[0]?.id;
+  targets.forEach(b => notifyBatch(d, b, n.roles, text, "home", n.level));
+  if (n.roles.includes("staff")) d.staff.filter(s => s.status === "active" && (all || staffBatchIds(s).some(b => targets.includes(b)))).forEach(s => notify(d, { role: "staff", ref: s.id }, text, "home", n.level));
+  for (const x of d.notifications) { if (x.id === from) break; x.nt = n.id; }
+}
 export function createNotice(n) {
   need("staff", "admin");
   if (!n.title) throw new Error("Add a title.");
   if (me.role === "staff" && n.batchIds.some(b => b === "all" || !myBatchIds().includes(b))) throw new Error("Staff can post notices only to their own classes.");
+  const roles = n.roles.filter(r => ["student", "parent", ...(me.role === "admin" ? ["staff"] : [])].includes(r));
   tx("notice", d => {
-    d.notices.unshift({ id: uid("n"), ...clean(n, ["by", "at"]), by: { role: me.role, ref: me.ref }, at: Date.now() });
-    const targets = n.batchIds.includes("all") ? d.batches.map(b => b.id) : n.batchIds;
-    targets.forEach(b => notifyBatch(d, b, n.roles, (n.level === "urgent" ? "URGENT: " : "") + n.title, "home", n.level));
+    const rec = { id: uid("n"), ...clean(n, ["by", "at", "seen", "ack"]), roles, by: { role: me.role, ref: me.ref }, at: Date.now() };
+    d.notices.unshift(rec);
+    announce(d, rec);
     audit(d, "Published notice", `${n.title} (${n.level}) → ${n.batchIds.includes("all") ? "all classes" : n.batchIds.map(b => batch(b).short).join(", ")}`);
+  });
+}
+/** Change a notice after it was published. `again` shows it to everyone as new. */
+export function updateNotice(id, patch, again = false) {
+  need("admin");
+  if (!patch.title?.trim()) throw new Error("Add a title.");
+  tx("notice", d => {
+    const n = d.notices.find(x => x.id === id);
+    if (!n) throw new Error("That notice no longer exists.");
+    Object.assign(n, { title: patch.title.trim().slice(0, 120), body: String(patch.body || "").trim().slice(0, 1500), level: patch.level === "urgent" ? "urgent" : "info", until: patch.until || "", batchIds: [...patch.batchIds], roles: [...patch.roles], editedAt: Date.now() });
+    if (again) { delete n.seen; delete n.ack; n.at = Date.now(); n.by = { role: "admin", ref: me.ref }; d.notifications = d.notifications.filter(x => x.nt !== id); announce(d, n); }
+    audit(d, again ? "Changed a notice and sent it again" : "Changed a notice", n.title);
   });
 }
 export function deleteNotice(id) {
@@ -732,6 +753,34 @@ export function markRead(all, id) {
     n.read = true;
     if (n.bc) { const b = d.broadcasts.find(x => x.id === n.bc); if (b) (b.reads ||= {})[`${n.to.role}|${n.to.ref}`] = Date.now(); }
   }));
+}
+
+/* ---------------- urgent notices from the admin ----------------
+   An urgent notice or message written by an admin opens full screen once for each person it is
+   for (urgent.js), then stays in red on their home page until they confirm they have read it. */
+const myKey = () => `${me.role}|${me.ref}`;
+export function urgentForMe() {
+  if (!me || me.role === "admin") return [];
+  const k = myKey(), out = [];
+  noticesForMe().forEach(n => { if (n.level === "urgent" && n.by?.role === "admin" && n.roles?.includes(me.role)) out.push({ kind: "notice", id: n.id, title: n.title, text: n.body || "", by: n.by, at: n.at, seen: n.seen?.[k], ack: n.ack?.[k] }); });
+  const got = new Set(db.notifications.filter(n => n.bc && n.to.role === me.role && n.to.ref === me.ref).map(n => n.bc));
+  db.broadcasts.forEach(b => { if (b.level === "urgent" && b.status === "sent" && b.by.role === "admin" && got.has(b.id) && Date.now() - b.sentAt < 14 * 864e5) out.push({ kind: "message", id: b.id, title: b.title, text: b.text, by: b.by, at: b.sentAt, seen: b.seen?.[k], ack: b.reads?.[k] }); });
+  return out.filter(x => !x.ack).sort((a, b) => b.at - a.at);
+}
+/** A notification that only repeats an urgent notice already shown in red (so it isn't listed twice). */
+export const isUrgentNote = n => !!n.nt || n.text.startsWith("URGENT: ") || (!!n.bc && db.broadcasts.find(b => b.id === n.bc)?.by.role === "admin");
+/** what: "seen" once it has been shown full screen, "ack" when the person confirms they have read it. */
+export function markUrgent(kind, id, what) {
+  if (!me || me.actor) return; // an admin looking at someone's portal never confirms for them
+  const k = myKey();
+  tx("urgent", d => {
+    const x = (kind === "notice" ? d.notices : d.broadcasts).find(y => y.id === id);
+    if (!x) return;
+    (x.seen ||= {})[k] ||= Date.now();
+    if (what !== "ack") return;
+    (kind === "notice" ? (x.ack ||= {}) : (x.reads ||= {}))[k] ||= Date.now();
+    d.notifications.forEach(n => { if (n.to.role === me.role && n.to.ref === me.ref && (n.nt === id || n.bc === id)) n.read = true; });
+  });
 }
 
 /* ---------------- study materials ---------------- */
@@ -897,6 +946,99 @@ export function deleteRecord(coll, id) {
     if (coll === "exams") { /* keep requests history */ }
     audit(d, "Deleted " + coll.replace(/s$/, ""), r?.name || r?.title || r?.no || id);
   });
+}
+/* The admin can correct any record in the portal (views/editor.js draws the forms). Two things stay
+   read-only on purpose: the activity log and the sign-in history, because they show who did what. */
+const RUPEE = n => "₹" + Number(n).toLocaleString("en-IN");
+const EDIT = {
+  settings: ["name", "branch", "city", "phone"],
+  year: ["label", "start", "end", "accessUntil", "purgeOn"],
+  students: ["name", "batchId", "admNo", "dob", "school", "joined", "status"],
+  parents: ["name", "phone", "email", "status"],
+  staff: ["name", "designation", "qual", "phone", "email", "joined", "base", "allowance", "status"],
+  admins: ["name", "designation", "phone", "email"],
+  batches: ["name", "short", "room", "fee", "subjects"],
+  exams: ["subject", "title", "type", "date", "start", "max", "by", "status"],
+  invoices: ["no", "title", "issued", "due", "items", "status", "payment"],
+  payslips: ["basic", "allowance", "bonus", "pf", "pt", "lop", "note"],
+  expenses: ["kind", "date", "category", "amount", "note"],
+  leads: ["name", "phone", "email", "interest", "studentName", "school", "source", "question", "claimedBy"],
+  tickets: ["title", "detail", "priority", "resolution"],
+  threads: ["subject", "priority", "status"],
+  complaints: ["category", "priority", "status", "response"],
+  materials: ["title", "subject", "chapter", "kind"],
+  plans: ["subject", "week", "chapter", "objectives", "status"],
+  resources: ["title", "kind", "body", "url"]
+};
+const NUMERIC = new Set(["fee", "base", "allowance", "basic", "bonus", "pf", "pt", "lop", "amount", "max"]);
+const show = v => v == null || v === "" ? "empty" : typeof v === "object" ? "updated" : String(v).slice(0, 60);
+export function saveRecord(coll, id, patch) {
+  need("admin");
+  if (!EDIT[coll]) throw new Error("This can't be edited here.");
+  const v = {};
+  EDIT[coll].forEach(k => { if (Object.hasOwn(patch, k)) v[k] = typeof patch[k] === "string" ? patch[k].trim().slice(0, 1500) : patch[k]; });
+  Object.keys(v).forEach(k => { if (NUMERIC.has(k)) { v[k] = Math.round(+v[k]); if (!(v[k] >= 0)) throw new Error("Amounts and marks must be 0 or more."); } });
+  if ("name" in v && !v.name) throw new Error("Enter a name."); if ("title" in v && !v.title) throw new Error("Enter a title.");
+  return tx("record", d => {
+    const r = coll === "settings" ? d.settings : coll === "year" ? d.settings.year : d[coll].find(x => x.id === id);
+    if (!r) throw new Error("That record no longer exists.");
+    if (coll === "year" && (v.end || r.end) <= (v.start || r.start)) throw new Error("The year must end after it starts.");
+    if (coll === "exams") {
+      const top = Math.max(0, ...Object.values(r.marks || {}));
+      if (v.max < 1) throw new Error("Enter the maximum marks."); if (v.max < top) throw new Error(`Someone already has ${top} marks, so the maximum can't be lower than that.`);
+      if (v.date && v.date !== r.date) notifyBatch(d, r.batchId, ["student", "parent"], `${v.subject || r.subject} ${v.title || r.title} moved to ${fmtDate(v.date, { day: true, noYear: true })}.`, "exams", "urgent");
+    }
+    if (coll === "invoices") {
+      if (v.items) { v.items = v.items.map(x => ({ d: String(x.d).trim().slice(0, 120), amt: Math.round(+x.amt) })).filter(x => x.d && x.amt > 0); if (!v.items.length) throw new Error("Add at least one item with an amount."); v.total = v.items.reduce((a, x) => a + x.amt, 0); }
+      if (v.no && d.invoices.some(x => x.id !== id && x.no === v.no)) throw new Error("Another invoice already has this number.");
+      if (r.payment && v.payment) v.payment = { ...r.payment, mode: String(v.payment.mode), ref: String(v.payment.ref).slice(0, 40), date: v.payment.date, amount: v.total ?? r.total }; else delete v.payment;
+    }
+    if (coll === "expenses" && !(v.kind === "income" ? INCOME_CATS : EXPENSE_CATS).includes(v.category)) throw new Error("Choose a category that fits: costs and income have different ones.");
+    if (coll === "resources" && v.kind === "link" && !/^https?:\/\//i.test(v.url || "")) throw new Error("A link must start with https://");
+    if (coll === "batches" && v.subjects) {
+      const next = {}; v.subjects.forEach(x => { if (!BAD_KEYS.has(x)) next[x] = r.subjects[x] || []; });
+      if (!Object.keys(next).length) throw new Error("A class needs at least one subject.");
+      const lost = Object.keys(r.subjects).filter(x => !next[x] && (d.timetable.some(t => t.batchId === id && t.subject === x) || d.exams.some(e => e.batchId === id && e.subject === x)));
+      if (lost.length) throw new Error(`${lost.join(", ")} still ${lost.length > 1 ? "have" : "has"} classes or exams. Remove those first.`);
+      v.subjects = next;
+    }
+    const moved = Object.keys(v).filter(k => JSON.stringify(v[k]) !== JSON.stringify(r[k])), diff = moved.map(k => `${k}: ${show(r[k])} → ${show(v[k])}`);
+    if (!diff.length) return false;
+    Object.assign(r, v);
+    if (coll === "payslips") r.net = netOf(r);
+    if (coll === "leads") r.history.push({ at: Date.now(), by: { role: "admin", ref: me.ref }, action: "Details corrected" });
+    if (coll === "invoices" && moved.includes("total") && r.status !== "void") { const s = d.students.find(x => x.id === r.studentId); if (s) notify(d, { role: "parent", ref: s.parentId }, `Invoice ${r.no} was corrected: ${RUPEE(r.total)}, due ${fmtDate(r.due, { noYear: true })}.`, "fees"); }
+    if (coll === "complaints" && moved.includes("response")) notify(d, { role: "parent", ref: r.parentId }, `Update on your complaint (${r.category}).`, "complaints");
+    audit(d, `Edited ${{ settings: "centre details", year: "academic year", batches: "class", staff: "staff record", threads: "conversation", leads: "enquiry", tickets: "team request" }[coll] || coll.replace(/s$/, "")}`, `${r.name || r.title || r.no || r.subject || r.label || id}: ${diff.join("; ")}`.slice(0, 600));
+    return true;
+  });
+}
+const REMOVABLE = ["exams", "materials", "plans", "resources", "expenses", "leads", "tickets", "threads", "complaints", "reviews", "feedback"];
+export const canRemove = coll => REMOVABLE.includes(coll);
+export function removeRecord(coll, id) {
+  need("admin");
+  if (!canRemove(coll)) throw new Error("This can't be deleted here.");
+  tx("record", d => { const r = d[coll].find(x => x.id === id); d[coll] = d[coll].filter(x => x.id !== id); audit(d, "Deleted " + coll.replace(/s$/, ""), r?.name || r?.title || r?.subject || r?.category || id); });
+}
+export function addResource(f) {
+  need("admin");
+  if (!f.title?.trim()) throw new Error("Enter a title.");
+  if (f.kind === "link" && !/^https?:\/\//i.test(f.url || "")) throw new Error("A link must start with https://");
+  tx("record", d => { d.resources.push({ id: uid("r"), title: f.title.trim().slice(0, 120), kind: f.kind === "link" ? "link" : "doc", body: String(f.body || "").slice(0, 1500), url: f.kind === "link" ? f.url : "" }); audit(d, "Added a staff resource", f.title); });
+}
+/** Give someone a new username. The account record is signed again, so the change is trusted at the next sign-in. */
+export async function changeUsername(role, ref, name) {
+  need("admin");
+  name = String(name || "").trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(name) || BAD_KEYS.has(name)) throw new Error("A username needs 3 to 40 letters, numbers, dots or dashes.");
+  const u = users.find(x => x.role === role && x.ref === ref);
+  if (!u) throw new Error("This person has no sign-in account yet.");
+  if (u.u === name) return false;
+  if (users.some(x => x.u === name)) throw new Error("Someone already uses that username.");
+  const old = u.u; u.u = name; await tagUser(u); write(UKEY, users);
+  if (me.u === old) { me = await signSession({ ...me, u: name }); sessionStorage.setItem(SKEY, JSON.stringify(me)); }
+  tx("user", d => audit(d, "Changed a username", `${nameOf({ role, ref })}: ${old} → ${name}`));
+  return true;
 }
 export function setUserStatus(role, ref, status) {
   need("admin");
@@ -1298,7 +1440,7 @@ export function profitLoss() {
 }
 function addMonthsISO(s, n) { const d = new Date(+s.slice(0, 4), +s.slice(5, 7) - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; }
 export const PAYSLIP_STATUS = { draft: "Draft", submitted: "Waiting for admin", rejected: "Sent back", paid: "Paid" };
-function netOf(p) { return Math.max(0, Math.round(+p.basic + +p.allowance + +p.bonus - +p.pf - +p.pt - +p.lop)); }
+export function netOf(p) { return Math.max(0, Math.round(+p.basic + +p.allowance + +p.bonus - +p.pf - +p.pt - +p.lop)); }
 export function payslipsFor(month) { return db.payslips.filter(p => p.month === month); }
 /** Finance prepares a draft payslip for every active staff member who doesn't have one yet. */
 export function preparePayroll(month) {
@@ -1449,6 +1591,27 @@ export function cancelBroadcast(id) {
   if (!b || b.status !== "scheduled") throw new Error("This message has already been sent.");
   if (me.role !== "admin" && b.by.ref !== me.ref) throw new Error("You can cancel only your own messages.");
   tx("broadcast", d => { d.broadcasts = d.broadcasts.filter(x => x.id !== id); audit(d, "Cancelled a scheduled message", b.title); });
+}
+/** Correct a message. Waiting ones can also move to another time; sent ones change for everyone who opens them. */
+export function updateBroadcast(id, patch, again = false) {
+  need("admin");
+  if (!patch.title?.trim()) throw new Error("Add a subject.");
+  if (!patch.text?.trim()) throw new Error("Write the message.");
+  tx("broadcast", d => {
+    const b = d.broadcasts.find(x => x.id === id);
+    if (!b) throw new Error("That message no longer exists.");
+    if (b.status === "scheduled" && patch.sendAt) { if (patch.sendAt < Date.now() + 30e3) throw new Error("Choose a time in the future."); b.sendAt = patch.sendAt; }
+    Object.assign(b, { title: patch.title.trim().slice(0, 100), text: patch.text.trim().slice(0, 1500), level: patch.level === "urgent" ? "urgent" : "info", editedAt: Date.now() });
+    if (b.status === "sent") {
+      if (again) { d.notifications = d.notifications.filter(n => n.bc !== id); b.reads = {}; b.seen = {}; deliver(d, b); }
+      else d.notifications.forEach(n => { if (n.bc === id) { n.text = `${b.level === "urgent" ? "Urgent: " : ""}${b.title}`; n.level = b.level; } });
+    }
+    audit(d, again ? "Changed a message and sent it again" : "Changed a message", b.title);
+  });
+}
+export function deleteBroadcast(id) {
+  need("admin");
+  tx("broadcast", d => { const b = d.broadcasts.find(x => x.id === id); d.broadcasts = d.broadcasts.filter(x => x.id !== id); d.notifications = d.notifications.filter(n => n.bc !== id); audit(d, "Deleted a message", b?.title || id); });
 }
 export const broadcastsForMe = () => db.broadcasts.filter(b => me.role === "admin" || (b.by.role === me.role && b.by.ref === me.ref));
 /** A group message, only if it was sent to me (or I may manage it). */
